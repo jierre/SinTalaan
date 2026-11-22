@@ -110,9 +110,9 @@
           </td>
           <td>
             {% if appt.location %}
-              <span class="location-badge">📍 {{ appt.location }}</span>
+              <span class="location-badge"> {{ appt.location }}</span>
             {% elif appt.slot and appt.slot.location %}
-              <span class="location-badge">📍 {{ appt.slot.location }}</span>
+              <span class="location-badge"> {{ appt.slot.location }}</span>
             {% else %}
               <span class="muted">TBD</span>
             {% endif %}

@@ -63,7 +63,7 @@
           <td>{{ slot.start_time|time:"g:i A" }} – {{ slot.end_time|time:"g:i A" }}</td>
           <td>
             {% if slot.location %}
-              <span class="location-badge">📍 {{ slot.location }}</span>
+              <span class="location-badge"> {{ slot.location }}</span>
             {% else %}
               <span class="muted">TBD / Determined on approval</span>
             {% endif %}
@@ -140,9 +140,9 @@
           </td>
           <td>
             {% if appt.location %}
-              <span class="location-badge">📍 {{ appt.location }}</span>
+              <span class="location-badge"> {{ appt.location }}</span>
             {% elif appt.slot and appt.slot.location %}
-              <span class="location-badge">📍 {{ appt.slot.location }}</span>
+              <span class="location-badge"> {{ appt.slot.location }}</span>
             {% else %}
               <span class="muted">To be confirmed</span>
             {% endif %}
