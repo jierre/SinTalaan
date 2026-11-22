@@ -1,0 +1,43 @@
+{% extends 'sinta/index.html' %}
+
+{% block content %}
+<div class="card auth-box">
+  <div class="auth-header">
+    <h2>Student Registration</h2>
+    <span class="role-pill">Student</span>
+  </div>
+  <form method="POST">
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="username">Student ID / Username</label>
+      <input type="text" id="username" name="username" required>
+    </div>
+    <div class="grid-2" style="gap: 0.75rem;">
+      <div class="form-group">
+        <label for="first_name">First Name</label>
+        <input type="text" id="first_name" name="first_name" required>
+      </div>
+      <div class="form-group">
+        <label for="last_name">Last Name</label>
+        <input type="text" id="last_name" name="last_name" required>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="section">Section</label>
+      <input type="text" id="section" name="section" placeholder="e.g., BSCS 1-1" required>
+    </div>
+    <div class="form-group">
+      <label for="email">University Email</label>
+      <input type="email" id="email" name="email" required>
+    </div>
+    <div class="form-group">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required>
+    </div>
+    <button type="submit" class="btn" style="width: 100%;">Create Account</button>
+  </form>
+  <p class="muted" style="margin-top: 1rem; text-align: center;">
+    Already have an account? <a href="{% url 'login' %}">Sign In</a>
+  </p>
+</div>
+{% endblock %}

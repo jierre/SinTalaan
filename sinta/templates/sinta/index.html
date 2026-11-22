@@ -1,0 +1,38 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SINTA Consultation Portal</title>
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar">
+    <a href="{% url 'home' %}" class="brand">SINTA Consultation System</a>
+    <div class="nav-right">
+      {% if user.is_authenticated %}
+        <span class="muted">{{ user.get_full_name|default:user.username }} ({{ user.get_role_display }})</span>
+        {% if user.is_superuser or user.role == 'ADMIN' %}
+          <a href="/admin/" class="btn btn-sm">Admin Panel</a>
+        {% endif %}
+        <a href="{% url 'logout' %}" class="btn btn-sm btn-danger">Logout</a>
+      {% else %}
+        <a href="{% url 'login' %}" class="btn btn-sm">Login</a>
+        <a href="{% url 'register' %}" class="btn btn-sm">Register</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <main class="container">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert {{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,197 @@
+{% extends 'sinta/index.html' %}
+
+{% block content %}
+<div class="card">
+  <h2>Request Custom Consultation Schedule</h2>
+  <p class="muted" style="margin-bottom: 1rem;">Need a consultation outside posted slots? Proactively request a custom meeting schedule directly with any professor.</p>
+  <form method="POST" action="{% url 'request_custom_appointment' %}">
+    {% csrf_token %}
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="custom_prof">Professor</label>
+        <select id="custom_prof" name="professor_id" required>
+          <option value="" disabled selected>-- Select a Professor --</option>
+          {% for prof in professors %}
+            <option value="{{ prof.id }}">Prof. {{ prof.get_full_name|default:prof.username }}{% if prof.email %} ({{ prof.email }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="custom_date">Consultation Date</label>
+        <input type="date" id="custom_date" name="date" required>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="custom_start">Start Time</label>
+        <input type="time" id="custom_start" name="start_time" required>
+      </div>
+      <div class="form-group">
+        <label for="custom_end">End Time</label>
+        <input type="time" id="custom_end" name="end_time" required>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="custom_purpose">Purpose of Consultation</label>
+      <input type="text" id="custom_purpose" name="purpose" placeholder="e.g., Project guidance, Thesis discussion, Grade consultation..." required>
+    </div>
+    <button type="submit" class="btn">Request Custom Schedule</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Available Professor Schedules</h2>
+  {% if available_slots %}
+    <table>
+      <thead>
+        <tr>
+          <th>Professor</th>
+          <th>Date</th>
+          <th>Availability Window</th>
+          <th>Location</th>
+          <th>Status</th>
+          <th>Book Consultation (Select Time Range)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for slot in available_slots %}
+        <tr>
+          <td>
+            <strong>Prof. {{ slot.professor.get_full_name|default:slot.professor.username }}</strong>
+          </td>
+          <td>{{ slot.date|date:"M d, Y" }}</td>
+          <td>{{ slot.start_time|time:"g:i A" }} – {{ slot.end_time|time:"g:i A" }}</td>
+          <td>
+            {% if slot.location %}
+              <span class="location-badge">📍 {{ slot.location }}</span>
+            {% else %}
+              <span class="muted">TBD / Determined on approval</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if slot.live_status == 'Available' %}
+              <span class="status-pill status-available"><span class="status-dot"></span> Available</span>
+            {% elif slot.live_status == 'Ongoing' %}
+              <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
+            {% elif slot.live_status == 'Finished' %}
+              <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if slot.live_status != 'Finished' %}
+              <form method="POST" action="{% url 'book_appointment' slot.id %}" class="booking-subrange-form">
+                {% csrf_token %}
+                <div class="time-range-group">
+                  <div class="time-input-wrap">
+                    <span class="time-label">From:</span>
+                    <input type="time" name="start_time" value="{{ slot.start_time|time:'H:i' }}" min="{{ slot.start_time|time:'H:i' }}" max="{{ slot.end_time|time:'H:i' }}" required>
+                  </div>
+                  <div class="time-input-wrap">
+                    <span class="time-label">To:</span>
+                    <input type="time" name="end_time" value="{{ slot.end_time|time:'H:i' }}" min="{{ slot.start_time|time:'H:i' }}" max="{{ slot.end_time|time:'H:i' }}" required>
+                  </div>
+                </div>
+                <div class="purpose-group">
+                  <input type="text" name="purpose" placeholder="Reason for consultation..." required>
+                  <button type="submit" class="btn btn-sm">Request Booking</button>
+                </div>
+              </form>
+            {% else %}
+              <span class="muted">Window expired</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No available consultation schedules at the moment.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>My Appointments</h2>
+  {% if my_appointments %}
+    <table>
+      <thead>
+        <tr>
+          <th>Professor</th>
+          <th>Meeting Schedule</th>
+          <th>Meeting Location</th>
+          <th>Purpose</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for appt in my_appointments %}
+        <tr>
+          <td>
+            <strong>Prof. {{ appt.professor.get_full_name|default:appt.professor.username }}</strong>
+          </td>
+          <td>
+            <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
+            <div>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
+            {% if appt.slot %}
+              <div class="muted text-xs">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
+            {% else %}
+              <div class="muted text-xs"><span class="badge" style="background:#ede9fe; color:#5b21b6; font-size:0.7rem; padding: 0.1rem 0.4rem; border:1px solid #ddd6fe;">Custom Request</span></div>
+            {% endif %}
+          </td>
+          <td>
+            {% if appt.location %}
+              <span class="location-badge">📍 {{ appt.location }}</span>
+            {% elif appt.slot and appt.slot.location %}
+              <span class="location-badge">📍 {{ appt.slot.location }}</span>
+            {% else %}
+              <span class="muted">To be confirmed</span>
+            {% endif %}
+          </td>
+          <td>{{ appt.purpose }}</td>
+          <td>
+            <div class="status-stack">
+              <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+              {% if appt.live_status == 'Ongoing' %}
+                <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
+              {% elif appt.live_status == 'Finished' %}
+                <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% if appt.status == 'SUGGESTED' %}
+              <div class="suggestion-box">
+                <div class="suggestion-headline">Professor suggested a new time:</div>
+                <div class="suggestion-time">{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
+                {% if appt.location %}
+                  <div class="suggestion-location">Location: <strong>{{ appt.location }}</strong></div>
+                {% endif %}
+                <div class="inline-form" style="margin-top: 0.5rem;">
+                  <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'accept' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-approve">Accept</button>
+                  </form>
+                  <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-danger">Decline</button>
+                  </form>
+                </div>
+              </div>
+            {% elif appt.status == 'PENDING' or appt.status == 'APPROVED' %}
+              <form method="POST" action="{% url 'cancel_appointment' appt.id %}" onsubmit="return confirm('Cancel this appointment?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-danger">Cancel</button>
+              </form>
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">You have not booked any appointments yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
