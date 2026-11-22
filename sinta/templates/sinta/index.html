@@ -10,7 +10,7 @@
 </head>
 <body>
   <nav class="navbar">
-    <a href="{% url 'home' %}" class="brand">SINTA Consultation System</a>
+    <a href="{% url 'home' %}" class="brand">SinTalaan</a>
     <div class="nav-right">
       {% if user.is_authenticated %}
         <span class="muted">{{ user.get_full_name|default:user.username }} ({{ user.get_role_display }})</span>
