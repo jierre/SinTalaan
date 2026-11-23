@@ -6,7 +6,7 @@
 <!-- Top Card: Action-Needed Requests -->
 <div class="card">
   <h2>Action-Needed Requests</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Review pending student booking requests or manage ongoing counter-suggestions.</p>
+  <p class="muted mb-3">Review pending student booking requests or manage ongoing counter-suggestions.</p>
 
   {% if action_requests %}
     <div class="table-responsive">
@@ -26,7 +26,7 @@
           <tr>
             <td>
               <div class="fw-semibold">{{ appt.student.display_identity }}</div>
-              <div style="margin-top: 0.25rem;">
+              <div class="mt-1">
                 {% if appt.slot %}
                   <span class="badge-slot">Posted Slot</span>
                 {% else %}
@@ -38,16 +38,16 @@
               <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
               <div><strong>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</strong></div>
               {% if appt.slot %}
-                <div class="muted text-xs">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
+                <div class="muted text-xs mt-1">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
               {% else %}
-                <div class="muted text-xs">Custom schedule proposed</div>
+                <div class="muted text-xs mt-1">Custom schedule proposed</div>
               {% endif %}
             </td>
             <td>
               {% if appt.location %}
-                <span class="location-badge">📍 {{ appt.location }}</span>
+                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.location }}</span>
               {% elif appt.slot and appt.slot.location %}
-                <span class="location-badge">📍 {{ appt.slot.location }}</span>
+                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.slot.location }}</span>
               {% else %}
                 <span class="muted">To be specified</span>
               {% endif %}
@@ -62,17 +62,17 @@
               {% if appt.status == 'PENDING' %}
                 <div class="action-panel">
                   <!-- Approve Form with Location Control -->
-                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'approve' %}" class="inline-form" style="margin-bottom: 0.4rem;">
+                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'approve' %}" class="inline-form">
                     {% csrf_token %}
-                    <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot %}{{ appt.slot.location }}{% endif %}" placeholder="Specify Room / Link..." class="location-input" required>
+                    <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot and appt.slot.location %}{{ appt.slot.location }}{% endif %}" placeholder="Specify Room / Link..." class="location-input" required>
                     <button type="submit" class="btn btn-sm btn-approve">Approve</button>
                   </form>
 
                   <div class="inline-form">
-                    <!-- Decline Action -->
+                    <!-- Decline Action (Subtle Danger) -->
                     <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Decline this consultation request?');">
                       {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-danger">Decline</button>
+                      <button type="submit" class="btn btn-sm btn-danger-subtle">Decline</button>
                     </form>
 
                     <!-- Suggest New Timeframe Dropdown/Details -->
@@ -81,19 +81,19 @@
                       <div class="suggest-dropdown">
                         <form method="POST" action="{% url 'update_appointment_status' appt.id 'suggest' %}">
                           {% csrf_token %}
-                          <div class="form-group" style="margin-bottom: 0.5rem;">
+                          <div class="form-group mb-2">
                             <label class="text-xs">Counter-Timeframe ({{ appt.date|date:"M d, Y" }})</label>
-                            <div style="display: flex; gap: 0.35rem; align-items: center;">
-                              <input type="time" name="start_time" value="{{ appt.start_time|time:'H:i' }}" required style="padding: 0.35rem; font-size: 0.8rem;">
+                            <div class="inline-form">
+                              <input type="time" name="start_time" value="{{ appt.start_time|time:'H:i' }}" required style="padding: 0.35rem; font-size: 0.8rem; width: 45%;">
                               <span>–</span>
-                              <input type="time" name="end_time" value="{{ appt.end_time|time:'H:i' }}" required style="padding: 0.35rem; font-size: 0.8rem;">
+                              <input type="time" name="end_time" value="{{ appt.end_time|time:'H:i' }}" required style="padding: 0.35rem; font-size: 0.8rem; width: 45%;">
                             </div>
                           </div>
-                          <div class="form-group" style="margin-bottom: 0.5rem;">
+                          <div class="form-group mb-3">
                             <label class="text-xs">Location / Room</label>
-                            <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot %}{{ appt.slot.location }}{% endif %}" placeholder="e.g. Room 304 / MS Teams" style="padding: 0.35rem; font-size: 0.8rem;">
+                            <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot and appt.slot.location %}{{ appt.slot.location }}{% endif %}" placeholder="e.g. Room 304 / MS Teams" style="padding: 0.35rem; font-size: 0.8rem;">
                           </div>
-                          <button type="submit" class="btn btn-sm btn-suggest" style="width: 100%;">Send Suggestion</button>
+                          <button type="submit" class="btn btn-sm btn-suggest btn-block">Send Suggestion</button>
                         </form>
                       </div>
                     </details>
@@ -102,13 +102,13 @@
               {% elif appt.status == 'SUGGESTED' %}
                 <div class="suggestion-panel">
                   <div class="text-xs muted">Counter-offer awaiting student:</div>
-                  <div class="fw-semibold text-xs">{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
+                  <div class="fw-semibold text-xs mt-1">{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
                   {% if appt.location %}
-                    <div class="text-xs">📍 {{ appt.location }}</div>
+                    <div class="text-xs mt-1 location-text"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> <span>{{ appt.location }}</span></div>
                   {% endif %}
-                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline request?');" style="margin-top: 0.35rem;">
+                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline request?');" class="mt-2">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-danger" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">Cancel Offer</button>
+                    <button type="submit" class="btn btn-sm btn-danger-subtle">Cancel Offer</button>
                   </form>
                 </div>
               {% else %}
@@ -121,14 +121,14 @@
       </table>
     </div>
   {% else %}
-    <p class="muted" style="padding: 1rem 0;">No pending or counter-suggested consultation requests.</p>
+    <p class="muted" style="padding: 1.25rem 0;">No pending or counter-suggested consultation requests.</p>
   {% endif %}
 </div>
 
 <!-- Bottom Card: Approved & Ongoing Sessions -->
 <div class="card">
   <h2>Approved & Ongoing Consultations</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Confirmed student consultations with assigned locations and live session status.</p>
+  <p class="muted mb-3">Confirmed student consultations with assigned locations and live session status.</p>
 
   {% if confirmed_sessions %}
     <div class="table-responsive">
@@ -147,7 +147,7 @@
           <tr>
             <td>
               <div class="fw-semibold">{{ appt.student.display_identity }}</div>
-              <div style="margin-top: 0.25rem;">
+              <div class="mt-1">
                 {% if appt.slot %}
                   <span class="badge-slot">Posted Slot</span>
                 {% else %}
@@ -161,7 +161,7 @@
             </td>
             <td>
               {% if appt.location %}
-                <span class="location-badge">📍 {{ appt.location }}</span>
+                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.location }}</span>
               {% else %}
                 <span class="muted">To be assigned</span>
               {% endif %}

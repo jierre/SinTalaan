@@ -10,7 +10,7 @@
       <h2>Active & Upcoming Consultations</h2>
       <p class="muted">Monitor the real-time status of your pending, approved, and counter-suggested appointments.</p>
     </div>
-    <a href="{% url 'student_book' %}" class="btn btn-sm">+ Book New Consultation</a>
+    <a href="{% url 'student_book' %}" class="btn btn-sm btn-primary">+ Book New Consultation</a>
   </div>
 
   {% if active_appointments %}
@@ -31,7 +31,7 @@
           <tr>
             <td>
               <div class="fw-semibold">Prof. {{ appt.professor.display_identity }}</div>
-              <div style="margin-top: 0.25rem;">
+              <div class="mt-1">
                 {% if appt.slot %}
                   <span class="badge-slot">Posted Slot</span>
                 {% else %}
@@ -43,14 +43,14 @@
               <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
               <div>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
               {% if appt.slot %}
-                <div class="muted text-xs">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
+                <div class="muted text-xs mt-1">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
               {% endif %}
             </td>
             <td>
               {% if appt.location %}
-                <span class="location-badge">📍 {{ appt.location }}</span>
+                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.location }}</span>
               {% elif appt.slot and appt.slot.location %}
-                <span class="location-badge">📍 {{ appt.slot.location }}</span>
+                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.slot.location }}</span>
               {% else %}
                 <span class="muted">To be assigned</span>
               {% endif %}
@@ -76,21 +76,21 @@
                   {% if appt.location %}
                     <div class="suggestion-location">Location: <strong>{{ appt.location }}</strong></div>
                   {% endif %}
-                  <div class="inline-form" style="margin-top: 0.5rem;">
+                  <div class="inline-form mt-2">
                     <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'accept' %}">
                       {% csrf_token %}
                       <button type="submit" class="btn btn-sm btn-approve">Accept</button>
                     </form>
                     <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');">
                       {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-danger">Decline</button>
+                      <button type="submit" class="btn btn-sm btn-danger-subtle">Decline</button>
                     </form>
                   </div>
                 </div>
               {% elif appt.status == 'PENDING' or appt.status == 'APPROVED' %}
                 <form method="POST" action="{% url 'cancel_appointment' appt.id %}" onsubmit="return confirm('Are you sure you want to cancel this consultation?');">
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-danger">Cancel</button>
+                  <button type="submit" class="btn btn-sm btn-danger-subtle">Cancel</button>
                 </form>
               {% else %}
                 <span class="muted">—</span>
@@ -102,14 +102,21 @@
       </table>
     </div>
   {% else %}
-    <p class="muted" style="padding: 1.5rem 0; text-align: center;">You have no active or upcoming consultations scheduled. Click <strong>Book New Consultation</strong> to schedule one.</p>
+    <div class="empty-state-box">
+      <div class="empty-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+      </div>
+      <h3>No Active Consultations</h3>
+      <p class="muted mb-4">You have no active or upcoming consultations scheduled. Request one with your professors to get started.</p>
+      <a href="{% url 'student_book' %}" class="btn btn-primary">+ Book New Consultation</a>
+    </div>
   {% endif %}
 </div>
 
 <!-- Bottom Card: Consultation History -->
 <div class="card">
   <h2>Consultation History</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Compact archive of finished, declined, and cancelled consultation records.</p>
+  <p class="muted mb-3">Compact archive of finished, declined, and cancelled consultation records.</p>
 
   {% if history_appointments %}
     <div class="table-responsive">
@@ -141,7 +148,13 @@
               {% endif %}
             </td>
             <td>
-              {{ appt.location|default:appt.slot.location|default:"—" }}
+              {% if appt.location %}
+                {{ appt.location }}
+              {% elif appt.slot and appt.slot.location %}
+                {{ appt.slot.location }}
+              {% else %}
+                —
+              {% endif %}
             </td>
             <td>
               <span class="text-truncate" title="{{ appt.purpose }}">{{ appt.purpose|truncatewords:8 }}</span>

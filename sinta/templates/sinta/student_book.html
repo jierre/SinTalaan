@@ -10,11 +10,11 @@
 <!-- Professor Selector Card -->
 <div class="card">
   <h2>Select Professor</h2>
-  <p class="muted" style="margin-bottom: 1rem;">Choose a professor to load their real-time availability calendar, inspect open windows, and submit your consultation request.</p>
+  <p class="muted mb-3">Choose a professor to load their real-time availability calendar, inspect open windows, and submit your consultation request.</p>
   <form method="GET" action="{% url 'student_book' %}">
-    <div class="form-group" style="margin-bottom: 0;">
+    <div class="form-group mb-0">
       <label for="prof_select">Professor</label>
-      <select id="prof_select" name="professor" onchange="this.form.submit()" style="max-width: 480px;">
+      <select id="prof_select" name="professor" onchange="this.form.submit()" class="max-w-md">
         <option value="" {% if not selected_professor %}selected{% endif %} disabled>-- Choose a Professor --</option>
         {% for prof in professors %}
           <option value="{{ prof.id }}" {% if selected_professor and selected_professor.id == prof.id %}selected{% endif %}>
@@ -29,7 +29,9 @@
 {% if not selected_professor %}
   <!-- Guide state before professor selection -->
   <div class="card empty-state-box">
-    <div class="empty-icon">📅</div>
+    <div class="empty-icon">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+    </div>
     <h3>Select a Professor to Begin</h3>
     <p class="muted">Choose a professor from the dropdown above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
   </div>
@@ -60,7 +62,7 @@
       </div>
 
       <div class="calendar-hint">
-        💡 <strong>Tip:</strong> Click and drag across any time slot on the calendar to automatically populate the consultation form, or manually enter your preferred date and time on the right.
+        <svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> <strong>Tip:</strong> Click and drag across any time slot on the calendar to automatically populate the consultation form, or manually enter your preferred date and time on the right.
       </div>
 
       <div id="calendar_container">
@@ -71,7 +73,7 @@
     <!-- Right Column: Consultation Request Form -->
     <div class="card sticky-form">
       <h2>Request Consultation</h2>
-      <p class="muted" style="margin-bottom: 1.25rem;">
+      <p class="muted mb-4">
         Request an appointment within an open slot or submit a custom schedule proposal.
       </p>
 
@@ -84,7 +86,7 @@
           <input type="date" id="booking_date" name="date" min="{{ today|date:'Y-m-d' }}" required>
         </div>
 
-        <div class="grid-2" style="gap: 0.75rem;">
+        <div class="grid-2 gap-sm">
           <div class="form-group">
             <label for="booking_start">Start Time</label>
             <input type="time" id="booking_start" name="start_time" required>
@@ -100,7 +102,7 @@
           <textarea id="booking_purpose" name="purpose" rows="4" placeholder="Briefly specify the topic (e.g., Thesis defense prep, Machine Learning project guidance, Midterm grade review)..." required></textarea>
         </div>
 
-        <button type="submit" class="btn" style="width: 100%;">Submit Consultation Request</button>
+        <button type="submit" class="btn btn-primary btn-block">Submit Consultation Request</button>
       </form>
     </div>
   </div>

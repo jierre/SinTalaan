@@ -10,8 +10,17 @@
 </head>
 <body>
   <header class="app-header">
-    <nav class="navbar">
-      <a href="{% url 'home' %}" class="brand">SinTalaan</a>
+    <nav class="navbar {% if user.is_authenticated %}navbar-authenticated{% endif %}" aria-label="Main Navigation">
+      <a href="{% url 'home' %}" class="brand">
+        <div class="brand-logos">
+          <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Logo" class="nav-logo">
+          <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="SinTalaan Logo" class="nav-logo">
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">SinTalaan</span>
+          <span class="brand-sub">PUP Consultation Portal</span>
+        </div>
+      </a>
       <div class="nav-right">
         {% if user.is_authenticated %}
           <div class="user-profile-badge">
@@ -19,11 +28,11 @@
             <span class="role-badge role-badge-{{ user.role|lower }}">{{ user.get_role_display }}</span>
           </div>
           {% if user.is_superuser or user.role == 'ADMIN' %}
-            <a href="/admin/" class="btn btn-sm btn-secondary">Admin Panel</a>
+            <a href="/admin/" class="btn btn-sm btn-nav-secondary">Admin Panel</a>
           {% endif %}
-          <a href="{% url 'logout' %}" class="btn btn-sm btn-danger">Logout</a>
+          <a href="{% url 'logout' %}" class="btn btn-sm btn-nav-logout" title="Sign out of SinTalaan">Logout</a>
         {% else %}
-          <a href="{% url 'login' %}" class="btn btn-sm">Login</a>
+          <a href="{% url 'login' %}" class="btn btn-sm btn-primary">Login</a>
           <a href="{% url 'register' %}" class="btn btn-sm btn-secondary">Register</a>
         {% endif %}
       </div>
@@ -31,7 +40,7 @@
 
     {% if user.is_authenticated %}
       {% if user.role == 'STUDENT' %}
-        <nav class="sub-nav">
+        <nav class="sub-nav" aria-label="Student Navigation">
           <div class="sub-nav-container">
             <a href="{% url 'student_dashboard' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'student_dashboard' %}active{% endif %}">
               My Appointments
@@ -42,7 +51,7 @@
           </div>
         </nav>
       {% elif user.role == 'PROFESSOR' %}
-        <nav class="sub-nav">
+        <nav class="sub-nav" aria-label="Faculty Navigation">
           <div class="sub-nav-container">
             <a href="{% url 'professor_dashboard' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'professor_dashboard' %}active{% endif %}">
               Booking Requests
@@ -61,7 +70,7 @@
 
   <main class="container">
     {% if messages %}
-      <div class="messages-container">
+      <div class="messages-container" aria-live="polite">
         {% for message in messages %}
           <div class="alert {{ message.tags }}">{{ message }}</div>
         {% endfor %}

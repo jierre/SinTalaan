@@ -3,6 +3,21 @@
 {% block content %}
 <div class="card">
   <h2>Welcome to SinTalaan Consultation Portal</h2>
-  <p class="muted">Access your academic consultations and availability schedules seamlessly.</p>
+  <p class="muted mb-4">Access academic consultations, manage professor availability schedules, and reserve appointments with ease.</p>
+  
+  <div class="inline-form">
+    {% if user.is_authenticated %}
+      {% if user.role == 'STUDENT' %}
+        <a href="{% url 'student_dashboard' %}" class="btn btn-primary">Go to My Appointments</a>
+        <a href="{% url 'student_book' %}" class="btn btn-secondary">Book Consultation</a>
+      {% elif user.role == 'PROFESSOR' %}
+        <a href="{% url 'professor_dashboard' %}" class="btn btn-primary">View Booking Requests</a>
+        <a href="{% url 'professor_availability' %}" class="btn btn-secondary">Manage Availability</a>
+      {% endif %}
+    {% else %}
+      <a href="{% url 'login' %}" class="btn btn-primary">Sign In</a>
+      <a href="{% url 'register' %}" class="btn btn-secondary">Create Student Account</a>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

@@ -375,10 +375,33 @@ class SintaConsultationSystemTests(TestCase):
         )
 
         self.client.login(username='ash_ketchum', password='password123')
-        response = self.client.post(reverse('cancel_appointment', args=[appt.id]))
-        self.assertEqual(response.status_code, 302)
+        response = self.client.post(reverse('cancel_appointment', args=[appt.id]), follow=True)
+        self.assertEqual(response.status_code, 200)
         appt.refresh_from_db()
         self.assertEqual(appt.status, Appointment.Status.CANCELLED)
+
+    def test_student_cancels_custom_appointment_renders_history(self):
+        # Custom appointment without slot (slot=None) and empty location
+        custom_appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.future_date + timedelta(days=2),
+            slot=None,
+            start_time=time(10, 0),
+            end_time=time(11, 0),
+            location='',
+            purpose='Custom cancel test',
+            status=Appointment.Status.PENDING,
+        )
+
+        self.client.login(username='ash_ketchum', password='password123')
+        # Cancelling should redirect to student_dashboard and render history without VariableDoesNotExist
+        response = self.client.post(reverse('cancel_appointment', args=[custom_appt.id]), follow=True)
+        self.assertEqual(response.status_code, 200)
+        custom_appt.refresh_from_db()
+        self.assertEqual(custom_appt.status, Appointment.Status.CANCELLED)
+        self.assertContains(response, 'Consultation cancelled.')
+        self.assertContains(response, 'Consultation History')
 
     # --- 6. PROFESSOR AVAILABILITY MANAGEMENT TESTS ---
 

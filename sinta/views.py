@@ -23,19 +23,27 @@ def parse_time_str(time_str):
 
 # --- AUTHENTICATION & ROLE ROUTING ---
 
-def home_redirect(request):
-    if not request.user.is_authenticated:
-        return redirect('login')
-    if request.user.role == User.Role.PROFESSOR:
-        return redirect('professor_dashboard')
-    if request.user.role == User.Role.ADMIN or request.user.is_superuser:
-        return redirect('/admin/')
-    return redirect('student_dashboard')
+def home_view(request):
+    portal_url = None
+    if request.user.is_authenticated:
+        if request.user.role == User.Role.PROFESSOR:
+            portal_url = 'professor_dashboard'
+        elif request.user.role == User.Role.ADMIN or request.user.is_superuser:
+            portal_url = '/admin/'
+        else:
+            portal_url = 'student_dashboard'
+    return render(request, 'sinta/home.html', {
+        'portal_url': portal_url,
+    })
 
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('home')
+        if request.user.role == User.Role.PROFESSOR:
+            return redirect('professor_dashboard')
+        elif request.user.role == User.Role.ADMIN or request.user.is_superuser:
+            return redirect('/admin/')
+        return redirect('student_dashboard')
 
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -43,7 +51,11 @@ def login_view(request):
         user = authenticate(request, username=username, password=password)
         if user is not None:
             login(request, user)
-            return redirect('home')
+            if user.role == User.Role.PROFESSOR:
+                return redirect('professor_dashboard')
+            elif user.role == User.Role.ADMIN or user.is_superuser:
+                return redirect('/admin/')
+            return redirect('student_dashboard')
         messages.error(request, 'Invalid username or password.')
 
     return render(request, 'sinta/login.html')

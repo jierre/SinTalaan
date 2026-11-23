@@ -152,6 +152,14 @@ class Appointment(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def display_location(self):
+        if self.location:
+            return self.location
+        if self.slot and self.slot.location:
+            return self.slot.location
+        return ''
+
+    @property
     def request_type(self):
         return 'Posted Slot' if self.slot_id else 'Custom Request'
 
