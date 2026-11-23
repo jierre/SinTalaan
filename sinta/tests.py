@@ -2,21 +2,27 @@ from datetime import date, time, timedelta, datetime
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
-from sinta.models import User, AvailabilitySlot, Appointment
+from sinta.models import User, AvailabilitySlot, Appointment, Department
 
 
 class SintaConsultationSystemTests(TestCase):
     def setUp(self):
         self.client = Client()
+        self.cs_dept = Department.objects.get(name='Computer Science')
         self.professor = User.objects.create_user(
             username='prof_oak',
+            university_id='EMP-2005-0891',
+            email='oak@pup.edu.ph',
             password='password123',
             first_name='Samuel',
             last_name='Oak',
             role=User.Role.PROFESSOR,
+            department=self.cs_dept,
         )
         self.student = User.objects.create_user(
             username='ash_ketchum',
+            university_id='2026-00001-MN-0',
+            email='ash@iskolarngbayan.pup.edu.ph',
             password='password123',
             first_name='Ash',
             last_name='Ketchum',
@@ -25,6 +31,8 @@ class SintaConsultationSystemTests(TestCase):
         )
         self.student2 = User.objects.create_user(
             username='gary_oak',
+            university_id='2026-00002-MN-0',
+            email='gary@iskolarngbayan.pup.edu.ph',
             password='password123',
             first_name='Gary',
             last_name='Oak',
@@ -102,9 +110,26 @@ class SintaConsultationSystemTests(TestCase):
 
     # --- 2. AUTHENTICATION & REGISTRATION TESTS ---
 
+    def test_seeded_departments_and_ordering(self):
+        expected_depts = [
+            'Accountancy and Finance',
+            'Arts and Letters',
+            'Computer Science',
+            'Education',
+            'Engineering',
+            'Information Technology',
+            'Mathematics',
+            'Science',
+        ]
+        dept_names = list(Department.objects.values_list('name', flat=True))
+        self.assertEqual(dept_names, expected_depts)
+        self.assertEqual(self.professor.department.name, 'Computer Science')
+        self.assertIn(self.professor, self.cs_dept.professors.all())
+
     def test_registration_with_section_and_hardcoded_student_role(self):
         response = self.client.post(reverse('register'), {
             'username': 'brock_pewter',
+            'university_id': '2026-00003-MN-0',
             'first_name': 'Brock',
             'last_name': 'Harrison',
             'section': 'BSCS 2-1',
@@ -115,11 +140,13 @@ class SintaConsultationSystemTests(TestCase):
         user = User.objects.get(username='brock_pewter')
         self.assertEqual(user.section, 'BSCS 2-1')
         self.assertEqual(user.role, User.Role.STUDENT)
+        self.assertEqual(user.university_id, '2026-00003-MN-0')
         self.assertEqual(user.display_identity, 'Brock Harrison (BSCS 2-1)')
 
     def test_registration_requires_section(self):
         response = self.client.post(reverse('register'), {
             'username': 'misty_water',
+            'university_id': '2026-00004-MN-0',
             'first_name': 'Misty',
             'last_name': 'Waterflower',
             'section': '',
@@ -129,15 +156,104 @@ class SintaConsultationSystemTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username='misty_water').exists())
 
+    def test_registration_requires_university_id(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'misty_water',
+            'university_id': '',
+            'first_name': 'Misty',
+            'last_name': 'Waterflower',
+            'section': 'BSCS 1-1',
+            'email': 'misty@cerulean.edu',
+            'password': 'password123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'PUP Student Number is required.')
+        self.assertFalse(User.objects.filter(username='misty_water').exists())
+
+    def test_registration_rejects_duplicate_university_id(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'ash_clone',
+            'university_id': '2026-00001-MN-0',  # already taken by ash
+            'first_name': 'Ash',
+            'last_name': 'Duplicate',
+            'section': 'BSCS 1-1',
+            'email': 'clone@pup.edu.ph',
+            'password': 'password123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'PUP Student Number already registered.')
+        self.assertFalse(User.objects.filter(username='ash_clone').exists())
+
     def test_auth_pages_labels(self):
         reg_resp = self.client.get(reverse('register'))
         self.assertEqual(reg_resp.status_code, 200)
         self.assertContains(reg_resp, 'Student')
         self.assertContains(reg_resp, 'Section')
+        self.assertContains(reg_resp, 'PUP Student Number')
+        self.assertContains(reg_resp, '2026-00000-MN-0')
 
         login_resp = self.client.get(reverse('login'))
         self.assertEqual(login_resp.status_code, 200)
-        self.assertContains(login_resp, "Don't have an account? <a href=\"/register/\">Sign Up.</a>")
+        self.assertContains(login_resp, 'PUP SINTALAAN PORTAL')
+        self.assertContains(login_resp, 'Sign in to your account')
+        self.assertContains(login_resp, 'Enter your university credentials to log time or book a slot.')
+        self.assertContains(login_resp, 'Student')
+        self.assertContains(login_resp, 'Faculty')
+        self.assertContains(login_resp, 'PUP Student Number / Email')
+        self.assertContains(login_resp, '2026-00000-MN-0')
+        self.assertContains(login_resp, 'EMP-2005-0891')
+        self.assertContains(login_resp, 'Forgot password?')
+        self.assertContains(login_resp, 'Sign in to SinTalaan')
+        self.assertContains(login_resp, "Don't have an account? <a href=\"/register/\">Register</a>")
+        self.assertContains(login_resp, 'University accounts only')
+        self.assertContains(login_resp, 'PUP ICTO Support')
+
+    def test_login_by_student_number_success(self):
+        # Case-insensitive university_id lookup
+        response = self.client.post(reverse('login'), {
+            'username': '2026-00001-mn-0',
+            'password': 'password123',
+            'login_role': 'STUDENT',
+        })
+        self.assertRedirects(response, reverse('student_dashboard'))
+
+    def test_login_by_email_success(self):
+        # Case-insensitive email lookup
+        response = self.client.post(reverse('login'), {
+            'username': 'ASH@ISKOLARNGBAYAN.PUP.EDU.PH',
+            'password': 'password123',
+            'login_role': 'STUDENT',
+        })
+        self.assertRedirects(response, reverse('student_dashboard'))
+
+    def test_login_by_faculty_id_success(self):
+        # Faculty login with EMP ID
+        response = self.client.post(reverse('login'), {
+            'username': 'emp-2005-0891',
+            'password': 'password123',
+            'login_role': 'PROFESSOR',
+        })
+        self.assertRedirects(response, reverse('professor_dashboard'))
+
+    def test_login_role_mismatch_student_in_faculty_tab_rejected(self):
+        # Student credentials submitted with login_role=PROFESSOR
+        response = self.client.post(reverse('login'), {
+            'username': 'ash_ketchum',
+            'password': 'password123',
+            'login_role': 'PROFESSOR',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Role mismatch: This account is registered as Student.')
+
+    def test_login_role_mismatch_faculty_in_student_tab_rejected(self):
+        # Faculty credentials submitted with login_role=STUDENT
+        response = self.client.post(reverse('login'), {
+            'username': 'prof_oak',
+            'password': 'password123',
+            'login_role': 'STUDENT',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Role mismatch: This account is registered as Faculty.')
 
     # --- 3. UNIFIED BOOKING & CUSTOM REQUEST HANDLER TESTS ---
 
@@ -400,7 +516,7 @@ class SintaConsultationSystemTests(TestCase):
         self.assertEqual(response.status_code, 200)
         custom_appt.refresh_from_db()
         self.assertEqual(custom_appt.status, Appointment.Status.CANCELLED)
-        self.assertContains(response, 'Consultation cancelled.')
+        self.assertContains(response, 'has been cancelled.')
         self.assertContains(response, 'Consultation History')
 
     # --- 6. PROFESSOR AVAILABILITY MANAGEMENT TESTS ---
@@ -532,3 +648,59 @@ class SintaConsultationSystemTests(TestCase):
         self.assertContains(response, 'BSCS')
         self.assertContains(response, 'Senior Thesis Defense Prep')
         self.assertContains(response, 'Room 202')
+
+    # --- 10. STUDENT BOOK DIRECTORY TESTS ---
+
+    def test_student_book_directory_context_and_rendering(self):
+        dept = self.cs_dept
+
+        # Inactive professor should not be listed
+        inactive_prof = User.objects.create_user(
+            username='inactive_prof',
+            password='password123',
+            role=User.Role.PROFESSOR,
+            first_name='Ghost',
+            last_name='Professor',
+            is_active=False,
+        )
+
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(reverse('student_book'))
+        self.assertEqual(response.status_code, 200)
+
+        # Context assertions
+        self.assertIn('professors', response.context)
+        self.assertIn('departments', response.context)
+        self.assertIsNone(response.context['selected_professor'])
+        self.assertIn(dept, response.context['departments'])
+
+        prof_list = response.context['professors']
+        self.assertTrue(any(p.id == self.professor.id for p in prof_list))
+        self.assertFalse(any(p.id == inactive_prof.id for p in prof_list))
+
+        prof_in_ctx = next(p for p in prof_list if p.id == self.professor.id)
+        self.assertIsNotNone(prof_in_ctx.next_available)
+        self.assertEqual(prof_in_ctx.next_available.id, self.slot.id)
+
+        # HTML markup assertions
+        self.assertContains(response, 'Find your professor')
+        self.assertContains(response, 'Choose a professor and book an available office-hour slot.')
+        self.assertContains(response, 'View all')
+        self.assertContains(response, 'Search by name or department')
+        self.assertContains(response, 'All departments')
+        self.assertContains(response, 'Computer Science')
+        self.assertContains(response, 'data-name="Samuel Oak"')
+        self.assertContains(response, 'data-department="Computer Science"')
+        self.assertContains(response, 'NEXT AVAILABLE')
+        self.assertContains(response, 'View availability')
+        self.assertContains(response, f'?professor={self.professor.id}#booking-workspace')
+        self.assertContains(response, 'id="booking-workspace"')
+        self.assertContains(response, 'id="directory_empty_state"')
+
+    def test_student_book_directory_selected_professor_highlight(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(f"{reverse('student_book')}?professor={self.professor.id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_professor'].id, self.professor.id)
+        self.assertContains(response, 'is-selected')
+

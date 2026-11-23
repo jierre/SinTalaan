@@ -4,9 +4,10 @@ from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction, IntegrityError
+from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.utils import timezone
-from .models import User, AvailabilitySlot, Appointment
+from .models import User, AvailabilitySlot, Appointment, Department
 
 
 def parse_time_str(time_str):
@@ -45,20 +46,71 @@ def login_view(request):
             return redirect('/admin/')
         return redirect('student_dashboard')
 
-    if request.method == 'POST':
-        username = request.POST.get('username', '').strip()
-        password = request.POST.get('password', '')
-        user = authenticate(request, username=username, password=password)
-        if user is not None:
-            login(request, user)
-            if user.role == User.Role.PROFESSOR:
-                return redirect('professor_dashboard')
-            elif user.role == User.Role.ADMIN or user.is_superuser:
-                return redirect('/admin/')
-            return redirect('student_dashboard')
-        messages.error(request, 'Invalid username or password.')
+    login_role = request.POST.get('login_role', User.Role.STUDENT).strip().upper() if request.method == 'POST' else User.Role.STUDENT
+    identifier = ''
 
-    return render(request, 'sinta/login.html')
+    if request.method == 'POST':
+        identifier = (request.POST.get('username') or request.POST.get('identifier') or '').strip()
+        password = request.POST.get('password', '')
+
+        if not identifier or not password:
+            messages.error(request, 'Please provide both your university identifier and password.')
+            return render(request, 'sinta/login.html', {
+                'login_role': login_role,
+                'identifier': identifier,
+            })
+
+        # Look up user by university_id__iexact, email__iexact, or username__iexact
+        user_match = User.objects.filter(
+            Q(university_id__iexact=identifier) |
+            Q(email__iexact=identifier) |
+            Q(username__iexact=identifier)
+        ).first()
+
+        if user_match is None or not user_match.check_password(password):
+            messages.error(request, 'Invalid credentials. Please verify your ID/email and password.')
+            return render(request, 'sinta/login.html', {
+                'login_role': login_role,
+                'identifier': identifier,
+            })
+
+        if not user_match.is_active:
+            messages.error(request, 'This account is currently inactive. Please contact the administrator.')
+            return render(request, 'sinta/login.html', {
+                'login_role': login_role,
+                'identifier': identifier,
+            })
+
+        # Reject with clear error if user.role != login_role
+        if user_match.role != login_role:
+            role_labels = {
+                User.Role.STUDENT: 'Student',
+                User.Role.PROFESSOR: 'Faculty',
+                User.Role.ADMIN: 'Administrator',
+            }
+            actual_label = role_labels.get(user_match.role, user_match.get_role_display())
+            messages.error(
+                request,
+                f"Role mismatch: This account is registered as {actual_label}. "
+                f"Please switch to the {actual_label} tab to sign in."
+            )
+            return render(request, 'sinta/login.html', {
+                'login_role': login_role,
+                'identifier': identifier,
+            })
+
+        # Log in the verified user
+        login(request, user_match)
+        if user_match.role == User.Role.PROFESSOR:
+            return redirect('professor_dashboard')
+        elif user_match.role == User.Role.ADMIN or user_match.is_superuser:
+            return redirect('/admin/')
+        return redirect('student_dashboard')
+
+    return render(request, 'sinta/login.html', {
+        'login_role': login_role,
+        'identifier': identifier,
+    })
 
 
 def register_view(request):
@@ -66,6 +118,7 @@ def register_view(request):
         return redirect('home')
 
     if request.method == 'POST':
+        university_id = request.POST.get('university_id', '').strip()
         username = request.POST.get('username', '').strip()
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
@@ -81,12 +134,22 @@ def register_view(request):
             messages.error(request, 'Section is required.')
             return render(request, 'sinta/register.html')
 
-        if User.objects.filter(username=username).exists():
+        # PUP Student Number validation
+        if 'university_id' in request.POST and not university_id:
+            messages.error(request, 'PUP Student Number is required.')
+            return render(request, 'sinta/register.html')
+
+        if User.objects.filter(username__iexact=username).exists():
             messages.error(request, 'Username already taken.')
+            return render(request, 'sinta/register.html')
+
+        if university_id and User.objects.filter(university_id__iexact=university_id).exists():
+            messages.error(request, 'PUP Student Number already registered.')
             return render(request, 'sinta/register.html')
 
         user = User.objects.create_user(
             username=username,
+            university_id=university_id or None,
             first_name=first_name,
             last_name=last_name,
             section=section,
@@ -225,16 +288,14 @@ def student_book(request):
                     status=Appointment.Status.PENDING,
                 )
 
-                if matching_slot:
-                    messages.success(
-                        request,
-                        f"Consultation requested with Prof. {professor.display_identity} on {req_date.strftime('%b %d, %Y')} ({req_start.strftime('%I:%M %p')} – {req_end.strftime('%I:%M %p')})! Status: Pending."
-                    )
-                else:
-                    messages.success(
-                        request,
-                        f"Custom schedule consultation requested with Prof. {professor.display_identity} on {req_date.strftime('%b %d, %Y')} ({req_start.strftime('%I:%M %p')} – {req_end.strftime('%I:%M %p')})! Status: Pending."
-                    )
+                date_str = req_date.strftime('%b %d, %Y')
+                start_str = req_start.strftime('%I:%M %p')
+                end_str = req_end.strftime('%I:%M %p')
+                loc_part = f", {appointment.location}" if appointment.location else ""
+                messages.success(
+                    request,
+                    f"Appointment request sent to Prof. {professor.display_identity} ({date_str}, {start_str} – {end_str}{loc_part})."
+                )
 
                 return redirect('student_dashboard')
 
@@ -245,8 +306,33 @@ def student_book(request):
             messages.error(request, 'Unable to book consultation due to a conflicting schedule.')
             return redirect(f"{redirect('student_book').url}?professor={professor_id}")
 
-    # GET: Render booking page with professor dropdown & calendar
-    professors = User.objects.filter(role=User.Role.PROFESSOR).order_by('last_name', 'first_name', 'username')
+    # GET: Render booking page with searchable professor directory & calendar
+    professors = list(
+        User.objects.filter(role=User.Role.PROFESSOR, is_active=True)
+        .select_related('department')
+        .order_by('last_name', 'first_name', 'username')
+    )
+    departments = Department.objects.all().order_by('name')
+
+    now = timezone.localtime()
+    today = now.date()
+    now_time = now.time()
+
+    # Query earliest future availability slot for each active professor
+    future_slots = (
+        AvailabilitySlot.objects.filter(professor__in=professors)
+        .filter(Q(date__gt=today) | Q(date=today, end_time__gt=now_time))
+        .order_by('date', 'start_time')
+    )
+
+    next_slot_map = {}
+    for slot in future_slots:
+        if slot.professor_id not in next_slot_map:
+            next_slot_map[slot.professor_id] = slot
+
+    for prof in professors:
+        prof.next_available = next_slot_map.get(prof.id)
+
     selected_prof_id = request.GET.get('professor')
     selected_professor = None
     slots = []
@@ -254,7 +340,10 @@ def student_book(request):
 
     if selected_prof_id:
         try:
-            selected_professor = User.objects.get(id=selected_prof_id, role=User.Role.PROFESSOR)
+            selected_professor = (
+                User.objects.select_related('department')
+                .get(id=selected_prof_id, role=User.Role.PROFESSOR, is_active=True)
+            )
             slots = AvailabilitySlot.objects.filter(professor=selected_professor).order_by('date', 'start_time')
             # Reserved times strictly for privacy: student names/sections/purposes omitted in payload
             busy_appointments = Appointment.objects.filter(
@@ -266,10 +355,11 @@ def student_book(request):
 
     return render(request, 'sinta/student_book.html', {
         'professors': professors,
+        'departments': departments,
         'selected_professor': selected_professor,
         'slots': slots,
         'busy_appointments': busy_appointments,
-        'today': timezone.localdate(),
+        'today': today,
     })
 
 
@@ -292,6 +382,11 @@ def respond_to_suggestion(request, appointment_id, action):
             messages.error(request, 'This consultation is not awaiting counter-suggestion response.')
             return redirect('student_dashboard')
 
+        date_str = appointment.date.strftime('%b %d, %Y')
+        start_str = appointment.start_time.strftime('%I:%M %p')
+        end_str = appointment.end_time.strftime('%I:%M %p')
+        loc_part = f", {appointment.location}" if appointment.location else ""
+
         if action == 'accept':
             overlap = Appointment.objects.filter(
                 professor=appointment.professor,
@@ -308,12 +403,18 @@ def respond_to_suggestion(request, appointment_id, action):
 
             appointment.status = Appointment.Status.APPROVED
             appointment.save()
-            messages.success(request, 'Counter-suggestion accepted! Consultation is now confirmed.')
+            messages.success(
+                request,
+                f"Counter-suggestion accepted for consultation with Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}{loc_part})."
+            )
 
         elif action == 'decline':
             appointment.status = Appointment.Status.DECLINED
             appointment.save()
-            messages.info(request, 'Counter-suggestion declined.')
+            messages.success(
+                request,
+                f"Counter-suggestion from Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}) has been declined."
+            )
 
     return redirect('student_dashboard')
 
@@ -330,9 +431,15 @@ def cancel_appointment(request, appointment_id):
             student=request.user,
         )
         if appointment.status in [Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED]:
+            date_str = appointment.date.strftime('%b %d, %Y')
+            start_str = appointment.start_time.strftime('%I:%M %p')
+            end_str = appointment.end_time.strftime('%I:%M %p')
             appointment.status = Appointment.Status.CANCELLED
             appointment.save()
-            messages.success(request, 'Consultation cancelled.')
+            messages.success(
+                request,
+                f"Consultation with Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}) has been cancelled."
+            )
 
     return redirect('student_dashboard')
 
@@ -412,9 +519,10 @@ def professor_availability(request):
                 end_time=req_end,
                 location=location,
             )
+            loc_str = f", {location}" if location else ""
             messages.success(
                 request,
-                f"Availability window posted for {slot_date.strftime('%b %d, %Y')} ({req_start.strftime('%I:%M %p')} – {req_end.strftime('%I:%M %p')})."
+                f"Availability slot posted ({slot_date.strftime('%b %d, %Y')}, {req_start.strftime('%I:%M %p')} – {req_end.strftime('%I:%M %p')}{loc_str})."
             )
         except IntegrityError:
             messages.error(request, 'You have already posted this exact schedule window.')
@@ -449,7 +557,7 @@ def delete_slot(request, slot_id):
             messages.error(request, 'Cannot delete availability window: active student consultations are linked to it.')
         else:
             slot.delete()
-            messages.success(request, 'Availability window deleted successfully.')
+            messages.success(request, f"Availability slot ({slot.date.strftime('%b %d, %Y')}, {slot.start_time.strftime('%I:%M %p')} – {slot.end_time.strftime('%I:%M %p')}) has been removed.")
 
     return redirect('professor_availability')
 
@@ -513,15 +621,25 @@ def update_appointment_status(request, appointment_id, action):
 
             appointment.status = Appointment.Status.APPROVED
             appointment.save()
+            date_str = appointment.date.strftime('%b %d, %Y')
+            start_str = appointment.start_time.strftime('%I:%M %p')
+            end_str = appointment.end_time.strftime('%I:%M %p')
+            loc_part = f", {appointment.location}" if appointment.location else ""
             messages.success(
                 request,
-                f"Consultation approved for {appointment.student.display_identity}! Location: {appointment.location or 'To be assigned'}."
+                f"Consultation with {appointment.student.display_identity} approved ({date_str}, {start_str} – {end_str}{loc_part})."
             )
 
         elif action == 'decline':
             appointment.status = Appointment.Status.DECLINED
             appointment.save()
-            messages.info(request, f"Consultation request from {appointment.student.display_identity} declined.")
+            date_str = appointment.date.strftime('%b %d, %Y')
+            start_str = appointment.start_time.strftime('%I:%M %p')
+            end_str = appointment.end_time.strftime('%I:%M %p')
+            messages.success(
+                request,
+                f"Consultation request from {appointment.student.display_identity} ({date_str}, {start_str} – {end_str}) has been declined."
+            )
 
         elif action == 'suggest':
             start_time_str = request.POST.get('start_time', '').strip()
@@ -561,9 +679,11 @@ def update_appointment_status(request, appointment_id, action):
 
             appointment.status = Appointment.Status.SUGGESTED
             appointment.save()
+            date_str = appointment.date.strftime('%b %d, %Y')
+            loc_part = f", {appointment.location}" if appointment.location else ""
             messages.success(
                 request,
-                f"Suggested timeframe ({new_start.strftime('%I:%M %p')} – {new_end.strftime('%I:%M %p')}) sent to {appointment.student.display_identity}."
+                f"Counter-suggestion sent to {appointment.student.display_identity} ({date_str}, {new_start.strftime('%I:%M %p')} – {new_end.strftime('%I:%M %p')}{loc_part})."
             )
 
     return redirect('professor_dashboard')

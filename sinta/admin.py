@@ -1,17 +1,25 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import User, AvailabilitySlot, Appointment
+from .models import User, AvailabilitySlot, Appointment, Department
+
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ('name',)
+    search_fields = ('name',)
+    ordering = ('name',)
 
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'email', 'first_name', 'last_name', 'role', 'section', 'is_staff')
-    list_filter = ('role', 'is_staff', 'is_active', 'section')
+    list_display = ('username', 'university_id', 'email', 'first_name', 'last_name', 'role', 'department', 'section', 'is_staff')
+    list_filter = ('role', 'department', 'is_staff', 'is_active', 'section')
+    search_fields = ('username', 'university_id', 'first_name', 'last_name', 'email')
     fieldsets = UserAdmin.fieldsets + (
-        ('Academic & Role Info', {'fields': ('role', 'section')}),
+        ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section')}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ('Academic & Role Info', {'fields': ('role', 'section')}),
+        ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section')}),
     )
 
 

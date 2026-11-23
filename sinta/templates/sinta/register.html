@@ -13,8 +13,9 @@
           <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Logo" class="auth-logo">
           <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="SinTalaan Logo" class="auth-logo">
         </div>
-        <div class="auth-university">Polytechnic University of the Philippines</div>
-        <div class="auth-portal-title">SinTalaan Portal</div>
+        <div class="auth-eyebrow">PUP SINTALAAN PORTAL</div>
+        <h1 class="auth-heading">Student Registration</h1>
+        <p class="auth-subtitle">Create your SinTalaan account to book consultations and track appointments.</p>
       </div>
 
       <div class="auth-header">
@@ -24,6 +25,10 @@
 
       <form method="POST">
         {% csrf_token %}
+        <div class="form-group">
+          <label for="university_id">PUP Student Number</label>
+          <input type="text" id="university_id" name="university_id" placeholder="2026-00000-MN-0" required autocomplete="off">
+        </div>
         <div class="form-group">
           <label for="username">Student ID / Username</label>
           <input type="text" id="username" name="username" required autocomplete="username">
@@ -44,18 +49,24 @@
         </div>
         <div class="form-group">
           <label for="email">University Email</label>
-          <input type="email" id="email" name="email" required autocomplete="email">
+          <input type="email" id="email" name="email" placeholder="student@iskolarngbayan.pup.edu.ph" required autocomplete="email">
         </div>
         <div class="form-group">
           <label for="password">Password</label>
           <input type="password" id="password" name="password" required autocomplete="new-password">
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        <button type="submit" class="btn btn-primary btn-block btn-signin">Create Account</button>
       </form>
 
-      <p class="muted mt-4 text-center">
+      <p class="auth-signup-text">
         Already have an account? <a href="{% url 'login' %}">Sign In</a>
       </p>
+
+      <div class="auth-bottom-bar">
+        <span class="auth-bottom-item">University accounts only</span>
+        <span class="auth-bottom-sep" aria-hidden="true">&bull;</span>
+        <a href="mailto:icto.support@pup.edu.ph" class="auth-bottom-link">PUP ICTO Support</a>
+      </div>
 
       <div class="auth-footer-nav">
         <a href="{% url 'home' %}" class="back-home-link">&larr; Back to Home</a>

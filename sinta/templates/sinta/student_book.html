@@ -7,25 +7,76 @@
 {% endblock %}
 
 {% block content %}
-<!-- Professor Selector Card -->
-<div class="card">
-  <h2>Select Professor</h2>
-  <p class="muted mb-3">Choose a professor to load their real-time availability calendar, inspect open windows, and submit your consultation request.</p>
-  <form method="GET" action="{% url 'student_book' %}">
-    <div class="form-group mb-0">
-      <label for="prof_select">Professor</label>
-      <select id="prof_select" name="professor" onchange="this.form.submit()" class="max-w-md">
-        <option value="" {% if not selected_professor %}selected{% endif %} disabled>-- Choose a Professor --</option>
-        {% for prof in professors %}
-          <option value="{{ prof.id }}" {% if selected_professor and selected_professor.id == prof.id %}selected{% endif %}>
-            Prof. {{ prof.display_identity }}{% if prof.email %} ({{ prof.email }}){% endif %}
-          </option>
+<!-- Professor Directory Section -->
+<div class="card directory-card">
+  <div class="directory-header">
+    <div class="directory-header-text">
+      <h2>Find your professor</h2>
+      <p class="muted mb-0">Choose a professor and book an available office-hour slot.</p>
+    </div>
+    <a href="{% url 'student_book' %}" class="directory-reset-link" id="directory_reset_link">
+      View all {{ professors|length }} professors &rarr;
+    </a>
+  </div>
+
+  <div class="directory-filter-row">
+    <div class="directory-search-box">
+      <input type="text" id="directory_search" placeholder="Search by name or department" aria-label="Search by name or department" autocomplete="off">
+    </div>
+    <div class="directory-select-box">
+      <select id="department_filter" aria-label="Filter by department">
+        <option value="">All departments</option>
+        {% for dept in departments %}
+          <option value="{{ dept.name }}">{{ dept.name }}</option>
         {% endfor %}
       </select>
     </div>
-  </form>
+  </div>
+
+  <div class="directory-grid" id="professor_directory_grid">
+    {% for prof in professors %}
+      <div class="prof-card{% if selected_professor and selected_professor.id == prof.id %} is-selected{% endif %}"
+           data-name="{{ prof.get_full_name|default:prof.username }}"
+           data-department="{% if prof.department %}{{ prof.department.name }}{% else %}FACULTY{% endif %}">
+        <div class="prof-card-top">
+          <div class="prof-card-dept">
+            {% if prof.department %}{{ prof.department.name|upper }}{% else %}FACULTY{% endif %}
+          </div>
+          <div class="prof-card-name">
+            <strong>Prof. {{ prof.get_full_name|default:prof.username }}</strong>
+          </div>
+          <div class="prof-card-availability">
+            <span class="prof-card-label">NEXT AVAILABLE</span>
+            <span class="prof-card-slot">
+              {% if prof.next_available %}
+                {{ prof.next_available.date|date:"M d, Y" }} &bull; {{ prof.next_available.start_time|time:"g:i A" }} &ndash; {{ prof.next_available.end_time|time:"g:i A" }}
+              {% else %}
+                Custom schedule request
+              {% endif %}
+            </span>
+          </div>
+        </div>
+        <div class="prof-card-bottom">
+          <a href="?professor={{ prof.id }}#booking-workspace" class="btn btn-outline btn-block prof-card-link">
+            View availability
+          </a>
+        </div>
+      </div>
+    {% empty %}
+      <div class="directory-empty-state" style="grid-column: 1 / -1;">
+        <div class="empty-icon-text">No active faculty found</div>
+        <p class="muted mb-0">There are currently no active professors registered in the system.</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div id="directory_empty_state" class="directory-empty-state" style="display: none;">
+    <div class="empty-icon-text">No professors found</div>
+    <p class="muted mb-0">No faculty members match your search or department filter. Try adjusting your query or resetting filters.</p>
+  </div>
 </div>
 
+<div id="booking-workspace">
 {% if not selected_professor %}
   <!-- Guide state before professor selection -->
   <div class="card empty-state-box">
@@ -33,7 +84,7 @@
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
     </div>
     <h3>Select a Professor to Begin</h3>
-    <p class="muted">Choose a professor from the dropdown above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
+    <p class="muted">Choose a professor from the directory above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
   </div>
 {% else %}
   <!-- Interactive Calendar and Consultation Request Form Grid -->
@@ -107,9 +158,66 @@
     </div>
   </div>
 {% endif %}
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('directory_search');
+    const deptSelect = document.getElementById('department_filter');
+    const cards = Array.from(document.querySelectorAll('.prof-card'));
+    const emptyState = document.getElementById('directory_empty_state');
+    const grid = document.getElementById('professor_directory_grid');
+    const resetLink = document.getElementById('directory_reset_link');
+
+    if (!searchInput || !deptSelect) return;
+
+    function filterDirectory() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const selectedDept = (deptSelect.value || '').trim().toLowerCase();
+      let matchCount = 0;
+
+      cards.forEach(function (card) {
+        const name = (card.getAttribute('data-name') || '').toLowerCase();
+        const dept = (card.getAttribute('data-department') || '').toLowerCase();
+
+        const matchesQuery = !q || name.includes(q) || dept.includes(q);
+        const matchesDept = !selectedDept || dept === selectedDept;
+
+        if (matchesQuery && matchesDept) {
+          card.style.display = '';
+          matchCount++;
+        } else {
+          card.style.display = 'none';
+        }
+      });
+
+      if (emptyState) {
+        emptyState.style.display = matchCount === 0 ? 'block' : 'none';
+      }
+      if (grid && cards.length > 0) {
+        grid.style.display = matchCount === 0 ? 'none' : 'grid';
+      }
+    }
+
+    searchInput.addEventListener('input', filterDirectory);
+    deptSelect.addEventListener('change', filterDirectory);
+
+    if (resetLink) {
+      resetLink.addEventListener('click', function (e) {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (!urlParams.has('professor')) {
+          e.preventDefault();
+          searchInput.value = '';
+          deptSelect.value = '';
+          filterDirectory();
+        }
+      });
+    }
+  });
+</script>
+
 {% if selected_professor %}
 <script>
   document.addEventListener('DOMContentLoaded', function () {

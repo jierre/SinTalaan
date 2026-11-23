@@ -70,15 +70,120 @@
 
   <main class="container">
     {% if messages %}
-      <div class="messages-container" aria-live="polite">
+      <div class="notification-stack" aria-live="polite">
         {% for message in messages %}
-          <div class="alert {{ message.tags }}">{{ message }}</div>
+          <div class="notification-banner" data-level="{{ message.tags }}">
+            <div class="notification-icon">
+              {% if 'success' in message.tags %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              {% elif 'warning' in message.tags %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              {% elif 'error' in message.tags %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              {% else %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              {% endif %}
+            </div>
+            <p class="notification-text">{{ message }}</p>
+            <button type="button" class="notification-dismiss">Dismiss</button>
+          </div>
         {% endfor %}
       </div>
     {% endif %}
 
     {% block content %}{% endblock %}
   </main>
+
+  <script>
+    (function () {
+      function initNotifications() {
+        var banners = document.querySelectorAll('.notification-banner');
+        banners.forEach(function (banner) {
+          if (banner.dataset.notificationInit) return;
+          banner.dataset.notificationInit = 'true';
+
+          var dismissBtn = banner.querySelector('.notification-dismiss');
+          var timerId = null;
+          var remaining = 6000;
+          var startTime = null;
+          var isDismissed = false;
+
+          function dismiss() {
+            if (isDismissed) return;
+            isDismissed = true;
+            if (timerId) {
+              clearTimeout(timerId);
+              timerId = null;
+            }
+            banner.style.opacity = '0';
+            banner.style.transform = 'translateY(-4px)';
+            banner.style.pointerEvents = 'none';
+            setTimeout(function () {
+              if (banner.parentNode) {
+                banner.parentNode.removeChild(banner);
+              }
+            }, 200);
+          }
+
+          if (dismissBtn) {
+            dismissBtn.addEventListener('click', function (e) {
+              e.preventDefault();
+              dismiss();
+            });
+          }
+
+          var level = (banner.getAttribute('data-level') || '').toLowerCase();
+          if (level.indexOf('success') !== -1 || level.indexOf('info') !== -1) {
+            function startTimer() {
+              if (isDismissed) return;
+              startTime = Date.now();
+              timerId = setTimeout(dismiss, remaining);
+            }
+
+            function pauseTimer() {
+              if (timerId) {
+                clearTimeout(timerId);
+                timerId = null;
+                remaining -= (Date.now() - startTime);
+                if (remaining < 500) {
+                  remaining = 500;
+                }
+              }
+            }
+
+            banner.addEventListener('mouseenter', pauseTimer);
+            banner.addEventListener('mouseleave', function () {
+              if (!timerId && !isDismissed) {
+                startTimer();
+              }
+            });
+
+            startTimer();
+          }
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initNotifications);
+      } else {
+        initNotifications();
+      }
+    })();
+  </script>
 
   {% block extra_scripts %}{% endblock %}
 </body>

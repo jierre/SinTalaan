@@ -13,30 +13,90 @@
           <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Logo" class="auth-logo">
           <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="SinTalaan Logo" class="auth-logo">
         </div>
-        <div class="auth-university">Polytechnic University of the Philippines</div>
-        <div class="auth-portal-title">SinTalaan Portal</div>
+        <div class="auth-eyebrow">PUP SINTALAAN PORTAL</div>
+        <h1 class="auth-heading">Sign in to your account</h1>
+        <p class="auth-subtitle">Enter your university credentials to log time or book a slot.</p>
       </div>
 
-      <div class="auth-header">
-        <h3>Sign In</h3>
+      <!-- Segmented Pill Toggle (Student | Faculty) -->
+      <div class="role-toggle-container" role="tablist" aria-label="Sign in role selection">
+        <button type="button" 
+                class="role-pill-btn {% if login_role != 'PROFESSOR' %}active{% endif %}" 
+                id="pill-student" 
+                role="tab" 
+                aria-selected="{% if login_role != 'PROFESSOR' %}true{% else %}false{% endif %}"
+                data-role="STUDENT">
+          Student
+        </button>
+        <button type="button" 
+                class="role-pill-btn {% if login_role == 'PROFESSOR' %}active{% endif %}" 
+                id="pill-faculty" 
+                role="tab" 
+                aria-selected="{% if login_role == 'PROFESSOR' %}true{% else %}false{% endif %}"
+                data-role="PROFESSOR">
+          Faculty
+        </button>
       </div>
 
-      <form method="POST">
+      <form method="POST" id="loginForm" novalidate>
         {% csrf_token %}
+        <input type="hidden" name="login_role" id="login_role" value="{{ login_role|default:'STUDENT' }}">
+
         <div class="form-group">
-          <label for="username">Username</label>
-          <input type="text" id="username" name="username" required autocomplete="username">
+          <label for="username" id="identifierLabel">
+            {% if login_role == 'PROFESSOR' %}Faculty / Employee ID{% else %}PUP Student Number / Email{% endif %}
+          </label>
+          <input type="text" 
+                 id="username" 
+                 name="username" 
+                 value="{{ identifier|default:'' }}"
+                 placeholder="{% if login_role == 'PROFESSOR' %}EMP-2005-0891{% else %}2026-00000-MN-0{% endif %}" 
+                 required 
+                 autocomplete="username"
+                 autofocus>
         </div>
+
         <div class="form-group">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" required autocomplete="current-password">
+          <div class="form-label-row">
+            <label for="password">Password</label>
+            <a href="#" class="forgot-password-link" id="forgotPasswordLink">Forgot password?</a>
+          </div>
+          <div class="password-input-wrapper">
+            <input type="password" 
+                   id="password" 
+                   name="password" 
+                   placeholder="Enter your password"
+                   required 
+                   autocomplete="current-password">
+            <button type="button" 
+                    id="togglePasswordBtn" 
+                    class="password-toggle-btn" 
+                    aria-label="Show password"
+                    title="Toggle password visibility">
+              <svg class="eye-icon eye-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="eye-icon eye-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Login</button>
+
+        <button type="submit" class="btn btn-primary btn-block btn-signin">Sign in to SinTalaan</button>
       </form>
 
-      <p class="muted mt-4 text-center">
-        Don't have an account? <a href="{% url 'register' %}">Sign Up.</a>
+      <p class="auth-signup-text">
+        Don't have an account? <a href="{% url 'register' %}">Register</a>
       </p>
+
+      <div class="auth-bottom-bar">
+        <span class="auth-bottom-item">University accounts only</span>
+        <span class="auth-bottom-sep" aria-hidden="true">&bull;</span>
+        <a href="mailto:icto.support@pup.edu.ph" class="auth-bottom-link">PUP ICTO Support</a>
+      </div>
 
       <div class="auth-footer-nav">
         <a href="{% url 'home' %}" class="back-home-link">&larr; Back to Home</a>
@@ -44,4 +104,78 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function() {
+    // Role pill toggle
+    var pillStudent = document.getElementById('pill-student');
+    var pillFaculty = document.getElementById('pill-faculty');
+    var roleInput = document.getElementById('login_role');
+    var identifierLabel = document.getElementById('identifierLabel');
+    var usernameInput = document.getElementById('username');
+
+    function setRole(role) {
+      if (role === 'PROFESSOR') {
+        pillFaculty.classList.add('active');
+        pillFaculty.setAttribute('aria-selected', 'true');
+        pillStudent.classList.remove('active');
+        pillStudent.setAttribute('aria-selected', 'false');
+        roleInput.value = 'PROFESSOR';
+        identifierLabel.textContent = 'Faculty / Employee ID';
+        usernameInput.setAttribute('placeholder', 'EMP-2005-0891');
+      } else {
+        pillStudent.classList.add('active');
+        pillStudent.setAttribute('aria-selected', 'true');
+        pillFaculty.classList.remove('active');
+        pillFaculty.setAttribute('aria-selected', 'false');
+        roleInput.value = 'STUDENT';
+        identifierLabel.textContent = 'PUP Student Number / Email';
+        usernameInput.setAttribute('placeholder', '2026-00000-MN-0');
+      }
+    }
+
+    if (pillStudent && pillFaculty) {
+      pillStudent.addEventListener('click', function() {
+        setRole('STUDENT');
+        usernameInput.focus();
+      });
+      pillFaculty.addEventListener('click', function() {
+        setRole('PROFESSOR');
+        usernameInput.focus();
+      });
+    }
+
+    // Password visibility toggle
+    var togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    var passwordInput = document.getElementById('password');
+    if (togglePasswordBtn && passwordInput) {
+      var eyeShow = togglePasswordBtn.querySelector('.eye-show');
+      var eyeHide = togglePasswordBtn.querySelector('.eye-hide');
+
+      togglePasswordBtn.addEventListener('click', function() {
+        var isPassword = passwordInput.getAttribute('type') === 'password';
+        if (isPassword) {
+          passwordInput.setAttribute('type', 'text');
+          eyeShow.style.display = 'none';
+          eyeHide.style.display = 'block';
+          togglePasswordBtn.setAttribute('aria-label', 'Hide password');
+        } else {
+          passwordInput.setAttribute('type', 'password');
+          eyeShow.style.display = 'block';
+          eyeHide.style.display = 'none';
+          togglePasswordBtn.setAttribute('aria-label', 'Show password');
+        }
+      });
+    }
+
+    // Forgot password alert dialog
+    var forgotPasswordLink = document.getElementById('forgotPasswordLink');
+    if (forgotPasswordLink) {
+      forgotPasswordLink.addEventListener('click', function(e) {
+        e.preventDefault();
+        alert('For password reset assistance, please contact PUP ICTO Support at icto.support@pup.edu.ph or visit the ICTO Helpdesk in the Main Building.');
+      });
+    }
+  })();
+</script>
 {% endblock %}
