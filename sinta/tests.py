@@ -5,7 +5,7 @@ from django.utils import timezone
 from sinta.models import User, AvailabilitySlot, Appointment
 
 
-class SintaRequirementsTestCase(TestCase):
+class SintaConsultationSystemTests(TestCase):
     def setUp(self):
         self.client = Client()
         self.professor = User.objects.create_user(
@@ -31,125 +31,149 @@ class SintaRequirementsTestCase(TestCase):
             role=User.Role.STUDENT,
             section='BSCS 1-2',
         )
+        self.future_date = timezone.localdate() + timedelta(days=3)
         self.slot = AvailabilitySlot.objects.create(
             professor=self.professor,
-            date=date.today() + timedelta(days=2),
+            date=self.future_date,
             start_time=time(13, 0),  # 1:00 PM
             end_time=time(17, 0),    # 5:00 PM
             location='Lab 101',
         )
 
-    # 1. Student Section & Registration Tests
-    def test_registration_with_section(self):
-        response = self.client.post(reverse('register'), {
-            'username': 'daniella_j',
-            'first_name': 'Daniella',
-            'last_name': 'Jarden',
-            'section': 'BSCS 1-1',
-            'email': 'daniella@university.edu',
-            'password': 'password123',
-        })
-        self.assertEqual(response.status_code, 302)
-        new_user = User.objects.get(username='daniella_j')
-        self.assertEqual(new_user.section, 'BSCS 1-1')
-        self.assertEqual(new_user.role, User.Role.STUDENT)
-        self.assertEqual(new_user.display_name_with_section, 'Daniella Jarden (BSCS 1-1)')
+    # --- 1. MODELS & PROPERTIES TESTS ---
 
-    def test_registration_requires_section(self):
-        response = self.client.post(reverse('register'), {
-            'username': 'no_sec',
-            'first_name': 'No',
-            'last_name': 'Section',
-            'section': '',
-            'email': 'nosec@university.edu',
-            'password': 'password123',
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(User.objects.filter(username='no_sec').exists())
+    def test_user_display_identity(self):
+        self.assertEqual(self.student.display_identity, 'Ash Ketchum (BSCS 1-1)')
+        self.assertEqual(self.student.display_name_with_section, 'Ash Ketchum (BSCS 1-1)')
+        self.assertEqual(self.professor.display_identity, 'Samuel Oak')
 
-    def test_login_and_register_pages_content(self):
-        # Register page
-        res_reg = self.client.get(reverse('register'))
-        self.assertEqual(res_reg.status_code, 200)
-        self.assertContains(res_reg, 'Section')
-        self.assertContains(res_reg, 'Student')
+    def test_availability_slot_live_status(self):
+        now = timezone.localtime()
+        # Future slot
+        self.assertEqual(self.slot.live_status, 'Available')
 
-        # Login page
-        res_login = self.client.get(reverse('login'))
-        self.assertEqual(res_login.status_code, 200)
-        self.assertContains(res_login, "Don't have an account? <a href=\"/register/\">Sign Up.</a>")
+        # Past slot
+        past_slot = AvailabilitySlot.objects.create(
+            professor=self.professor,
+            date=now.date() - timedelta(days=2),
+            start_time=time(9, 0),
+            end_time=time(11, 0),
+        )
+        self.assertEqual(past_slot.live_status, 'Finished')
 
-    # 2. Sub-Range Booking & Time Validation Tests
-    def test_successful_subrange_booking(self):
-        self.client.login(username='ash_ketchum', password='password123')
-        response = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
-            'start_time': '13:30',
-            'end_time': '14:30',
-            'purpose': 'Thesis Consultation',
-        })
-        self.assertEqual(response.status_code, 302)
-        appt = Appointment.objects.get(student=self.student, slot=self.slot)
-        self.assertEqual(appt.start_time, time(13, 30))
-        self.assertEqual(appt.end_time, time(14, 30))
-        self.assertEqual(appt.status, Appointment.Status.PENDING)
-        self.assertEqual(appt.location, 'Lab 101')
-        self.assertEqual(appt.professor, self.professor)
-        self.assertEqual(appt.date, self.slot.date)
-
-    def test_booking_outside_slot_window_fails(self):
-        self.client.login(username='ash_ketchum', password='password123')
-        # Before slot start (12:00 < 13:00)
-        response = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
-            'start_time': '12:00',
-            'end_time': '14:00',
-            'purpose': 'Invalid Time',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(Appointment.objects.filter(student=self.student).count(), 0)
-
-        # After slot end (18:00 > 17:00)
-        response2 = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
-            'start_time': '16:00',
-            'end_time': '18:00',
-            'purpose': 'Invalid Time',
-        })
-        self.assertEqual(response2.status_code, 302)
-        self.assertEqual(Appointment.objects.filter(student=self.student).count(), 0)
-
-    def test_booking_start_time_after_end_time_fails(self):
-        self.client.login(username='ash_ketchum', password='password123')
-        response = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
-            'start_time': '15:00',
-            'end_time': '14:00',
-            'purpose': 'Backwards Time',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(Appointment.objects.filter(student=self.student).count(), 0)
-
-    def test_multiple_non_overlapping_bookings_allowed_on_same_slot(self):
-        # Student 1 books 13:00 - 14:00
-        Appointment.objects.create(
+    def test_appointment_request_type_and_live_state(self):
+        # Linked to slot
+        slot_appt = Appointment.objects.create(
             student=self.student,
             professor=self.professor,
             date=self.slot.date,
             slot=self.slot,
-            start_time=time(13, 0),
-            end_time=time(14, 0),
-            purpose='Session 1',
+            start_time=time(13, 30),
+            end_time=time(14, 30),
+            purpose='Review lab results',
             status=Appointment.Status.APPROVED,
         )
+        self.assertEqual(slot_appt.request_type, 'Posted Slot')
+        self.assertIsNone(slot_appt.live_session_state)  # Upcoming in future
 
-        # Student 2 books 14:00 - 15:30 (adjacent, non-overlapping)
-        self.client.login(username='gary_oak', password='password123')
-        response = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
-            'start_time': '14:00',
-            'end_time': '15:30',
-            'purpose': 'Session 2',
+        # Custom request (slot=None)
+        custom_appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.future_date + timedelta(days=1),
+            start_time=time(10, 0),
+            end_time=time(11, 0),
+            purpose='Career guidance',
+            status=Appointment.Status.PENDING,
+        )
+        self.assertEqual(custom_appt.request_type, 'Custom Request')
+
+        # Finished appointment (past date)
+        past_appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=timezone.localdate() - timedelta(days=1),
+            start_time=time(10, 0),
+            end_time=time(11, 0),
+            purpose='Past session',
+            status=Appointment.Status.APPROVED,
+        )
+        self.assertEqual(past_appt.live_session_state, 'Finished')
+
+    # --- 2. AUTHENTICATION & REGISTRATION TESTS ---
+
+    def test_registration_with_section_and_hardcoded_student_role(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'brock_pewter',
+            'first_name': 'Brock',
+            'last_name': 'Harrison',
+            'section': 'BSCS 2-1',
+            'email': 'brock@pewter.edu',
+            'password': 'password123',
         })
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.slot.appointments.count(), 2)
+        user = User.objects.get(username='brock_pewter')
+        self.assertEqual(user.section, 'BSCS 2-1')
+        self.assertEqual(user.role, User.Role.STUDENT)
+        self.assertEqual(user.display_identity, 'Brock Harrison (BSCS 2-1)')
 
-    def test_overlapping_booking_rejected(self):
+    def test_registration_requires_section(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'misty_water',
+            'first_name': 'Misty',
+            'last_name': 'Waterflower',
+            'section': '',
+            'email': 'misty@cerulean.edu',
+            'password': 'password123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='misty_water').exists())
+
+    def test_auth_pages_labels(self):
+        reg_resp = self.client.get(reverse('register'))
+        self.assertEqual(reg_resp.status_code, 200)
+        self.assertContains(reg_resp, 'Student')
+        self.assertContains(reg_resp, 'Section')
+
+        login_resp = self.client.get(reverse('login'))
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertContains(login_resp, "Don't have an account? <a href=\"/register/\">Sign Up.</a>")
+
+    # --- 3. UNIFIED BOOKING & CUSTOM REQUEST HANDLER TESTS ---
+
+    def test_unified_booking_enclosed_in_slot(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.post(reverse('student_book'), {
+            'professor_id': self.professor.id,
+            'date': self.slot.date.strftime('%Y-%m-%d'),
+            'start_time': '14:00',
+            'end_time': '15:00',
+            'purpose': 'Discuss Research Proposal',
+        })
+        self.assertEqual(response.status_code, 302)
+        appt = Appointment.objects.get(student=self.student, purpose='Discuss Research Proposal')
+        self.assertEqual(appt.slot, self.slot)
+        self.assertEqual(appt.location, 'Lab 101')  # Inherited default location
+        self.assertEqual(appt.request_type, 'Posted Slot')
+        self.assertEqual(appt.status, Appointment.Status.PENDING)
+
+    def test_unified_booking_outside_slot_creates_custom_request(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        # Time outside posted slot window (09:00 - 10:00 vs 13:00 - 17:00)
+        response = self.client.post(reverse('student_book'), {
+            'professor_id': self.professor.id,
+            'date': self.slot.date.strftime('%Y-%m-%d'),
+            'start_time': '09:00',
+            'end_time': '10:00',
+            'purpose': 'Morning Custom Request',
+        })
+        self.assertEqual(response.status_code, 302)
+        appt = Appointment.objects.get(student=self.student, purpose='Morning Custom Request')
+        self.assertIsNone(appt.slot)
+        self.assertEqual(appt.request_type, 'Custom Request')
+        self.assertEqual(appt.status, Appointment.Status.PENDING)
+
+    def test_booking_rejects_overlapping_timeframes(self):
         # Existing booking 14:00 - 15:30
         Appointment.objects.create(
             student=self.student,
@@ -158,31 +182,78 @@ class SintaRequirementsTestCase(TestCase):
             slot=self.slot,
             start_time=time(14, 0),
             end_time=time(15, 30),
-            purpose='Session 1',
+            purpose='Existing Consultation',
             status=Appointment.Status.APPROVED,
         )
 
         self.client.login(username='gary_oak', password='password123')
-        # Overlaps (15:00 - 16:00 overlaps 14:00 - 15:30)
-        response = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
+        # Overlapping request: 15:00 - 16:00
+        response = self.client.post(reverse('student_book'), {
+            'professor_id': self.professor.id,
+            'date': self.slot.date.strftime('%Y-%m-%d'),
             'start_time': '15:00',
             'end_time': '16:00',
             'purpose': 'Overlap attempt',
         })
         self.assertEqual(response.status_code, 302)
-        # Gary's appointment should NOT be created
         self.assertFalse(Appointment.objects.filter(student=self.student2).exists())
 
-    # 3. Counter-Suggestion & Location Tests
-    def test_professor_suggest_counter_time_and_location(self):
+    def test_booking_validates_start_before_end(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.post(reverse('student_book'), {
+            'professor_id': self.professor.id,
+            'date': self.slot.date.strftime('%Y-%m-%d'),
+            'start_time': '15:00',
+            'end_time': '14:00',
+            'purpose': 'Inverted time',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Appointment.objects.filter(student=self.student).exists())
+
+    def test_booking_validates_future_date(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        past_date = timezone.localdate() - timedelta(days=1)
+        response = self.client.post(reverse('student_book'), {
+            'professor_id': self.professor.id,
+            'date': past_date.strftime('%Y-%m-%d'),
+            'start_time': '14:00',
+            'end_time': '15:00',
+            'purpose': 'Past date request',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Appointment.objects.filter(student=self.student, date=past_date).exists())
+
+    # --- 4. PROFESSOR ACTIONS TESTS ---
+
+    def test_professor_approve_with_custom_location(self):
         appt = Appointment.objects.create(
             student=self.student,
             professor=self.professor,
             date=self.slot.date,
-            slot=self.slot,
-            start_time=time(13, 30),
-            end_time=time(14, 30),
-            purpose='Consultation',
+            start_time=time(13, 0),
+            end_time=time(14, 0),
+            purpose='Approve test',
+            status=Appointment.Status.PENDING,
+        )
+
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.post(
+            reverse('update_appointment_status', args=[appt.id, 'approve']),
+            {'location': 'Room 304 - Chemistry Wing'}
+        )
+        self.assertEqual(response.status_code, 302)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.APPROVED)
+        self.assertEqual(appt.location, 'Room 304 - Chemistry Wing')
+
+    def test_professor_suggest_new_timeframe(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            start_time=time(13, 0),
+            end_time=time(14, 0),
+            purpose='Suggest test',
             status=Appointment.Status.PENDING,
         )
 
@@ -190,28 +261,82 @@ class SintaRequirementsTestCase(TestCase):
         response = self.client.post(
             reverse('update_appointment_status', args=[appt.id, 'suggest']),
             {
-                'start_time': '15:00',
-                'end_time': '16:00',
-                'location': 'Faculty Room 402',
+                'start_time': '16:00',
+                'end_time': '17:00',
+                'location': 'Virtual MS Teams',
             }
         )
         self.assertEqual(response.status_code, 302)
         appt.refresh_from_db()
         self.assertEqual(appt.status, Appointment.Status.SUGGESTED)
-        self.assertEqual(appt.start_time, time(15, 0))
-        self.assertEqual(appt.end_time, time(16, 0))
-        self.assertEqual(appt.location, 'Faculty Room 402')
+        self.assertEqual(appt.start_time, time(16, 0))
+        self.assertEqual(appt.end_time, time(17, 0))
+        self.assertEqual(appt.location, 'Virtual MS Teams')
+
+    def test_professor_suggest_rejects_conflicting_time(self):
+        # Active approved booking at 15:00 - 16:00
+        Appointment.objects.create(
+            student=self.student2,
+            professor=self.professor,
+            date=self.slot.date,
+            start_time=time(15, 0),
+            end_time=time(16, 0),
+            purpose='Gary meeting',
+            status=Appointment.Status.APPROVED,
+        )
+
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            start_time=time(13, 0),
+            end_time=time(14, 0),
+            purpose='Ash meeting',
+            status=Appointment.Status.PENDING,
+        )
+
+        self.client.login(username='prof_oak', password='password123')
+        # Professor suggests 15:30 - 16:30 (overlaps with Gary)
+        response = self.client.post(
+            reverse('update_appointment_status', args=[appt.id, 'suggest']),
+            {
+                'start_time': '15:30',
+                'end_time': '16:30',
+                'location': 'Virtual',
+            }
+        )
+        self.assertEqual(response.status_code, 302)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.PENDING)
+
+    def test_professor_decline_appointment(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            start_time=time(13, 0),
+            end_time=time(14, 0),
+            purpose='Decline test',
+            status=Appointment.Status.PENDING,
+        )
+
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.post(reverse('update_appointment_status', args=[appt.id, 'decline']))
+        self.assertEqual(response.status_code, 302)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.DECLINED)
+
+    # --- 5. STUDENT ACTIONS TESTS ---
 
     def test_student_accepts_counter_suggestion(self):
         appt = Appointment.objects.create(
             student=self.student,
             professor=self.professor,
             date=self.slot.date,
-            slot=self.slot,
-            start_time=time(15, 0),
-            end_time=time(16, 0),
-            location='Online - MS Teams',
-            purpose='Consultation',
+            start_time=time(16, 0),
+            end_time=time(17, 0),
+            location='Room 101',
+            purpose='Suggest accept',
             status=Appointment.Status.SUGGESTED,
         )
 
@@ -226,10 +351,9 @@ class SintaRequirementsTestCase(TestCase):
             student=self.student,
             professor=self.professor,
             date=self.slot.date,
-            slot=self.slot,
-            start_time=time(15, 0),
-            end_time=time(16, 0),
-            purpose='Consultation',
+            start_time=time(16, 0),
+            end_time=time(17, 0),
+            purpose='Suggest decline',
             status=Appointment.Status.SUGGESTED,
         )
 
@@ -239,165 +363,133 @@ class SintaRequirementsTestCase(TestCase):
         appt.refresh_from_db()
         self.assertEqual(appt.status, Appointment.Status.DECLINED)
 
-    def test_professor_approves_with_location(self):
+    def test_student_cancels_appointment(self):
         appt = Appointment.objects.create(
             student=self.student,
             professor=self.professor,
             date=self.slot.date,
-            slot=self.slot,
             start_time=time(13, 0),
             end_time=time(14, 0),
-            purpose='Consultation',
+            purpose='Cancel test',
             status=Appointment.Status.PENDING,
         )
 
-        self.client.login(username='prof_oak', password='password123')
-        response = self.client.post(
-            reverse('update_appointment_status', args=[appt.id, 'approve']),
-            {'location': 'Conference Hall A'}
-        )
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.post(reverse('cancel_appointment', args=[appt.id]))
         self.assertEqual(response.status_code, 302)
         appt.refresh_from_db()
-        self.assertEqual(appt.status, Appointment.Status.APPROVED)
-        self.assertEqual(appt.location, 'Conference Hall A')
+        self.assertEqual(appt.status, Appointment.Status.CANCELLED)
 
-    # 4. Live Status Badges & Dashboard Display
-    def test_live_status_properties(self):
-        now = timezone.localtime()
-        today = now.date()
+    # --- 6. PROFESSOR AVAILABILITY MANAGEMENT TESTS ---
 
-        # Slot in the future
-        future_slot = AvailabilitySlot.objects.create(
-            professor=self.professor,
-            date=today + timedelta(days=5),
-            start_time=time(9, 0),
-            end_time=time(12, 0),
-        )
-        self.assertEqual(future_slot.live_status, 'Available')
-
-        # Slot in the past
-        past_slot = AvailabilitySlot.objects.create(
-            professor=self.professor,
-            date=today - timedelta(days=2),
-            start_time=time(9, 0),
-            end_time=time(12, 0),
-        )
-        self.assertEqual(past_slot.live_status, 'Finished')
-
-    def test_professor_dashboard_displays_student_section(self):
-        Appointment.objects.create(
-            student=self.student,
-            professor=self.professor,
-            date=self.slot.date,
-            slot=self.slot,
-            start_time=time(13, 0),
-            end_time=time(14, 0),
-            purpose='Consultation on Pokemon Research',
-            status=Appointment.Status.PENDING,
-        )
-
+    def test_professor_posts_availability_slot(self):
         self.client.login(username='prof_oak', password='password123')
-        response = self.client.get(reverse('professor_dashboard'))
-        self.assertEqual(response.status_code, 200)
-        # Verify Ash Ketchum (BSCS 1-1) is rendered
-        self.assertContains(response, 'Ash Ketchum')
-        self.assertContains(response, '(BSCS 1-1)')
-
-    # 5. Proactive Custom Consultation Schedule Tests
-    def test_custom_appointment_request_success(self):
-        self.client.login(username='ash_ketchum', password='password123')
-        future_date = date.today() + timedelta(days=7)
-        response = self.client.post(reverse('request_custom_appointment'), {
-            'professor_id': self.professor.id,
-            'date': future_date.strftime('%Y-%m-%d'),
-            'start_time': '10:00',
-            'end_time': '11:00',
-            'purpose': 'Custom Thesis Guidance',
-        })
-        self.assertEqual(response.status_code, 302)
-        appt = Appointment.objects.get(student=self.student, date=future_date)
-        self.assertIsNone(appt.slot)
-        self.assertEqual(appt.professor, self.professor)
-        self.assertEqual(appt.start_time, time(10, 0))
-        self.assertEqual(appt.end_time, time(11, 0))
-        self.assertEqual(appt.status, Appointment.Status.PENDING)
-        self.assertEqual(appt.purpose, 'Custom Thesis Guidance')
-
-    def test_custom_appointment_past_date_fails(self):
-        self.client.login(username='ash_ketchum', password='password123')
-        past_date = date.today() - timedelta(days=1)
-        response = self.client.post(reverse('request_custom_appointment'), {
-            'professor_id': self.professor.id,
-            'date': past_date.strftime('%Y-%m-%d'),
-            'start_time': '10:00',
-            'end_time': '11:00',
-            'purpose': 'Past Date Consultation',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertFalse(Appointment.objects.filter(student=self.student, date=past_date).exists())
-
-    def test_custom_appointment_invalid_time_range_fails(self):
-        self.client.login(username='ash_ketchum', password='password123')
-        future_date = date.today() + timedelta(days=7)
-        response = self.client.post(reverse('request_custom_appointment'), {
-            'professor_id': self.professor.id,
-            'date': future_date.strftime('%Y-%m-%d'),
-            'start_time': '11:00',
-            'end_time': '10:00',
-            'purpose': 'Inverted Time',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertFalse(Appointment.objects.filter(student=self.student, date=future_date).exists())
-
-    def test_custom_appointment_conflicts_with_existing_custom_appointment(self):
-        target_date = date.today() + timedelta(days=5)
-        # Ash has an existing custom appointment 09:00 - 10:30
-        Appointment.objects.create(
-            student=self.student,
-            professor=self.professor,
-            date=target_date,
-            start_time=time(9, 0),
-            end_time=time(10, 30),
-            purpose='Session 1',
-            status=Appointment.Status.APPROVED,
-        )
-
-        self.client.login(username='gary_oak', password='password123')
-        # Gary tries to book 10:00 - 11:00 (overlaps)
-        response = self.client.post(reverse('request_custom_appointment'), {
-            'professor_id': self.professor.id,
+        target_date = timezone.localdate() + timedelta(days=5)
+        response = self.client.post(reverse('professor_availability'), {
             'date': target_date.strftime('%Y-%m-%d'),
-            'start_time': '10:00',
-            'end_time': '11:00',
-            'purpose': 'Session Overlap',
+            'start_time': '09:00',
+            'end_time': '12:00',
+            'location': 'Faculty Lounge 200',
         })
         self.assertEqual(response.status_code, 302)
-        self.assertFalse(Appointment.objects.filter(student=self.student2, date=target_date).exists())
+        slot = AvailabilitySlot.objects.get(date=target_date, start_time=time(9, 0))
+        self.assertEqual(slot.location, 'Faculty Lounge 200')
+        self.assertEqual(slot.professor, self.professor)
 
-    def test_slot_booking_conflicts_with_custom_appointment(self):
-        # A custom appointment exists on slot.date from 14:00 to 15:00
+    def test_delete_slot_prevented_when_active_appointment_linked(self):
+        # Link active pending appointment to self.slot
         Appointment.objects.create(
             student=self.student,
             professor=self.professor,
             date=self.slot.date,
+            slot=self.slot,
+            start_time=time(13, 0),
+            end_time=time(14, 0),
+            purpose='Active consultation',
+            status=Appointment.Status.PENDING,
+        )
+
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.post(reverse('delete_slot', args=[self.slot.id]))
+        self.assertEqual(response.status_code, 302)
+        # Slot must still exist
+        self.assertTrue(AvailabilitySlot.objects.filter(id=self.slot.id).exists())
+
+    def test_delete_slot_succeeds_when_no_active_appointment(self):
+        new_slot = AvailabilitySlot.objects.create(
+            professor=self.professor,
+            date=timezone.localdate() + timedelta(days=6),
+            start_time=time(10, 0),
+            end_time=time(11, 0),
+        )
+
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.post(reverse('delete_slot', args=[new_slot.id]))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(AvailabilitySlot.objects.filter(id=new_slot.id).exists())
+
+    # --- 7. MULTI-TAB ARCHITECTURE & ROLE CHECKS ---
+
+    def test_student_cannot_access_professor_routes(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        for route_name in ['professor_dashboard', 'professor_availability', 'professor_calendar']:
+            response = self.client.get(reverse(route_name))
+            self.assertEqual(response.status_code, 403)
+
+    def test_professor_cannot_access_student_routes(self):
+        self.client.login(username='prof_oak', password='password123')
+        for route_name in ['student_dashboard', 'student_book']:
+            response = self.client.get(reverse(route_name))
+            self.assertEqual(response.status_code, 403)
+
+    def test_student_dashboard_renders_subnav_and_identity(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(reverse('student_dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'My Appointments')
+        self.assertContains(response, 'Book Consultation')
+        self.assertContains(response, 'Ash Ketchum (BSCS 1-1)')
+
+    def test_professor_dashboard_renders_subnav_and_identity(self):
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.get(reverse('professor_dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Booking Requests')
+        self.assertContains(response, 'My Availability')
+        self.assertContains(response, 'Calendar')
+        self.assertContains(response, 'Samuel Oak')
+
+    # --- 8. STUDENT CALENDAR PRIVACY TESTS ---
+
+    def test_student_calendar_protects_peer_privacy(self):
+        # Gary Oak has a private appointment with Samuel Oak
+        Appointment.objects.create(
+            student=self.student2,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
             start_time=time(14, 0),
             end_time=time(15, 0),
-            purpose='Custom Meeting',
+            purpose='Confidential Personal Issues',
             status=Appointment.Status.APPROVED,
         )
 
-        self.client.login(username='gary_oak', password='password123')
-        # Gary tries to book slot from 14:30 to 15:30 (overlaps)
-        response = self.client.post(reverse('book_appointment', args=[self.slot.id]), {
-            'start_time': '14:30',
-            'end_time': '15:30',
-            'purpose': 'Slot attempt colliding with custom',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertFalse(Appointment.objects.filter(student=self.student2, slot=self.slot).exists())
+        # Ash views the booking calendar for Samuel Oak
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(f"{reverse('student_book')}?professor={self.professor.id}")
+        self.assertEqual(response.status_code, 200)
 
-    def test_custom_appointment_conflicts_with_slot_booking(self):
-        # A slot booking exists on slot.date from 14:00 to 15:00
+        # Confirm gray "Busy" block is present in JavaScript payload
+        self.assertContains(response, "title: 'Busy'")
+
+        # Confirm Gary's name, section, and confidential purpose are NOT exposed
+        self.assertNotContains(response, 'Gary Oak')
+        self.assertNotContains(response, 'BSCS 1-2')
+        self.assertNotContains(response, 'Confidential Personal Issues')
+
+    # --- 9. PROFESSOR CALENDAR TESTS ---
+
+    def test_professor_calendar_displays_details_to_professor(self):
         Appointment.objects.create(
             student=self.student,
             professor=self.professor,
@@ -405,58 +497,15 @@ class SintaRequirementsTestCase(TestCase):
             slot=self.slot,
             start_time=time(14, 0),
             end_time=time(15, 0),
-            purpose='Slot Meeting',
+            location='Room 202',
+            purpose='Senior Thesis Defense Prep',
             status=Appointment.Status.APPROVED,
         )
 
-        self.client.login(username='gary_oak', password='password123')
-        # Gary tries to request custom appointment from 13:30 to 14:30 (overlaps)
-        response = self.client.post(reverse('request_custom_appointment'), {
-            'professor_id': self.professor.id,
-            'date': self.slot.date.strftime('%Y-%m-%d'),
-            'start_time': '13:30',
-            'end_time': '14:30',
-            'purpose': 'Custom attempt colliding with slot',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertFalse(Appointment.objects.filter(student=self.student2, date=self.slot.date).exists())
-
-    def test_professor_dashboard_displays_custom_request_badge(self):
-        target_date = date.today() + timedelta(days=6)
-        Appointment.objects.create(
-            student=self.student,
-            professor=self.professor,
-            date=target_date,
-            start_time=time(10, 0),
-            end_time=time(11, 0),
-            purpose='Urgent project inquiry',
-            status=Appointment.Status.PENDING,
-        )
-
         self.client.login(username='prof_oak', password='password123')
-        response = self.client.get(reverse('professor_dashboard'))
+        response = self.client.get(reverse('professor_calendar'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Custom Request')
-        self.assertContains(response, 'Urgent project inquiry')
-
-    def test_professor_approves_custom_request_with_location(self):
-        target_date = date.today() + timedelta(days=6)
-        appt = Appointment.objects.create(
-            student=self.student,
-            professor=self.professor,
-            date=target_date,
-            start_time=time(10, 0),
-            end_time=time(11, 0),
-            purpose='Thesis inquiry',
-            status=Appointment.Status.PENDING,
-        )
-
-        self.client.login(username='prof_oak', password='password123')
-        response = self.client.post(
-            reverse('update_appointment_status', args=[appt.id, 'approve']),
-            {'location': 'Room 501'}
-        )
-        self.assertEqual(response.status_code, 302)
-        appt.refresh_from_db()
-        self.assertEqual(appt.status, Appointment.Status.APPROVED)
-        self.assertEqual(appt.location, 'Room 501')
+        self.assertContains(response, 'Ash Ketchum')
+        self.assertContains(response, 'BSCS')
+        self.assertContains(response, 'Senior Thesis Defense Prep')
+        self.assertContains(response, 'Room 202')

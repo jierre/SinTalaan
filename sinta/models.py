@@ -19,14 +19,18 @@ class User(AbstractUser):
     section = models.CharField(max_length=50, blank=True)
 
     @property
-    def display_name_with_section(self):
+    def display_identity(self):
         name = self.get_full_name() or self.username
         if self.section:
             return f"{name} ({self.section})"
         return name
 
+    @property
+    def display_name_with_section(self):
+        return self.display_identity
+
     def __str__(self):
-        return f"{self.username} ({self.get_role_display()})"
+        return f"{self.display_identity} ({self.get_role_display()})"
 
 
 class AvailabilitySlot(models.Model):
@@ -44,7 +48,6 @@ class AvailabilitySlot(models.Model):
     class Meta:
         ordering = ['date', 'start_time']
         constraints = [
-            # Prevents a professor from creating identical duplicate slots
             models.UniqueConstraint(
                 fields=['professor', 'date', 'start_time', 'end_time'],
                 name='unique_professor_slot',
@@ -58,8 +61,8 @@ class AvailabilitySlot(models.Model):
     @property
     def live_status(self):
         """
-        Real-time Microsoft Teams-style status:
-        Available (active/upcoming window), Ongoing (currently within window), or Finished (past end time).
+        Live status comparing local date/time against date, start_time, and end_time:
+        'Available', 'Ongoing', or 'Finished'.
         """
         now = timezone.localtime()
         tz = timezone.get_current_timezone()
@@ -73,18 +76,24 @@ class AvailabilitySlot(models.Model):
         else:
             return 'Finished'
 
+    @property
+    def active_appointments_count(self):
+        return self.appointments.filter(
+            status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED]
+        ).count()
+
     def __str__(self):
         loc_str = f" @ {self.location}" if self.location else ""
-        return f"Prof. {self.professor.last_name or self.professor.username} | {self.date} ({self.start_time:%H:%M}-{self.end_time:%H:%M}){loc_str}"
+        return f"Prof. {self.professor.display_identity} | {self.date} ({self.start_time:%H:%M}-{self.end_time:%H:%M}){loc_str}"
 
 
 class Appointment(models.Model):
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'Pending'
         APPROVED = 'APPROVED', 'Approved'
+        SUGGESTED = 'SUGGESTED', 'Suggested'
         DECLINED = 'DECLINED', 'Declined'
         CANCELLED = 'CANCELLED', 'Cancelled'
-        SUGGESTED = 'SUGGESTED', 'Suggested'
 
     student = models.ForeignKey(
         User,
@@ -143,31 +152,40 @@ class Appointment(models.Model):
         super().save(*args, **kwargs)
 
     @property
-    def live_status(self):
+    def request_type(self):
+        return 'Posted Slot' if self.slot_id else 'Custom Request'
+
+    @property
+    def live_session_state(self):
         """
-        Real-time Microsoft Teams-style status:
-        Ongoing (currently within meeting timeframe), Finished (past end time), or Upcoming.
+        Live session state using timezone.localtime():
+        - 'Ongoing' (if status is APPROVED and current local time is between start_time and end_time on date)
+        - 'Finished' (if past end_time on date or date is in the past)
+        - None for upcoming sessions
         """
         if not self.date or not self.start_time or not self.end_time:
-            return 'Upcoming'
+            return None
 
         now = timezone.localtime()
         tz = timezone.get_current_timezone()
         start_dt = timezone.make_aware(datetime.combine(self.date, self.start_time), tz)
         end_dt = timezone.make_aware(datetime.combine(self.date, self.end_time), tz)
 
-        if now < start_dt:
-            return 'Upcoming'
-        elif start_dt <= now <= end_dt:
-            return 'Ongoing'
-        else:
+        if now > end_dt:
             return 'Finished'
+        elif self.status == self.Status.APPROVED and (start_dt <= now <= end_dt):
+            return 'Ongoing'
+        return None
+
+    @property
+    def live_status(self):
+        return self.live_session_state
 
     def __str__(self):
         if self.slot_id:
             target = f"{self.slot}"
         elif self.professor_id and self.date:
-            target = f"Prof. {self.professor.last_name or self.professor.username} | {self.date}"
+            target = f"Prof. {self.professor.display_identity} | {self.date}"
         else:
             target = "Custom Consultation"
-        return f"{self.student.username} -> {target} ({self.start_time:%H:%M}-{self.end_time:%H:%M}) [{self.status}]"
+        return f"{self.student.display_identity} -> {target} ({self.start_time:%H:%M}-{self.end_time:%H:%M}) [{self.status}]"

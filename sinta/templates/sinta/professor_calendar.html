@@ -1,0 +1,151 @@
+{% extends 'sinta/base.html' %}
+
+{% block title %}Calendar - SinTalaan{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="calendar-header-meta">
+    <div>
+      <h2>Professor Consultation Calendar</h2>
+      <p class="muted">Dedicated full-width schedule view. Click any consultation block to view full student details, section, and purpose.</p>
+    </div>
+    <div class="calendar-legend">
+      <div class="legend-item">
+        <span class="legend-color legend-approved"></span>
+        <span>Approved Consultation</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color legend-pending"></span>
+        <span>Pending / Counter-Suggested</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color legend-open"></span>
+        <span>Posted Availability Window</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="professor_calendar_container" style="margin-top: 1rem;">
+    <div id="professor_calendar_view"></div>
+  </div>
+</div>
+
+<!-- Pure HTML/CSS Modal for Event Inspection -->
+<div id="eventModal" class="modal-backdrop" style="display: none;" onclick="handleBackdropClick(event)">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="modalStudentName">Consultation Details</h3>
+      <button type="button" class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p><strong>Student & Section:</strong> <span id="modalStudentIdentity"></span></p>
+      <p><strong>Date & Time:</strong> <span id="modalDateTime"></span></p>
+      <p><strong>Status:</strong> <span id="modalStatusBadge"></span></p>
+      <p><strong>Meeting Location:</strong> <span id="modalLocation"></span></p>
+      <p style="margin-top: 0.75rem; margin-bottom: 0.25rem;"><strong>Consultation Purpose:</strong></p>
+      <div id="modalPurpose" class="modal-purpose-box"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function closeModal() {
+    const modal = document.getElementById('eventModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function handleBackdropClick(e) {
+    if (e.target.id === 'eventModal') {
+      closeModal();
+    }
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeModal();
+  });
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const calendarEl = document.getElementById('professor_calendar_view');
+    if (!calendarEl) return;
+
+    const isMobile = window.innerWidth < 768;
+
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: isMobile ? 'timeGridDay' : 'timeGridWeek',
+      headerToolbar: {
+        left: 'prev,next today',
+        center: 'title',
+        right: isMobile ? 'timeGridDay,dayGridMonth' : 'timeGridWeek,timeGridDay,dayGridMonth'
+      },
+      allDaySlot: false,
+      slotMinTime: '07:00:00',
+      slotMaxTime: '22:00:00',
+      expandRows: true,
+      height: 'auto',
+      eventClick: function(info) {
+        if (!info.event.extendedProps || !info.event.extendedProps.studentIdentity) {
+          return; // Ignore background slots
+        }
+        const props = info.event.extendedProps;
+        document.getElementById('modalStudentName').textContent = 'Consultation: ' + props.studentIdentity;
+        document.getElementById('modalStudentIdentity').textContent = props.studentIdentity;
+        document.getElementById('modalDateTime').textContent = props.date + ' (' + props.time + ')';
+        document.getElementById('modalLocation').textContent = props.location;
+        document.getElementById('modalPurpose').textContent = props.purpose;
+
+        const badgeEl = document.getElementById('modalStatusBadge');
+        badgeEl.textContent = props.status;
+        badgeEl.className = 'badge badge-' + props.status;
+
+        const modal = document.getElementById('eventModal');
+        if (modal) modal.style.display = 'flex';
+      },
+      events: [
+        // Layer 1: Availability Windows (Green Background)
+        {% for slot in slots %}
+        {
+          id: 'slot-{{ slot.id }}',
+          start: '{{ slot.date|date:"Y-m-d" }}T{{ slot.start_time|time:"H:i:s" }}',
+          end: '{{ slot.date|date:"Y-m-d" }}T{{ slot.end_time|time:"H:i:s" }}',
+          display: 'background',
+          color: '#bbf7d0'
+        },
+        {% endfor %}
+
+        // Layer 2: Consultations (Green for APPROVED, Amber for PENDING/SUGGESTED)
+        {% for appt in appointments %}
+        {
+          id: 'appt-{{ appt.id }}',
+          title: "{{ appt.student.display_identity|escapejs }} [{{ appt.status }}]",
+          start: '{{ appt.date|date:"Y-m-d" }}T{{ appt.start_time|time:"H:i:s" }}',
+          end: '{{ appt.date|date:"Y-m-d" }}T{{ appt.end_time|time:"H:i:s" }}',
+          backgroundColor: "{% if appt.status == 'APPROVED' %}#16a34a{% else %}#ca8a04{% endif %}",
+          borderColor: "{% if appt.status == 'APPROVED' %}#15803d{% else %}#a16207{% endif %}",
+          textColor: '#ffffff',
+          extendedProps: {
+            studentIdentity: "{{ appt.student.display_identity|escapejs }}",
+            section: "{{ appt.student.section|default:'N/A'|escapejs }}",
+            purpose: "{{ appt.purpose|escapejs }}",
+            location: "{% if appt.location %}{{ appt.location|escapejs }}{% elif appt.slot and appt.slot.location %}{{ appt.slot.location|escapejs }}{% else %}To be assigned{% endif %}",
+            status: "{{ appt.status }}",
+            date: "{{ appt.date|date:'M d, Y' }}",
+            time: "{{ appt.start_time|time:'g:i A' }} – {{ appt.end_time|time:'g:i A' }}"
+          }
+        },
+        {% endfor %}
+      ]
+    });
+
+    calendar.render();
+  });
+</script>
+{% endblock %}

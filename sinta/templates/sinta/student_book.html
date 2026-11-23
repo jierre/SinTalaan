@@ -1,0 +1,191 @@
+{% extends 'sinta/base.html' %}
+
+{% block title %}Book Consultation - SinTalaan{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Professor Selector Card -->
+<div class="card">
+  <h2>Select Professor</h2>
+  <p class="muted" style="margin-bottom: 1rem;">Choose a professor to load their real-time availability calendar, inspect open windows, and submit your consultation request.</p>
+  <form method="GET" action="{% url 'student_book' %}">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label for="prof_select">Professor</label>
+      <select id="prof_select" name="professor" onchange="this.form.submit()" style="max-width: 480px;">
+        <option value="" {% if not selected_professor %}selected{% endif %} disabled>-- Choose a Professor --</option>
+        {% for prof in professors %}
+          <option value="{{ prof.id }}" {% if selected_professor and selected_professor.id == prof.id %}selected{% endif %}>
+            Prof. {{ prof.display_identity }}{% if prof.email %} ({{ prof.email }}){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+
+{% if not selected_professor %}
+  <!-- Guide state before professor selection -->
+  <div class="card empty-state-box">
+    <div class="empty-icon">📅</div>
+    <h3>Select a Professor to Begin</h3>
+    <p class="muted">Choose a professor from the dropdown above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
+  </div>
+{% else %}
+  <!-- Interactive Calendar and Consultation Request Form Grid -->
+  <div class="calendar-booking-grid">
+    <!-- Left Column: Interactive Availability Calendar -->
+    <div class="card calendar-card">
+      <div class="calendar-header-meta">
+        <div>
+          <h2>Availability Calendar</h2>
+          <p class="muted">Schedule for <strong>Prof. {{ selected_professor.display_identity }}</strong></p>
+        </div>
+        <div class="calendar-legend">
+          <div class="legend-item">
+            <span class="legend-color legend-open"></span>
+            <span>Open Availability Window</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-color legend-busy"></span>
+            <span>Busy (Reserved)</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-color legend-custom"></span>
+            <span>Available for Custom Request</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="calendar-hint">
+        💡 <strong>Tip:</strong> Click and drag across any time slot on the calendar to automatically populate the consultation form, or manually enter your preferred date and time on the right.
+      </div>
+
+      <div id="calendar_container">
+        <div id="student_calendar"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Consultation Request Form -->
+    <div class="card sticky-form">
+      <h2>Request Consultation</h2>
+      <p class="muted" style="margin-bottom: 1.25rem;">
+        Request an appointment within an open slot or submit a custom schedule proposal.
+      </p>
+
+      <form method="POST" action="{% url 'student_book' %}" id="consultation_form">
+        {% csrf_token %}
+        <input type="hidden" name="professor_id" value="{{ selected_professor.id }}">
+
+        <div class="form-group">
+          <label for="booking_date">Consultation Date</label>
+          <input type="date" id="booking_date" name="date" min="{{ today|date:'Y-m-d' }}" required>
+        </div>
+
+        <div class="grid-2" style="gap: 0.75rem;">
+          <div class="form-group">
+            <label for="booking_start">Start Time</label>
+            <input type="time" id="booking_start" name="start_time" required>
+          </div>
+          <div class="form-group">
+            <label for="booking_end">End Time</label>
+            <input type="time" id="booking_end" name="end_time" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="booking_purpose">Purpose of Consultation</label>
+          <textarea id="booking_purpose" name="purpose" rows="4" placeholder="Briefly specify the topic (e.g., Thesis defense prep, Machine Learning project guidance, Midterm grade review)..." required></textarea>
+        </div>
+
+        <button type="submit" class="btn" style="width: 100%;">Submit Consultation Request</button>
+      </form>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if selected_professor %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const calendarEl = document.getElementById('student_calendar');
+    if (!calendarEl) return;
+
+    const isMobile = window.innerWidth < 768;
+
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: isMobile ? 'timeGridDay' : 'timeGridWeek',
+      headerToolbar: {
+        left: 'prev,next today',
+        center: 'title',
+        right: isMobile ? 'timeGridDay,dayGridMonth' : 'timeGridWeek,timeGridDay,dayGridMonth'
+      },
+      allDaySlot: false,
+      slotMinTime: '07:00:00',
+      slotMaxTime: '22:00:00',
+      expandRows: true,
+      height: 'auto',
+      selectable: true,
+      selectMirror: true,
+      select: function(info) {
+        const start = info.start;
+        const end = info.end;
+
+        const year = start.getFullYear();
+        const month = String(start.getMonth() + 1).padStart(2, '0');
+        const day = String(start.getDate()).padStart(2, '0');
+        const dateStr = `${year}-${month}-${day}`;
+
+        const startHours = String(start.getHours()).padStart(2, '0');
+        const startMinutes = String(start.getMinutes()).padStart(2, '0');
+        const startTimeStr = `${startHours}:${startMinutes}`;
+
+        const endHours = String(end.getHours()).padStart(2, '0');
+        const endMinutes = String(end.getMinutes()).padStart(2, '0');
+        const endTimeStr = `${endHours}:${endMinutes}`;
+
+        const dateInput = document.getElementById('booking_date');
+        const startInput = document.getElementById('booking_start');
+        const endInput = document.getElementById('booking_end');
+        const purposeInput = document.getElementById('booking_purpose');
+
+        if (dateInput) dateInput.value = dateStr;
+        if (startInput) startInput.value = startTimeStr;
+        if (endInput) endInput.value = endTimeStr;
+        if (purposeInput) purposeInput.focus();
+      },
+      events: [
+        // Layer 1: Open Availability Windows (Green Background)
+        {% for slot in slots %}
+        {
+          id: 'slot-{{ slot.id }}',
+          start: '{{ slot.date|date:"Y-m-d" }}T{{ slot.start_time|time:"H:i:s" }}',
+          end: '{{ slot.date|date:"Y-m-d" }}T{{ slot.end_time|time:"H:i:s" }}',
+          display: 'background',
+          color: '#86efac'
+        },
+        {% endfor %}
+
+        // Layer 2: Reserved Times (Gray Busy Blocks - Strictly Privacy Protected)
+        {% for appt in busy_appointments %}
+        {
+          id: 'busy-{{ appt.id }}',
+          title: 'Busy',
+          start: '{{ appt.date|date:"Y-m-d" }}T{{ appt.start_time|time:"H:i:s" }}',
+          end: '{{ appt.date|date:"Y-m-d" }}T{{ appt.end_time|time:"H:i:s" }}',
+          backgroundColor: '#94a3b8',
+          borderColor: '#64748b',
+          textColor: '#ffffff'
+        },
+        {% endfor %}
+      ]
+    });
+
+    calendar.render();
+  });
+</script>
+{% endif %}
+{% endblock %}

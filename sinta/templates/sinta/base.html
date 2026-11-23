@@ -1,0 +1,76 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SINTA Consultation Portal{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="app-header">
+    <nav class="navbar">
+      <a href="{% url 'home' %}" class="brand">SinTalaan</a>
+      <div class="nav-right">
+        {% if user.is_authenticated %}
+          <div class="user-profile-badge">
+            <span class="user-name">{{ user.display_identity }}</span>
+            <span class="role-badge role-badge-{{ user.role|lower }}">{{ user.get_role_display }}</span>
+          </div>
+          {% if user.is_superuser or user.role == 'ADMIN' %}
+            <a href="/admin/" class="btn btn-sm btn-secondary">Admin Panel</a>
+          {% endif %}
+          <a href="{% url 'logout' %}" class="btn btn-sm btn-danger">Logout</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-sm">Login</a>
+          <a href="{% url 'register' %}" class="btn btn-sm btn-secondary">Register</a>
+        {% endif %}
+      </div>
+    </nav>
+
+    {% if user.is_authenticated %}
+      {% if user.role == 'STUDENT' %}
+        <nav class="sub-nav">
+          <div class="sub-nav-container">
+            <a href="{% url 'student_dashboard' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'student_dashboard' %}active{% endif %}">
+              My Appointments
+            </a>
+            <a href="{% url 'student_book' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'student_book' %}active{% endif %}">
+              Book Consultation
+            </a>
+          </div>
+        </nav>
+      {% elif user.role == 'PROFESSOR' %}
+        <nav class="sub-nav">
+          <div class="sub-nav-container">
+            <a href="{% url 'professor_dashboard' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'professor_dashboard' %}active{% endif %}">
+              Booking Requests
+            </a>
+            <a href="{% url 'professor_availability' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'professor_availability' %}active{% endif %}">
+              My Availability
+            </a>
+            <a href="{% url 'professor_calendar' %}" class="sub-nav-tab {% if request.resolver_match.url_name == 'professor_calendar' %}active{% endif %}">
+              Calendar
+            </a>
+          </div>
+        </nav>
+      {% endif %}
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      <div class="messages-container">
+        {% for message in messages %}
+          <div class="alert {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

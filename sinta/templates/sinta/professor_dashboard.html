@@ -1,230 +1,191 @@
-{% extends 'sinta/index.html' %}
+{% extends 'sinta/base.html' %}
 
-{% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-{% endblock %}
+{% block title %}Booking Requests - SinTalaan{% endblock %}
 
 {% block content %}
-<div class="grid-2">
-  <div class="card">
-    <h2>Set Available Schedule</h2>
-    <form method="POST" action="{% url 'add_slot' %}">
-      {% csrf_token %}
-      <div class="form-group">
-        <label for="date">Date</label>
-        <input type="date" id="date" name="date" required>
-      </div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label for="start_time">Start Time</label>
-          <input type="time" id="start_time" name="start_time" required>
-        </div>
-        <div class="form-group">
-          <label for="end_time">End Time</label>
-          <input type="time" id="end_time" name="end_time" required>
-        </div>
-      </div>
-      <div class="form-group">
-        <label for="location">Meeting Location (Optional default)</label>
-        <input type="text" id="location" name="location" placeholder="e.g., Room 304, MS Teams, Faculty Lounge">
-      </div>
-      <button type="submit" class="btn">Add Schedule Slot</button>
-    </form>
-  </div>
+<!-- Top Card: Action-Needed Requests -->
+<div class="card">
+  <h2>Action-Needed Requests</h2>
+  <p class="muted" style="margin-bottom: 1rem;">Review pending student booking requests or manage ongoing counter-suggestions.</p>
 
-  <div class="card">
-    <h2>My Posted Slots</h2>
-    {% if my_slots %}
+  {% if action_requests %}
+    <div class="table-responsive">
       <table>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Availability Window</th>
-            <th>Default Location</th>
-            <th>Live Status</th>
+            <th>Student</th>
+            <th>Requested Schedule</th>
+            <th>Meeting Location</th>
+            <th>Purpose</th>
+            <th>Status</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {% for slot in my_slots %}
+          {% for appt in action_requests %}
           <tr>
-            <td>{{ slot.date|date:"M d, Y" }}</td>
-            <td>{{ slot.start_time|time:"g:i A" }} – {{ slot.end_time|time:"g:i A" }}</td>
-            <td>{{ slot.location|default:"—" }}</td>
             <td>
-              {% if slot.live_status == 'Available' %}
-                <span class="status-pill status-available"><span class="status-dot"></span> Available</span>
-              {% elif slot.live_status == 'Ongoing' %}
-                <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
-              {% elif slot.live_status == 'Finished' %}
-                <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+              <div class="fw-semibold">{{ appt.student.display_identity }}</div>
+              <div style="margin-top: 0.25rem;">
+                {% if appt.slot %}
+                  <span class="badge-slot">Posted Slot</span>
+                {% else %}
+                  <span class="badge-custom">Custom Request</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
+              <div><strong>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</strong></div>
+              {% if appt.slot %}
+                <div class="muted text-xs">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
+              {% else %}
+                <div class="muted text-xs">Custom schedule proposed</div>
+              {% endif %}
+            </td>
+            <td>
+              {% if appt.location %}
+                <span class="location-badge">📍 {{ appt.location }}</span>
+              {% elif appt.slot and appt.slot.location %}
+                <span class="location-badge">📍 {{ appt.slot.location }}</span>
+              {% else %}
+                <span class="muted">To be specified</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="purpose-cell">{{ appt.purpose }}</div>
+            </td>
+            <td>
+              <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+            </td>
+            <td>
+              {% if appt.status == 'PENDING' %}
+                <div class="action-panel">
+                  <!-- Approve Form with Location Control -->
+                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'approve' %}" class="inline-form" style="margin-bottom: 0.4rem;">
+                    {% csrf_token %}
+                    <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot %}{{ appt.slot.location }}{% endif %}" placeholder="Specify Room / Link..." class="location-input" required>
+                    <button type="submit" class="btn btn-sm btn-approve">Approve</button>
+                  </form>
+
+                  <div class="inline-form">
+                    <!-- Decline Action -->
+                    <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Decline this consultation request?');">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-danger">Decline</button>
+                    </form>
+
+                    <!-- Suggest New Timeframe Dropdown/Details -->
+                    <details class="suggest-details">
+                      <summary class="btn btn-sm btn-suggest">Suggest New Time</summary>
+                      <div class="suggest-dropdown">
+                        <form method="POST" action="{% url 'update_appointment_status' appt.id 'suggest' %}">
+                          {% csrf_token %}
+                          <div class="form-group" style="margin-bottom: 0.5rem;">
+                            <label class="text-xs">Counter-Timeframe ({{ appt.date|date:"M d, Y" }})</label>
+                            <div style="display: flex; gap: 0.35rem; align-items: center;">
+                              <input type="time" name="start_time" value="{{ appt.start_time|time:'H:i' }}" required style="padding: 0.35rem; font-size: 0.8rem;">
+                              <span>–</span>
+                              <input type="time" name="end_time" value="{{ appt.end_time|time:'H:i' }}" required style="padding: 0.35rem; font-size: 0.8rem;">
+                            </div>
+                          </div>
+                          <div class="form-group" style="margin-bottom: 0.5rem;">
+                            <label class="text-xs">Location / Room</label>
+                            <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot %}{{ appt.slot.location }}{% endif %}" placeholder="e.g. Room 304 / MS Teams" style="padding: 0.35rem; font-size: 0.8rem;">
+                          </div>
+                          <button type="submit" class="btn btn-sm btn-suggest" style="width: 100%;">Send Suggestion</button>
+                        </form>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              {% elif appt.status == 'SUGGESTED' %}
+                <div class="suggestion-panel">
+                  <div class="text-xs muted">Counter-offer awaiting student:</div>
+                  <div class="fw-semibold text-xs">{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
+                  {% if appt.location %}
+                    <div class="text-xs">📍 {{ appt.location }}</div>
+                  {% endif %}
+                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline request?');" style="margin-top: 0.35rem;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-danger" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">Cancel Offer</button>
+                  </form>
+                </div>
+              {% else %}
+                <span class="muted">—</span>
               {% endif %}
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
-    {% else %}
-      <p class="muted">No slots posted yet.</p>
-    {% endif %}
-  </div>
-</div>
-
-<div class="card">
-  <h2>Student Booking Requests</h2>
-  {% if appointments %}
-    <table>
-      <thead>
-        <tr>
-          <th>Student</th>
-          <th>Requested Schedule</th>
-          <th>Meeting Location</th>
-          <th>Purpose</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for appt in appointments %}
-        <tr>
-          <td>
-            <strong>{{ appt.student.get_full_name|default:appt.student.username }}</strong>
-            {% if appt.student.section %}
-              <span class="section-tag">({{ appt.student.section }})</span>
-            {% endif %}
-            <div style="margin-top: 0.3rem;">
-              {% if appt.slot %}
-                <span class="badge" style="background: #f1f5f9; color: #475569; font-size: 0.7rem; border: 1px solid #cbd5e1;">Posted Slot</span>
-              {% else %}
-                <span class="badge" style="background: #ede9fe; color: #5b21b6; font-size: 0.7rem; border: 1px solid #ddd6fe;">Custom Request</span>
-              {% endif %}
-            </div>
-          </td>
-          <td>
-            <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
-            <div><strong>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</strong></div>
-            {% if appt.slot %}
-              <div class="muted text-xs">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
-            {% else %}
-              <div class="muted text-xs">Student-proposed schedule</div>
-            {% endif %}
-          </td>
-          <td>
-            {% if appt.location %}
-              <span class="location-badge"> {{ appt.location }}</span>
-            {% elif appt.slot and appt.slot.location %}
-              <span class="location-badge"> {{ appt.slot.location }}</span>
-            {% else %}
-              <span class="muted">TBD</span>
-            {% endif %}
-          </td>
-          <td>{{ appt.purpose }}</td>
-          <td>
-            <div class="status-stack">
-              <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
-              {% if appt.live_status == 'Ongoing' %}
-                <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
-              {% elif appt.live_status == 'Finished' %}
-                <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
-              {% endif %}
-            </div>
-          </td>
-          <td>
-            {% if appt.status == 'PENDING' %}
-              <div class="action-panel">
-                <!-- Quick Approve Form with Location Confirmation -->
-                <form method="POST" action="{% url 'update_appointment_status' appt.id 'approve' %}" class="inline-form" style="margin-bottom: 0.35rem;">
-                  {% csrf_token %}
-                  <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot %}{{ appt.slot.location }}{% endif %}" placeholder="Confirm location..." class="location-input">
-                  <button type="submit" class="btn btn-sm btn-approve">Approve</button>
-                </form>
-
-                <div class="inline-form">
-                  <!-- Decline Button -->
-                  <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Decline this request?');">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-danger">Decline</button>
-                  </form>
-
-                  <!-- Suggest Time Accordion/Details -->
-                  <details class="suggest-details">
-                    <summary class="btn btn-sm btn-secondary">Suggest Time</summary>
-                    <div class="suggest-dropdown">
-                      <form method="POST" action="{% url 'update_appointment_status' appt.id 'suggest' %}">
-                        {% csrf_token %}
-                        <div class="form-group" style="margin-bottom: 0.35rem;">
-                          {% if appt.slot %}
-                            <label class="text-xs">Counter-Time (Slot: {{ appt.slot.start_time|time:"H:i" }}–{{ appt.slot.end_time|time:"H:i" }})</label>
-                            <div style="display: flex; gap: 0.35rem; align-items: center;">
-                              <input type="time" name="start_time" value="{{ appt.start_time|time:'H:i' }}" min="{{ appt.slot.start_time|time:'H:i' }}" max="{{ appt.slot.end_time|time:'H:i' }}" required style="padding: 0.3rem;">
-                              <span>–</span>
-                              <input type="time" name="end_time" value="{{ appt.end_time|time:'H:i' }}" min="{{ appt.slot.start_time|time:'H:i' }}" max="{{ appt.slot.end_time|time:'H:i' }}" required style="padding: 0.3rem;">
-                            </div>
-                          {% else %}
-                            <label class="text-xs">Counter-Time ({{ appt.date|date:"M d, Y" }})</label>
-                            <div style="display: flex; gap: 0.35rem; align-items: center;">
-                              <input type="time" name="start_time" value="{{ appt.start_time|time:'H:i' }}" required style="padding: 0.3rem;">
-                              <span>–</span>
-                              <input type="time" name="end_time" value="{{ appt.end_time|time:'H:i' }}" required style="padding: 0.3rem;">
-                            </div>
-                          {% endif %}
-                        </div>
-                        <div class="form-group" style="margin-bottom: 0.35rem;">
-                          <label class="text-xs">Location</label>
-                          <input type="text" name="location" value="{% if appt.location %}{{ appt.location }}{% elif appt.slot %}{{ appt.slot.location }}{% endif %}" placeholder="e.g. MS Teams / Room 302" style="padding: 0.3rem;">
-                        </div>
-                        <button type="submit" class="btn btn-sm btn-suggest" style="width: 100%;">Send Suggestion</button>
-                      </form>
-                    </div>
-                  </details>
-                </div>
-              </div>
-            {% elif appt.status == 'SUGGESTED' %}
-              <div>
-                <span class="badge badge-SUGGESTED">Awaiting Student</span>
-                <div class="muted text-xs" style="margin-top: 0.25rem;">Offered: {{ appt.start_time|time:"g:i A" }}–{{ appt.end_time|time:"g:i A" }}</div>
-                <form method="POST" action="{% url 'update_appointment_status' appt.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline?');" style="margin-top: 0.25rem;">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-danger" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">Cancel Offer</button>
-                </form>
-              </div>
-            {% else %}
-              <span class="muted">Processed</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    </div>
   {% else %}
-    <p class="muted">No booking requests yet.</p>
+    <p class="muted" style="padding: 1rem 0;">No pending or counter-suggested consultation requests.</p>
   {% endif %}
 </div>
 
+<!-- Bottom Card: Approved & Ongoing Sessions -->
 <div class="card">
-  <h2>Appointment Calendar</h2>
-  <div id="calendar"></div>
-</div>
+  <h2>Approved & Ongoing Consultations</h2>
+  <p class="muted" style="margin-bottom: 1rem;">Confirmed student consultations with assigned locations and live session status.</p>
 
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const calendarEl = document.getElementById('calendar');
-    const calendar = new FullCalendar.Calendar(calendarEl, {
-      initialView: 'dayGridMonth',
-      height: 500,
-      events: [
-        {% for appt in appointments %}
-          {% if appt.status == 'APPROVED' or appt.status == 'PENDING' or appt.status == 'SUGGESTED' %}
-          {
-            title: "{{ appt.student.get_full_name|default:appt.student.username|escapejs }}{% if appt.student.section %} ({{ appt.student.section|escapejs }}){% endif %} [{{ appt.status }}]{% if appt.location %} - {{ appt.location|escapejs }}{% elif appt.slot and appt.slot.location %} - {{ appt.slot.location|escapejs }}{% endif %}",
-            start: "{{ appt.date|date:'Y-m-d' }}T{{ appt.start_time|time:'H:i:s' }}",
-            end: "{{ appt.date|date:'Y-m-d' }}T{{ appt.end_time|time:'H:i:s' }}",
-            color: "{% if appt.status == 'APPROVED' %}#16a34a{% elif appt.status == 'SUGGESTED' %}#6366f1{% else %}#ca8a04{% endif %}"
-          },
-          {% endif %}
-        {% endfor %}
-      ]
-    });
-    calendar.render();
-  });
-</script>
+  {% if confirmed_sessions %}
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Confirmed Schedule</th>
+            <th>Location</th>
+            <th>Purpose</th>
+            <th>Live Session State</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appt in confirmed_sessions %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ appt.student.display_identity }}</div>
+              <div style="margin-top: 0.25rem;">
+                {% if appt.slot %}
+                  <span class="badge-slot">Posted Slot</span>
+                {% else %}
+                  <span class="badge-custom">Custom Request</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
+              <div>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
+            </td>
+            <td>
+              {% if appt.location %}
+                <span class="location-badge">📍 {{ appt.location }}</span>
+              {% else %}
+                <span class="muted">To be assigned</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="purpose-cell">{{ appt.purpose }}</div>
+            </td>
+            <td>
+              <div class="status-stack">
+                <span class="badge badge-APPROVED">Approved</span>
+                {% if appt.live_session_state == 'Ongoing' %}
+                  <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
+                {% elif appt.live_session_state == 'Finished' %}
+                  <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No approved consultations yet.</p>
+  {% endif %}
+</div>
 {% endblock %}
