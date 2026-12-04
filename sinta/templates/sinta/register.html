@@ -13,7 +13,7 @@
           <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Logo" class="auth-logo">
           <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="SinTalaan Logo" class="auth-logo">
         </div>
-        <div class="auth-eyebrow">PUP SINTALAAN PORTAL</div>
+        <div class="auth-eyebrow eyebrow">PUP SINTALAAN PORTAL</div>
         <h1 class="auth-heading">Student Registration</h1>
         <p class="auth-subtitle">Create your SinTalaan account to book consultations and track appointments.</p>
       </div>
@@ -27,11 +27,11 @@
         {% csrf_token %}
         <div class="form-group">
           <label for="university_id">PUP Student Number</label>
-          <input type="text" id="university_id" name="university_id" placeholder="2026-00000-MN-0" required autocomplete="off">
+          <input type="text" id="university_id" name="university_id" class="tabular-nums" placeholder="2026-00000-MN-0" required autocomplete="off">
         </div>
         <div class="form-group">
           <label for="username">Student ID / Username</label>
-          <input type="text" id="username" name="username" required autocomplete="username">
+          <input type="text" id="username" name="username" class="tabular-nums" required autocomplete="username">
         </div>
         <div class="grid-2 gap-sm">
           <div class="form-group">

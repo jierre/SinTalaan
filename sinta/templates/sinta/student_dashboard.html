@@ -3,177 +3,388 @@
 {% block title %}My Appointments - SinTalaan{% endblock %}
 
 {% block content %}
-<!-- Top Card: Active & Upcoming Consultations -->
-<div class="card">
-  <div class="card-header-flex">
-    <div>
-      <h2>Active & Upcoming Consultations</h2>
-      <p class="muted">Monitor the real-time status of your pending, approved, and counter-suggested appointments.</p>
-    </div>
-    <a href="{% url 'student_book' %}" class="btn btn-sm btn-primary">+ Book New Consultation</a>
+<!-- Page Header -->
+<div class="page-header">
+  <div class="page-header-left">
+    <div class="eyebrow">STUDENT PORTAL</div>
+    <div class="header-accent-rule" aria-hidden="true"></div>
+    <h1 class="page-header-title">My Appointments</h1>
+    <p class="page-header-subtitle">Track your consultation requests and confirmed sessions.</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'student_book' %}" class="btn btn-primary">+ Book Consultation</a>
+  </div>
+</div>
+
+<div class="portal-layout-2col">
+  <!-- Left Main Column -->
+  <div class="portal-main-col">
+    <!-- Upcoming Consultations (.surface-flat, padding: 20px) -->
+    <section class="surface-flat" style="padding: 20px;">
+      <div class="card-header-clean" style="display: flex; align-items: center; justify-content: space-between;">
+        <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0;">Upcoming Consultations</h2>
+        <span class="count-pill count-pill-maroon">{{ active_appointments|length }}</span>
+      </div>
+
+      {% if active_appointments %}
+        <div class="hairline-list">
+          {% for appt in active_appointments %}
+          <div class="hairline-row status-accent-{% if appt.live_session_state == 'Ongoing' or appt.status == 'APPROVED' %}approved{% elif appt.status == 'PENDING' or appt.status == 'SUGGESTED' %}pending{% else %}finished{% endif %}" data-href="{% url 'appointment_detail' appt.id %}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+              <div>
+                <span class="fw-semibold" style="font-size: 0.9rem; color: var(--text-primary);">Prof. {{ appt.professor.display_identity }}</span>
+                {% if appt.professor.department %}
+                  <span class="muted" style="font-size: 0.78rem; margin-left: 6px;">&bull; {{ appt.professor.department.name }}</span>
+                {% endif %}
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="tabular-nums fw-semibold schedule-timestamp" style="color: var(--text-secondary);">
+                  {{ appt.date|date:"M d, Y" }} &middot; {{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}
+                </span>
+                <div class="status-stack" style="display: inline-flex; align-items: center; gap: 4px;">
+                  <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+                  {% if appt.live_session_state == 'Ongoing' %}
+                    <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
+                  {% elif appt.live_session_state == 'Finished' %}
+                    <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px;">
+              <div style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px;">
+                {% if appt.location %}
+                  <span class="location-tag-soft">
+                    <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    {{ appt.location }}
+                  </span>
+                {% elif appt.slot and appt.slot.location %}
+                  <span class="location-tag-soft">
+                    <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    {{ appt.slot.location }}
+                  </span>
+                {% else %}
+                  <span class="muted" style="font-size: 0.78rem;">Location pending</span>
+                {% endif %}
+              </div>
+
+              <div style="display: inline-flex; align-items: center; gap: 8px; margin-left: auto;">
+                {% if appt.status == 'SUGGESTED' %}
+                  <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'accept' %}" style="margin: 0; display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-approve">Accept</button>
+                  </form>
+                  <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');" style="margin: 0; display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-danger-subtle">Decline</button>
+                  </form>
+                {% elif appt.status == 'PENDING' or appt.status == 'APPROVED' %}
+                  <form method="POST" action="{% url 'cancel_appointment' appt.id %}" onsubmit="return confirm('Are you sure you want to cancel this consultation?');" style="margin: 0; display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-danger-subtle">Cancel</button>
+                  </form>
+                {% endif %}
+                <a href="{% url 'appointment_detail' appt.id %}" class="btn btn-sm btn-secondary">Details</a>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted" style="margin: 0; padding: 8px 0; font-size: 0.8125rem;">You have no active or upcoming consultations scheduled.</p>
+      {% endif %}
+    </section>
+
+    <!-- Past Consultations (margin-top: 20px, .surface-flat, padding: 20px) -->
+    <section class="surface-flat" style="margin-top: 20px; padding: 20px;">
+      <div class="card-header-clean" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0;">Consultation History</h2>
+          <span class="count-pill count-pill-muted">{{ history_appointments|length }}</span>
+        </div>
+
+        {% if history_appointments %}
+        <nav class="filter-tabs-underline" role="tablist" aria-label="Filter consultation history">
+          <button type="button" class="filter-tab-underline active" data-filter="all" role="tab" aria-selected="true">All</button>
+          <button type="button" class="filter-tab-underline" data-filter="finished" role="tab" aria-selected="false">Finished</button>
+          <button type="button" class="filter-tab-underline" data-filter="cancelled" role="tab" aria-selected="false">Cancelled</button>
+          <button type="button" class="filter-tab-underline" data-filter="declined" role="tab" aria-selected="false">Declined</button>
+        </nav>
+        {% endif %}
+      </div>
+
+      {% if history_appointments %}
+        <div class="hairline-list history-list-container">
+          {% for appt in history_appointments %}
+          <div class="hairline-row history-row status-accent-{% if appt.live_session_state == 'Finished' or appt.status == 'CANCELLED' or appt.status == 'DECLINED' %}finished{% elif appt.live_session_state == 'Ongoing' or appt.status == 'APPROVED' %}approved{% else %}pending{% endif %}" data-href="{% url 'appointment_detail' appt.id %}" data-status="{% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}finished{% elif appt.status == 'CANCELLED' %}cancelled{% elif appt.status == 'DECLINED' %}declined{% else %}{{ appt.status|lower }}{% endif %}" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <span class="fw-semibold" style="font-size: 0.875rem; color: var(--text-primary);">Prof. {{ appt.professor.display_identity }}</span>
+              <span class="tabular-nums schedule-timestamp" style="color: var(--text-secondary);">
+                {{ appt.date|date:"M d, Y" }} &middot; {{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}
+              </span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              {% if appt.location %}
+                <span class="location-tag-soft">
+                  <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                  {{ appt.location }}
+                </span>
+              {% elif appt.slot and appt.slot.location %}
+                <span class="location-tag-soft">
+                  <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                  {{ appt.slot.location }}
+                </span>
+              {% else %}
+                <span class="muted" style="font-size: 0.78rem;">—</span>
+              {% endif %}
+
+              {% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}
+                <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+              {% elif appt.status == 'CANCELLED' %}
+                <span class="status-pill status-cancelled"><span class="status-dot"></span> Cancelled</span>
+              {% elif appt.status == 'DECLINED' %}
+                <span class="status-pill status-declined"><span class="status-dot"></span> Declined</span>
+              {% else %}
+                <span class="status-pill status-finished"><span class="status-dot"></span> {{ appt.get_status_display }}</span>
+              {% endif %}
+
+              <a href="{% url 'appointment_detail' appt.id %}" class="btn btn-sm btn-secondary">Details</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <p id="historyEmptyFilterMsg" class="muted" style="display: none; padding: 1.25rem 0; text-align: center; font-size: 0.8125rem;">No consultation records match the selected status filter.</p>
+        <div id="historySeeMoreWrap" style="text-align: center; padding-top: 14px; border-top: 1px solid #F1F1ED; margin-top: 10px; display: none;">
+          <button type="button" id="historySeeMoreBtn" class="btn btn-sm btn-secondary" style="font-size: 0.8125rem; font-weight: 500;">See more &darr;</button>
+        </div>
+      {% else %}
+        <p class="muted" style="margin: 0; padding: 8px 0; font-size: 0.8125rem;">No past consultation history recorded.</p>
+      {% endif %}
+    </section>
   </div>
 
-  {% if active_appointments %}
-    <div class="table-responsive">
-      <table>
-        <thead>
-          <tr>
-            <th>Professor</th>
-            <th>Consultation Schedule</th>
-            <th>Meeting Location</th>
-            <th>Purpose</th>
-            <th>Status & State</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for appt in active_appointments %}
-          <tr>
-            <td>
-              <div class="fw-semibold">Prof. {{ appt.professor.display_identity }}</div>
-              <div class="mt-1">
-                {% if appt.slot %}
-                  <span class="badge-slot">Posted Slot</span>
-                {% else %}
-                  <span class="badge-custom">Custom Request</span>
-                {% endif %}
-              </div>
-            </td>
-            <td>
-              <div class="fw-semibold">{{ appt.date|date:"M d, Y" }}</div>
-              <div>{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
-              {% if appt.slot %}
-                <div class="muted text-xs mt-1">Slot window: {{ appt.slot.start_time|time:"g:i A" }}–{{ appt.slot.end_time|time:"g:i A" }}</div>
-              {% endif %}
-            </td>
-            <td>
-              {% if appt.location %}
-                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.location }}</span>
-              {% elif appt.slot and appt.slot.location %}
-                <span class="location-badge"><svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> {{ appt.slot.location }}</span>
-              {% else %}
-                <span class="muted">To be assigned</span>
-              {% endif %}
-            </td>
-            <td>
-              <div class="purpose-cell">{{ appt.purpose }}</div>
-            </td>
-            <td>
-              <div class="status-stack">
-                <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
-                {% if appt.live_session_state == 'Ongoing' %}
-                  <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
-                {% elif appt.live_session_state == 'Finished' %}
-                  <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
-                {% endif %}
-              </div>
-            </td>
-            <td>
-              {% if appt.status == 'SUGGESTED' %}
-                <div class="suggestion-box">
-                  <div class="suggestion-headline">Professor Counter-Offer</div>
-                  <div class="suggestion-time">{{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}</div>
-                  {% if appt.location %}
-                    <div class="suggestion-location">Location: <strong>{{ appt.location }}</strong></div>
-                  {% endif %}
-                  <div class="inline-form mt-2">
-                    <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'accept' %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-approve">Accept</button>
-                    </form>
-                    <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-danger-subtle">Decline</button>
-                    </form>
-                  </div>
-                </div>
-              {% elif appt.status == 'PENDING' or appt.status == 'APPROVED' %}
-                <form method="POST" action="{% url 'cancel_appointment' appt.id %}" onsubmit="return confirm('Are you sure you want to cancel this consultation?');">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-danger-subtle">Cancel</button>
-                </form>
-              {% else %}
-                <span class="muted">—</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  {% else %}
-    <div class="empty-state-box">
-      <div class="empty-icon">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+  <!-- Right Side Rail (310px) -->
+  <aside class="portal-side-rail">
+    <!-- Compact Vanilla-JS Mini Month Calendar (.surface-flat, padding: 16px) -->
+    <div class="surface-flat mini-cal-card" id="studentMiniCalendar" data-active-dates="{{ active_dates_json }}">
+      <div class="mini-cal-header">
+        <span class="mini-cal-title tabular-nums"></span>
+        <div style="display: inline-flex; gap: 4px;">
+          <button type="button" class="btn-mini-cal-nav btn-mini-cal-prev" aria-label="Previous month">&lt;</button>
+          <button type="button" class="btn-mini-cal-nav btn-mini-cal-next" aria-label="Next month">&gt;</button>
+        </div>
       </div>
-      <h3>No Active Consultations</h3>
-      <p class="muted mb-4">You have no active or upcoming consultations scheduled. Request one with your professors to get started.</p>
-      <a href="{% url 'student_book' %}" class="btn btn-primary">+ Book New Consultation</a>
+      <div class="mini-cal-weekdays">
+        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+      </div>
+      <div class="mini-cal-days"></div>
     </div>
-  {% endif %}
-</div>
 
-<!-- Bottom Card: Consultation History -->
-<div class="card">
-  <h2>Consultation History</h2>
-  <p class="muted mb-3">Compact archive of finished, declined, and cancelled consultation records.</p>
+    <!-- Next Confirmed Session Card (.surface-tint, padding: 18px) -->
+    <div class="surface-tint" style="padding: 18px;">
+      <div class="card-header-clean">
+        <h3 style="font-size: 0.8125rem; font-weight: 700; color: var(--maroon-dark); text-transform: uppercase; letter-spacing: 0.06em; margin: 0;">Next Confirmed Session</h3>
+      </div>
 
-  {% if history_appointments %}
-    <div class="table-responsive">
-      <table class="table-compact">
-        <thead>
-          <tr>
-            <th>Professor</th>
-            <th>Schedule</th>
-            <th>Type</th>
-            <th>Location</th>
-            <th>Purpose</th>
-            <th>Final Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for appt in history_appointments %}
-          <tr>
-            <td>
-              <strong>Prof. {{ appt.professor.display_identity }}</strong>
-            </td>
-            <td>
-              {{ appt.date|date:"M d, Y" }} ({{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }})
-            </td>
-            <td>
-              {% if appt.slot %}
-                <span class="badge-slot">Posted Slot</span>
+      {% if next_confirmed %}
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+          <div>
+            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Professor</span>
+            <div class="fw-semibold" style="font-size: 0.9375rem; color: var(--text-primary); margin-top: 2px;">Prof. {{ next_confirmed.professor.display_identity }}</div>
+          </div>
+          <div>
+            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Schedule</span>
+            <div class="tabular-nums fw-semibold schedule-timestamp" style="color: var(--text-primary); margin-top: 2px;">
+              {{ next_confirmed.date|date:"l, M d, Y" }}
+            </div>
+            <div class="tabular-nums schedule-timestamp" style="color: var(--text-secondary);">
+              {{ next_confirmed.start_time|time:"g:i A" }} – {{ next_confirmed.end_time|time:"g:i A" }}
+            </div>
+          </div>
+          <div>
+            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Location</span>
+            <div style="font-size: 0.8125rem; color: var(--text-primary); margin-top: 2px;">
+              {% if next_confirmed.location %}
+                <span class="location-tag-soft">{{ next_confirmed.location }}</span>
+              {% elif next_confirmed.slot and next_confirmed.slot.location %}
+                <span class="location-tag-soft">{{ next_confirmed.slot.location }}</span>
               {% else %}
-                <span class="badge-custom">Custom Request</span>
+                <span class="muted">Location pending</span>
               {% endif %}
-            </td>
-            <td>
-              {% if appt.location %}
-                {{ appt.location }}
-              {% elif appt.slot and appt.slot.location %}
-                {{ appt.slot.location }}
-              {% else %}
-                —
-              {% endif %}
-            </td>
-            <td>
-              <span class="text-truncate" title="{{ appt.purpose }}">{{ appt.purpose|truncatewords:8 }}</span>
-            </td>
-            <td>
-              <div class="status-stack">
-                <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
-                {% if appt.live_session_state == 'Finished' and appt.status == 'APPROVED' %}
-                  <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
-                {% endif %}
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+            </div>
+          </div>
+        </div>
+        <a href="{% url 'appointment_detail' next_confirmed.id %}" class="btn btn-secondary btn-block" style="font-size: 0.8125rem; justify-content: center;">View Details</a>
+      {% else %}
+        <div style="text-align: center; padding: 14px 6px;">
+          <p class="muted" style="font-size: 0.8125rem; margin-bottom: 12px; line-height: 1.45;">No confirmed sessions scheduled yet. Book an open consultation window with your professor.</p>
+          <a href="{% url 'student_book' %}" class="inline-browse-link">Browse faculty hours &rarr;</a>
+        </div>
+      {% endif %}
     </div>
-  {% else %}
-    <p class="muted">No past consultation history recorded.</p>
-  {% endif %}
+  </aside>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function setupMiniCalendar(containerId) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    var titleEl = container.querySelector('.mini-cal-title');
+    var daysEl = container.querySelector('.mini-cal-days');
+    var prevBtn = container.querySelector('.btn-mini-cal-prev');
+    var nextBtn = container.querySelector('.btn-mini-cal-next');
+
+    var activeDates = [];
+    try {
+      activeDates = JSON.parse(container.getAttribute('data-active-dates') || '[]');
+    } catch (e) {
+      activeDates = [];
+    }
+    var activeSet = new Set(activeDates);
+
+    var today = new Date();
+    var todayYear = today.getFullYear();
+    var todayMonth = today.getMonth();
+    var todayDay = today.getDate();
+    var todayKey = todayYear + '-' + String(todayMonth + 1).padStart(2, '0') + '-' + String(todayDay).padStart(2, '0');
+
+    var currentYear = todayYear;
+    var currentMonth = todayMonth;
+
+    var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    function render() {
+      titleEl.textContent = monthNames[currentMonth] + ' ' + currentYear;
+      daysEl.innerHTML = '';
+
+      var firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      var daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      var daysInPrevMonth = new Date(currentYear, currentMonth, 0).getDate();
+
+      for (var i = firstDay - 1; i >= 0; i--) {
+        var cell = document.createElement('div');
+        cell.className = 'mini-cal-day-cell is-other-month';
+        cell.textContent = daysInPrevMonth - i;
+        daysEl.appendChild(cell);
+      }
+
+      for (var d = 1; d <= daysInMonth; d++) {
+        var cell = document.createElement('div');
+        cell.className = 'mini-cal-day-cell';
+        cell.textContent = d;
+
+        var dateKey = currentYear + '-' + String(currentMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        if (dateKey === todayKey) {
+          cell.classList.add('is-today');
+        }
+        if (activeSet.has(dateKey)) {
+          cell.classList.add('has-appointment');
+        }
+        daysEl.appendChild(cell);
+      }
+
+      var total = firstDay + daysInMonth;
+      var padding = total % 7 === 0 ? 0 : 7 - (total % 7);
+      for (var n = 1; n <= padding; n++) {
+        var cell = document.createElement('div');
+        cell.className = 'mini-cal-day-cell is-other-month';
+        cell.textContent = n;
+        daysEl.appendChild(cell);
+      }
+    }
+
+    prevBtn.addEventListener('click', function () {
+      currentMonth--;
+      if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      }
+      render();
+    });
+
+    nextBtn.addEventListener('click', function () {
+      currentMonth++;
+      if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+      render();
+    });
+
+    render();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    setupMiniCalendar('studentMiniCalendar');
+
+    var filterTabs = document.querySelectorAll('.filter-tabs-underline .filter-tab-underline');
+    var historyRows = document.querySelectorAll('.history-list-container .history-row');
+    var emptyFilterMsg = document.getElementById('historyEmptyFilterMsg');
+    var seeMoreBtn = document.getElementById('historySeeMoreBtn');
+    var seeMoreWrap = document.getElementById('historySeeMoreWrap');
+
+    var currentFilter = 'all';
+    var isExpanded = false;
+
+    function updateHistoryVisibility() {
+      var matchingCount = 0;
+      historyRows.forEach(function (row) {
+        var rowStatus = row.getAttribute('data-status');
+        if (currentFilter === 'all' || rowStatus === currentFilter) {
+          matchingCount++;
+          if (isExpanded || matchingCount <= 3) {
+            row.style.display = '';
+          } else {
+            row.style.display = 'none';
+          }
+        } else {
+          row.style.display = 'none';
+        }
+      });
+
+      if (emptyFilterMsg) {
+        emptyFilterMsg.style.display = matchingCount === 0 ? '' : 'none';
+      }
+
+      if (seeMoreWrap && seeMoreBtn) {
+        if (matchingCount > 3) {
+          seeMoreWrap.style.display = 'block';
+          seeMoreBtn.innerHTML = isExpanded ? 'See less &uarr;' : 'See more &darr;';
+        } else {
+          seeMoreWrap.style.display = 'none';
+        }
+      }
+    }
+
+    if (seeMoreBtn) {
+      seeMoreBtn.addEventListener('click', function () {
+        isExpanded = !isExpanded;
+        updateHistoryVisibility();
+      });
+    }
+
+    if (filterTabs.length && historyRows.length) {
+      filterTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          filterTabs.forEach(function (t) {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          this.classList.add('active');
+          this.setAttribute('aria-selected', 'true');
+
+          currentFilter = this.getAttribute('data-filter') || 'all';
+          isExpanded = false;
+          updateHistoryVisibility();
+        });
+      });
+    }
+
+    updateHistoryVisibility();
+  });
+</script>
 {% endblock %}

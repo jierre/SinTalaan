@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
@@ -7,7 +8,15 @@ from django.db import transaction, IntegrityError
 from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from .models import User, AvailabilitySlot, Appointment, Department
+
+
+def get_safe_redirect(request, default_name):
+    next_url = request.POST.get('next') or request.GET.get('next')
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        return redirect(next_url)
+    return redirect(default_name)
 
 
 def parse_time_str(time_str):
@@ -196,9 +205,33 @@ def student_dashboard(request):
     # Sort history with most recent first
     history_appointments.reverse()
 
+    active_count = len(active_appointments)
+    pending_count = sum(
+        1 for a in active_appointments
+        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
+    )
+    completed_count = sum(
+        1 for a in history_appointments
+        if a.live_session_state == 'Finished' or a.status == Appointment.Status.APPROVED
+    )
+
+    next_confirmed = next(
+        (a for a in active_appointments if a.status == Appointment.Status.APPROVED or a.live_session_state == 'Ongoing'),
+        None
+    )
+
+    active_dates_set = {a.date.strftime('%Y-%m-%d') for a in active_appointments}
+    active_dates_json = json.dumps(sorted(list(active_dates_set)))
+
     return render(request, 'sinta/student_dashboard.html', {
         'active_appointments': active_appointments,
+        'upcoming_appointments': active_appointments,
         'history_appointments': history_appointments,
+        'active_count': active_count,
+        'pending_count': pending_count,
+        'completed_count': completed_count,
+        'next_confirmed': next_confirmed,
+        'active_dates_json': active_dates_json,
     })
 
 
@@ -353,6 +386,15 @@ def student_book(request):
         except User.DoesNotExist:
             messages.error(request, 'Selected professor not found.')
 
+    student_upcoming = (
+        Appointment.objects.filter(
+            student=request.user,
+            status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
+        )
+        .select_related('professor')
+        .order_by('date', 'start_time')
+    )
+
     return render(request, 'sinta/student_book.html', {
         'professors': professors,
         'departments': departments,
@@ -360,6 +402,34 @@ def student_book(request):
         'slots': slots,
         'busy_appointments': busy_appointments,
         'today': today,
+        'student_upcoming': student_upcoming,
+    })
+
+
+@login_required
+def appointment_detail(request, appointment_id):
+    appointment = get_object_or_404(
+        Appointment.objects.select_related('student', 'professor', 'professor__department', 'slot'),
+        Q(student=request.user) | Q(professor=request.user),
+        id=appointment_id,
+    )
+
+    is_student = (appointment.student_id == request.user.id)
+    is_professor = (appointment.professor_id == request.user.id)
+
+    if is_student:
+        other_party_title = f"Prof. {appointment.professor.display_identity}"
+        other_party_role = "Professor"
+    else:
+        other_party_title = appointment.student.display_identity
+        other_party_role = "Student"
+
+    return render(request, 'sinta/appointment_detail.html', {
+        'appointment': appointment,
+        'is_student': is_student,
+        'is_professor': is_professor,
+        'other_party_title': other_party_title,
+        'other_party_role': other_party_role,
     })
 
 
@@ -380,7 +450,7 @@ def respond_to_suggestion(request, appointment_id, action):
 
         if appointment.status != Appointment.Status.SUGGESTED:
             messages.error(request, 'This consultation is not awaiting counter-suggestion response.')
-            return redirect('student_dashboard')
+            return get_safe_redirect(request, 'student_dashboard')
 
         date_str = appointment.date.strftime('%b %d, %Y')
         start_str = appointment.start_time.strftime('%I:%M %p')
@@ -399,7 +469,7 @@ def respond_to_suggestion(request, appointment_id, action):
 
             if overlap:
                 messages.error(request, 'Unable to accept: time conflicts with another confirmed or pending booking.')
-                return redirect('student_dashboard')
+                return get_safe_redirect(request, 'student_dashboard')
 
             appointment.status = Appointment.Status.APPROVED
             appointment.save()
@@ -416,7 +486,7 @@ def respond_to_suggestion(request, appointment_id, action):
                 f"Counter-suggestion from Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}) has been declined."
             )
 
-    return redirect('student_dashboard')
+    return get_safe_redirect(request, 'student_dashboard')
 
 
 @login_required
@@ -441,7 +511,7 @@ def cancel_appointment(request, appointment_id):
                 f"Consultation with Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}) has been cancelled."
             )
 
-    return redirect('student_dashboard')
+    return get_safe_redirect(request, 'student_dashboard')
 
 
 # --- PROFESSOR PORTAL ---
@@ -451,27 +521,50 @@ def professor_dashboard(request):
     if request.user.role != User.Role.PROFESSOR:
         return HttpResponseForbidden("Access denied: Professors only.")
 
-    action_requests = (
-        Appointment.objects.filter(
-            professor=request.user,
-            status__in=[Appointment.Status.PENDING, Appointment.Status.SUGGESTED],
-        )
+    all_prof_appts = (
+        Appointment.objects.filter(professor=request.user)
         .select_related('student', 'slot')
         .order_by('date', 'start_time')
     )
 
-    confirmed_sessions = (
-        Appointment.objects.filter(
-            professor=request.user,
-            status=Appointment.Status.APPROVED,
-        )
-        .select_related('student', 'slot')
-        .order_by('date', 'start_time')
+    action_requests = []
+    confirmed_sessions = []
+    history_appointments = []
+    active_dates_set = set()
+
+    for appt in all_prof_appts:
+        if appt.status in [Appointment.Status.DECLINED, Appointment.Status.CANCELLED] or appt.live_session_state == 'Finished':
+            history_appointments.append(appt)
+        elif appt.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]:
+            action_requests.append(appt)
+            active_dates_set.add(appt.date.strftime('%Y-%m-%d'))
+        elif appt.status == Appointment.Status.APPROVED:
+            confirmed_sessions.append(appt)
+            active_dates_set.add(appt.date.strftime('%Y-%m-%d'))
+
+    history_appointments.reverse()
+
+    pending_count = len(action_requests)
+    approved_count = len(confirmed_sessions)
+
+    now = timezone.localtime()
+    today = now.date()
+    now_time = now.time()
+    ongoing_count = sum(
+        1 for a in confirmed_sessions
+        if a.date == today and a.start_time <= now_time and a.end_time >= now_time
     )
+
+    active_dates_json = json.dumps(sorted(list(active_dates_set)))
 
     return render(request, 'sinta/professor_dashboard.html', {
         'action_requests': action_requests,
         'confirmed_sessions': confirmed_sessions,
+        'history_appointments': history_appointments,
+        'pending_count': pending_count,
+        'approved_count': approved_count,
+        'ongoing_count': ongoing_count,
+        'active_dates_json': active_dates_json,
     })
 
 
@@ -536,9 +629,36 @@ def professor_availability(request):
         .order_by('date', 'start_time')
     )
 
+    now = timezone.localtime()
+    today = now.date()
+    now_time = now.time()
+
+    active_slots_count = AvailabilitySlot.objects.filter(
+        professor=request.user
+    ).filter(
+        Q(date__gt=today) | Q(date=today, end_time__gt=now_time)
+    ).count()
+
+    next_slot = (
+        AvailabilitySlot.objects.filter(professor=request.user)
+        .filter(Q(date__gt=today) | Q(date=today, end_time__gt=now_time))
+        .order_by('date', 'start_time')
+        .first()
+    )
+
+    total_hours = 0.0
+    for slot in my_slots:
+        t1 = datetime.combine(slot.date, slot.start_time)
+        t2 = datetime.combine(slot.date, slot.end_time)
+        total_hours += (t2 - t1).total_seconds() / 3600.0
+    total_open_hours = round(total_hours, 1)
+
     return render(request, 'sinta/professor_availability.html', {
         'my_slots': my_slots,
-        'today': timezone.localdate(),
+        'today': today,
+        'active_slots_count': active_slots_count,
+        'next_slot': next_slot,
+        'total_open_hours': total_open_hours,
     })
 
 
@@ -617,7 +737,7 @@ def update_appointment_status(request, appointment_id, action):
 
             if has_overlap:
                 messages.error(request, 'Cannot approve: time conflicts with another already approved consultation.')
-                return redirect('professor_dashboard')
+                return get_safe_redirect(request, 'professor_dashboard')
 
             appointment.status = Appointment.Status.APPROVED
             appointment.save()
@@ -641,6 +761,17 @@ def update_appointment_status(request, appointment_id, action):
                 f"Consultation request from {appointment.student.display_identity} ({date_str}, {start_str} – {end_str}) has been declined."
             )
 
+        elif action == 'cancel':
+            appointment.status = Appointment.Status.CANCELLED
+            appointment.save()
+            date_str = appointment.date.strftime('%b %d, %Y')
+            start_str = appointment.start_time.strftime('%I:%M %p')
+            end_str = appointment.end_time.strftime('%I:%M %p')
+            messages.success(
+                request,
+                f"Consultation with {appointment.student.display_identity} ({date_str}, {start_str} – {end_str}) has been cancelled."
+            )
+
         elif action == 'suggest':
             start_time_str = request.POST.get('start_time', '').strip()
             end_time_str = request.POST.get('end_time', '').strip()
@@ -650,11 +781,11 @@ def update_appointment_status(request, appointment_id, action):
 
             if not new_start or not new_end:
                 messages.error(request, 'Please enter valid times for your counter-suggestion.')
-                return redirect('professor_dashboard')
+                return get_safe_redirect(request, 'professor_dashboard')
 
             if new_start >= new_end:
                 messages.error(request, 'Suggested start time must be before end time.')
-                return redirect('professor_dashboard')
+                return get_safe_redirect(request, 'professor_dashboard')
 
             # Check overlap against other active appointments for this professor on this date
             has_overlap = Appointment.objects.filter(
@@ -668,7 +799,7 @@ def update_appointment_status(request, appointment_id, action):
 
             if has_overlap:
                 messages.error(request, 'Suggested time conflicts with another pending, approved, or suggested booking on this date.')
-                return redirect('professor_dashboard')
+                return get_safe_redirect(request, 'professor_dashboard')
 
             appointment.start_time = new_start
             appointment.end_time = new_end
@@ -686,4 +817,4 @@ def update_appointment_status(request, appointment_id, action):
                 f"Counter-suggestion sent to {appointment.student.display_identity} ({date_str}, {new_start.strftime('%I:%M %p')} – {new_end.strftime('%I:%M %p')}{loc_part})."
             )
 
-    return redirect('professor_dashboard')
+    return get_safe_redirect(request, 'professor_dashboard')

@@ -7,94 +7,147 @@
 {% endblock %}
 
 {% block content %}
-<!-- Professor Directory Section -->
-<div class="card directory-card">
-  <div class="directory-header">
-    <div class="directory-header-text">
-      <h2>Find your professor</h2>
-      <p class="muted mb-0">Choose a professor and book an available office-hour slot.</p>
+<!-- Page Header -->
+<div class="page-header">
+  <div class="page-header-left">
+    <div class="eyebrow">STUDENT PORTAL</div>
+    <div class="header-accent-rule" aria-hidden="true"></div>
+    <h1 class="page-header-title">Book Consultation</h1>
+    <p class="page-header-subtitle">Choose a professor and book an available office-hour slot or submit a custom schedule request.</p>
+  </div>
+</div>
+
+<!-- 1fr 300px 2-Column Grid -->
+<div class="book-layout-2col" style="margin-bottom: 24px;">
+  <!-- Left Column: Professor Directory Section -->
+  <div class="surface-flat directory-card" style="padding: 20px;">
+    <div class="directory-header card-header-clean">
+      <div class="directory-header-text">
+        <h2>Find your professor</h2>
+        <p class="muted mb-0">Choose a professor and book an available office-hour slot.</p>
+      </div>
+      <a href="{% url 'student_book' %}" class="directory-reset-link" id="directory_reset_link">
+        View all {{ professors|length }} professors &rarr;
+      </a>
     </div>
-    <a href="{% url 'student_book' %}" class="directory-reset-link" id="directory_reset_link">
-      View all {{ professors|length }} professors &rarr;
-    </a>
+
+    <!-- Clickable Department Quick-Chips -->
+    <div class="dept-quick-chips" id="deptQuickChips">
+      <button type="button" class="dept-chip active" data-dept="">All</button>
+      {% for dept in departments %}
+        <button type="button" class="dept-chip" data-dept="{{ dept.name }}">{{ dept.name }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="directory-filter-row">
+      <div class="directory-search-box">
+        <input type="text" id="directory_search" placeholder="Search by name or department" aria-label="Search by name or department" autocomplete="off">
+      </div>
+      <div class="directory-select-box">
+        <select id="department_filter" aria-label="Filter by department">
+          <option value="">All departments</option>
+          {% for dept in departments %}
+            <option value="{{ dept.name }}">{{ dept.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="directory-grid" id="professor_directory_grid">
+      {% for prof in professors %}
+        <div class="prof-card{% if selected_professor and selected_professor.id == prof.id %} is-selected{% endif %}"
+             data-name="{{ prof.get_full_name|default:prof.username }}"
+             data-department="{% if prof.department %}{{ prof.department.name }}{% else %}FACULTY{% endif %}">
+          <div class="prof-card-top">
+            <div class="prof-card-dept">
+              {% if prof.department %}{{ prof.department.name|upper }}{% else %}FACULTY{% endif %}
+            </div>
+            <div class="prof-card-name">
+              <strong>Prof. {{ prof.get_full_name|default:prof.username }}</strong>
+            </div>
+            <div class="prof-card-availability">
+              <span class="prof-card-label">NEXT AVAILABLE</span>
+              <span class="prof-card-slot">
+                {% if prof.next_available %}
+                  {{ prof.next_available.date|date:"M d, Y" }} &bull; {{ prof.next_available.start_time|time:"g:i A" }} &ndash; {{ prof.next_available.end_time|time:"g:i A" }}
+                {% else %}
+                  Custom schedule request
+                {% endif %}
+              </span>
+            </div>
+          </div>
+          <div class="prof-card-bottom">
+            <a href="?professor={{ prof.id }}#booking-workspace" class="btn btn-outline btn-block prof-card-link">
+              View availability
+            </a>
+          </div>
+        </div>
+      {% empty %}
+        <div class="directory-empty-state" style="grid-column: 1 / -1;">
+          <div class="empty-icon-text">No active faculty found</div>
+          <p class="muted mb-0">There are currently no active professors registered in the system.</p>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div id="directory_empty_state" class="directory-empty-state" style="display: none;">
+      <div class="empty-icon-text">No professors found</div>
+      <p class="muted mb-0">No faculty members match your search or department filter. Try adjusting your query or resetting filters.</p>
+    </div>
   </div>
 
-  <div class="directory-filter-row">
-    <div class="directory-search-box">
-      <input type="text" id="directory_search" placeholder="Search by name or department" aria-label="Search by name or department" autocomplete="off">
+  <!-- Right Side Rail: Your Upcoming Bookings (.surface-tint, padding: 18px) -->
+  <aside class="surface-tint side-rail-card" style="padding: 18px; align-self: start;">
+    <div class="card-header-clean">
+      <h3 style="font-size: 0.8125rem; font-weight: 700; color: var(--maroon-dark); text-transform: uppercase; letter-spacing: 0.06em; margin: 0;">Your Upcoming Bookings</h3>
     </div>
-    <div class="directory-select-box">
-      <select id="department_filter" aria-label="Filter by department">
-        <option value="">All departments</option>
-        {% for dept in departments %}
-          <option value="{{ dept.name }}">{{ dept.name }}</option>
+
+    {% if student_upcoming %}
+      <div class="hairline-list" style="margin-bottom: 8px;">
+        {% for appt in student_upcoming %}
+        <div class="hairline-row status-accent-{% if appt.live_session_state == 'Ongoing' or appt.status == 'APPROVED' %}approved{% elif appt.status == 'PENDING' or appt.status == 'SUGGESTED' %}pending{% else %}finished{% endif %}" style="padding: 10px 0 10px 10px; border-bottom: 1px solid #EEF0F4;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+            <span class="fw-semibold" style="font-size: 0.85rem; color: var(--text-primary);">Prof. {{ appt.professor.display_identity }}</span>
+            <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+          </div>
+          <div class="tabular-nums schedule-timestamp" style="color: var(--text-secondary); margin-top: 3px;">
+            {{ appt.date|date:"M d, Y" }} &middot; {{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}
+          </div>
+          {% if appt.location %}
+            <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
+              Location: {{ appt.location }}
+            </div>
+          {% endif %}
+        </div>
         {% endfor %}
-      </select>
-    </div>
-  </div>
-
-  <div class="directory-grid" id="professor_directory_grid">
-    {% for prof in professors %}
-      <div class="prof-card{% if selected_professor and selected_professor.id == prof.id %} is-selected{% endif %}"
-           data-name="{{ prof.get_full_name|default:prof.username }}"
-           data-department="{% if prof.department %}{{ prof.department.name }}{% else %}FACULTY{% endif %}">
-        <div class="prof-card-top">
-          <div class="prof-card-dept">
-            {% if prof.department %}{{ prof.department.name|upper }}{% else %}FACULTY{% endif %}
-          </div>
-          <div class="prof-card-name">
-            <strong>Prof. {{ prof.get_full_name|default:prof.username }}</strong>
-          </div>
-          <div class="prof-card-availability">
-            <span class="prof-card-label">NEXT AVAILABLE</span>
-            <span class="prof-card-slot">
-              {% if prof.next_available %}
-                {{ prof.next_available.date|date:"M d, Y" }} &bull; {{ prof.next_available.start_time|time:"g:i A" }} &ndash; {{ prof.next_available.end_time|time:"g:i A" }}
-              {% else %}
-                Custom schedule request
-              {% endif %}
-            </span>
-          </div>
-        </div>
-        <div class="prof-card-bottom">
-          <a href="?professor={{ prof.id }}#booking-workspace" class="btn btn-outline btn-block prof-card-link">
-            View availability
-          </a>
-        </div>
       </div>
-    {% empty %}
-      <div class="directory-empty-state" style="grid-column: 1 / -1;">
-        <div class="empty-icon-text">No active faculty found</div>
-        <p class="muted mb-0">There are currently no active professors registered in the system.</p>
+    {% else %}
+      <div style="text-align: center; padding: 16px 4px;">
+        <p class="muted" style="font-size: 0.8125rem; margin: 0; line-height: 1.45;">No active bookings found. Select a professor on the left to schedule a consultation.</p>
       </div>
-    {% endfor %}
-  </div>
-
-  <div id="directory_empty_state" class="directory-empty-state" style="display: none;">
-    <div class="empty-icon-text">No professors found</div>
-    <p class="muted mb-0">No faculty members match your search or department filter. Try adjusting your query or resetting filters.</p>
-  </div>
+    {% endif %}
+  </aside>
 </div>
 
 <div id="booking-workspace">
 {% if not selected_professor %}
   <!-- Guide state before professor selection -->
-  <div class="card empty-state-box">
+  <div class="surface-flat empty-state-box" style="padding: 40px 20px;">
     <div class="empty-icon">
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
     </div>
-    <h3>Select a Professor to Begin</h3>
-    <p class="muted">Choose a professor from the directory above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
+    <h3 style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-top: 10px;">Select a Professor to Begin</h3>
+    <p class="muted" style="font-size: 0.8125rem; max-width: 480px; margin: 6px auto 0;">Choose a professor from the directory above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
   </div>
 {% else %}
   <!-- Interactive Calendar and Consultation Request Form Grid -->
   <div class="calendar-booking-grid">
     <!-- Left Column: Interactive Availability Calendar -->
-    <div class="card calendar-card">
-      <div class="calendar-header-meta">
+    <div class="surface-flat calendar-card" style="padding: 20px;">
+      <div class="calendar-header-meta card-header-clean">
         <div>
-          <h2>Availability Calendar</h2>
-          <p class="muted">Schedule for <strong>Prof. {{ selected_professor.display_identity }}</strong></p>
+          <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0 0 2px;">Availability Calendar</h2>
+          <p class="muted" style="font-size: 0.8125rem; margin: 0;">Schedule for <strong>Prof. {{ selected_professor.display_identity }}</strong></p>
         </div>
         <div class="calendar-legend">
           <div class="legend-item">
@@ -112,8 +165,8 @@
         </div>
       </div>
 
-      <div class="calendar-hint">
-        <svg class="icon-inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> <strong>Tip:</strong> Click and drag across any time slot on the calendar to automatically populate the consultation form, or manually enter your preferred date and time on the right.
+      <div class="calendar-hint" style="margin-bottom: 14px; font-size: 0.8rem;">
+        <svg class="icon-inline" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> <strong>Tip:</strong> Click and drag across any time slot on the calendar to automatically populate the consultation form, or manually enter your preferred date and time on the right.
       </div>
 
       <div id="calendar_container">
@@ -122,38 +175,40 @@
     </div>
 
     <!-- Right Column: Consultation Request Form -->
-    <div class="card sticky-form">
-      <h2>Request Consultation</h2>
-      <p class="muted mb-4">
-        Request an appointment within an open slot or submit a custom schedule proposal.
-      </p>
+    <div class="surface-flat sticky-form" style="padding: 20px;">
+      <div class="card-header-clean">
+        <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0 0 4px;">Request Consultation</h2>
+        <p class="muted mb-0" style="font-size: 0.8125rem;">
+          Request an appointment within an open slot or submit a custom schedule proposal.
+        </p>
+      </div>
 
       <form method="POST" action="{% url 'student_book' %}" id="consultation_form">
         {% csrf_token %}
         <input type="hidden" name="professor_id" value="{{ selected_professor.id }}">
 
-        <div class="form-group">
-          <label for="booking_date">Consultation Date</label>
-          <input type="date" id="booking_date" name="date" min="{{ today|date:'Y-m-d' }}" required>
+        <div class="form-group mb-3">
+          <label for="booking_date" style="font-size: 0.78rem; font-weight: 600;">Consultation Date</label>
+          <input type="date" id="booking_date" name="date" min="{{ today|date:'Y-m-d' }}" required style="height: 36px;">
         </div>
 
-        <div class="grid-2 gap-sm">
-          <div class="form-group">
-            <label for="booking_start">Start Time</label>
-            <input type="time" id="booking_start" name="start_time" required>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="booking_start" style="font-size: 0.78rem; font-weight: 600;">Start Time</label>
+            <input type="time" id="booking_start" name="start_time" required style="height: 36px;">
           </div>
-          <div class="form-group">
-            <label for="booking_end">End Time</label>
-            <input type="time" id="booking_end" name="end_time" required>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="booking_end" style="font-size: 0.78rem; font-weight: 600;">End Time</label>
+            <input type="time" id="booking_end" name="end_time" required style="height: 36px;">
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="booking_purpose">Purpose of Consultation</label>
+        <div class="form-group mb-3">
+          <label for="booking_purpose" style="font-size: 0.78rem; font-weight: 600;">Purpose of Consultation</label>
           <textarea id="booking_purpose" name="purpose" rows="4" placeholder="Briefly specify the topic (e.g., Thesis defense prep, Machine Learning project guidance, Midterm grade review)..." required></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Submit Consultation Request</button>
+        <button type="submit" class="btn btn-primary btn-block" style="height: 36px;">Submit Consultation Request</button>
       </form>
     </div>
   </div>
@@ -170,6 +225,7 @@
     const emptyState = document.getElementById('directory_empty_state');
     const grid = document.getElementById('professor_directory_grid');
     const resetLink = document.getElementById('directory_reset_link');
+    const chips = Array.from(document.querySelectorAll('#deptQuickChips .dept-chip'));
 
     if (!searchInput || !deptSelect) return;
 
@@ -199,7 +255,24 @@
       if (grid && cards.length > 0) {
         grid.style.display = matchCount === 0 ? 'none' : 'grid';
       }
+
+      // Sync chip active state
+      chips.forEach(function (chip) {
+        var chipDept = (chip.getAttribute('data-dept') || '').toLowerCase();
+        if (chipDept === selectedDept) {
+          chip.classList.add('active');
+        } else {
+          chip.classList.remove('active');
+        }
+      });
     }
+
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        deptSelect.value = this.getAttribute('data-dept') || '';
+        filterDirectory();
+      });
+    });
 
     searchInput.addEventListener('input', filterDirectory);
     deptSelect.addEventListener('change', filterDirectory);
@@ -232,6 +305,12 @@
         left: 'prev,next today',
         center: 'title',
         right: isMobile ? 'timeGridDay,dayGridMonth' : 'timeGridWeek,timeGridDay,dayGridMonth'
+      },
+      buttonText: {
+        today: 'Today',
+        month: 'Month',
+        week: 'Week',
+        day: 'Day'
       },
       allDaySlot: false,
       slotMinTime: '07:00:00',

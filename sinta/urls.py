@@ -14,6 +14,9 @@ urlpatterns = [
     path('student/suggestion/<int:appointment_id>/<str:action>/', views.respond_to_suggestion, name='respond_to_suggestion'),
     path('student/cancel/<int:appointment_id>/', views.cancel_appointment, name='cancel_appointment'),
 
+    # Shared Appointment Detail
+    path('appointments/<int:appointment_id>/', views.appointment_detail, name='appointment_detail'),
+
     # Professor Portal (3 Tabs + Actions)
     path('professor/', views.professor_dashboard, name='professor_dashboard'),
     path('professor/availability/', views.professor_availability, name='professor_availability'),

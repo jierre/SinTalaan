@@ -170,6 +170,10 @@ class Appointment(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def availability_slot(self):
+        return self.slot
+
+    @property
     def display_location(self):
         if self.location:
             return self.location

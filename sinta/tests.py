@@ -194,18 +194,15 @@ class SintaConsultationSystemTests(TestCase):
 
         login_resp = self.client.get(reverse('login'))
         self.assertEqual(login_resp.status_code, 200)
-        self.assertContains(login_resp, 'PUP SINTALAAN PORTAL')
-        self.assertContains(login_resp, 'Sign in to your account')
-        self.assertContains(login_resp, 'Enter your university credentials to log time or book a slot.')
+        self.assertContains(login_resp, 'Sign In')
         self.assertContains(login_resp, 'Student')
         self.assertContains(login_resp, 'Faculty')
         self.assertContains(login_resp, 'PUP Student Number / Email')
         self.assertContains(login_resp, '2026-00000-MN-0')
         self.assertContains(login_resp, 'EMP-2005-0891')
         self.assertContains(login_resp, 'Forgot password?')
-        self.assertContains(login_resp, 'Sign in to SinTalaan')
-        self.assertContains(login_resp, "Don't have an account? <a href=\"/register/\">Register</a>")
-        self.assertContains(login_resp, 'University accounts only')
+        self.assertContains(login_resp, 'SIGN IN')
+        self.assertContains(login_resp, 'New to SinTalaan?')
         self.assertContains(login_resp, 'PUP ICTO Support')
 
     def test_login_by_student_number_success(self):
@@ -703,4 +700,196 @@ class SintaConsultationSystemTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['selected_professor'].id, self.professor.id)
         self.assertContains(response, 'is-selected')
+
+    # --- 11. DEDICATED APPOINTMENT DETAIL & COMPACT TABLES TESTS ---
+
+    def test_appointment_detail_login_required(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            purpose='Project Consultation',
+            status=Appointment.Status.PENDING,
+        )
+        response = self.client.get(reverse('appointment_detail', args=[appt.id]))
+        self.assertNotEqual(response.status_code, 200)
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('appointment_detail', args=[appt.id])}")
+
+    def test_appointment_detail_student_access_and_rendering(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            location='Room 304',
+            purpose='Reviewing Algorithm Proofs',
+            status=Appointment.Status.PENDING,
+        )
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(reverse('appointment_detail', args=[appt.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'CONSULTATION RECORD')
+        self.assertContains(response, 'Back to My Appointments')
+        self.assertContains(response, 'Prof. Samuel Oak')
+        self.assertContains(response, 'Reviewing Algorithm Proofs')
+        self.assertContains(response, 'Room 304')
+        self.assertContains(response, 'Cancel Request')
+
+    def test_appointment_detail_professor_access_and_rendering(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            purpose='Thesis Consultation',
+            status=Appointment.Status.PENDING,
+        )
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.get(reverse('appointment_detail', args=[appt.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'CONSULTATION RECORD')
+        self.assertContains(response, 'Back to Booking Requests')
+        self.assertContains(response, 'Ash Ketchum')
+        self.assertContains(response, 'Thesis Consultation')
+        self.assertContains(response, 'Approve &amp; Set Location')
+        self.assertContains(response, 'Counter-Suggest Schedule')
+        self.assertContains(response, 'Decline')
+
+    def test_appointment_detail_idor_protection(self):
+        # Appointment between Ash and Prof. Oak
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            purpose='Confidential Meeting',
+            status=Appointment.Status.PENDING,
+        )
+        # Gary Oak tries to view Ash's consultation
+        self.client.login(username='gary_oak', password='password123')
+        response = self.client.get(reverse('appointment_detail', args=[appt.id]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_appointment_detail_safe_next_redirect_on_student_actions(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            purpose='Counter Time Discussion',
+            status=Appointment.Status.SUGGESTED,
+        )
+        self.client.login(username='ash_ketchum', password='password123')
+        detail_url = reverse('appointment_detail', args=[appt.id])
+
+        # Accept suggestion with safe next redirect
+        response = self.client.post(
+            reverse('respond_to_suggestion', args=[appt.id, 'accept']),
+            {'next': detail_url}
+        )
+        self.assertRedirects(response, detail_url)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.APPROVED)
+
+        # Cancel appointment with safe next redirect
+        response = self.client.post(
+            reverse('cancel_appointment', args=[appt.id]),
+            {'next': detail_url}
+        )
+        self.assertRedirects(response, detail_url)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.CANCELLED)
+
+    def test_appointment_detail_safe_next_redirect_on_professor_actions(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            purpose='Research Project',
+            status=Appointment.Status.PENDING,
+        )
+        self.client.login(username='prof_oak', password='password123')
+        detail_url = reverse('appointment_detail', args=[appt.id])
+
+        # Approve with safe next redirect
+        response = self.client.post(
+            reverse('update_appointment_status', args=[appt.id, 'approve']),
+            {'location': 'Room 101', 'next': detail_url}
+        )
+        self.assertRedirects(response, detail_url)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.APPROVED)
+        self.assertEqual(appt.location, 'Room 101')
+
+        # Cancel by professor with safe next redirect
+        response = self.client.post(
+            reverse('update_appointment_status', args=[appt.id, 'cancel']),
+            {'next': detail_url}
+        )
+        self.assertRedirects(response, detail_url)
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.CANCELLED)
+
+    def test_unsafe_next_redirect_falls_back_to_dashboard(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            purpose='Unsafe Redirect Test',
+            status=Appointment.Status.PENDING,
+        )
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.post(
+            reverse('cancel_appointment', args=[appt.id]),
+            {'next': 'https://evil.com/phishing'}
+        )
+        self.assertRedirects(response, reverse('student_dashboard'))
+
+    def test_compact_dashboard_tables_render_view_links_and_data_href(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(14, 0),
+            end_time=time(15, 0),
+            location='Lab A',
+            purpose='Super Sensitive Secret Purpose',
+            status=Appointment.Status.PENDING,
+        )
+        detail_url = reverse('appointment_detail', args=[appt.id])
+
+        # Student dashboard check
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(reverse('student_dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'data-href="{detail_url}"')
+        self.assertContains(response, f'href="{detail_url}"')
+        self.assertNotContains(response, 'Super Sensitive Secret Purpose')
+
+        # Professor dashboard check
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.get(reverse('professor_dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'data-href="{detail_url}"')
+        self.assertContains(response, f'href="{detail_url}"')
+        self.assertNotContains(response, 'Super Sensitive Secret Purpose')
+
 
