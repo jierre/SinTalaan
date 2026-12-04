@@ -4541,6 +4541,7 @@ body.auth-unified-body {
 }
 
 .auth-unified-page {
+  position: relative;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -4553,8 +4554,108 @@ body.auth-unified-body {
   box-sizing: border-box;
 }
 
+/* Architectural PUP & Filipino Cultural Heritage Overlay */
+.auth-heritage-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.auth-heritage-sun {
+  position: absolute;
+  right: -120px;
+  bottom: -140px;
+  width: 680px;
+  height: 680px;
+  opacity: 0.055;
+  stroke: #F4C430;
+  fill: none;
+  pointer-events: none;
+}
+
+.auth-heritage-lattice {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  stroke: #FAF7F2;
+  stroke-width: 0.8;
+  fill: none;
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.auth-heritage-lattice--tl {
+  top: 76px;
+  left: 20px;
+}
+
+.auth-heritage-lattice--br {
+  right: 20px;
+  bottom: 58px;
+}
+
+.auth-heritage-coords {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #F4C430;
+  opacity: 0.22;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.auth-heritage-coords--left {
+  left: 24px;
+  bottom: 62px;
+}
+
+.auth-heritage-coords--right {
+  right: 24px;
+  top: 76px;
+}
+
+.auth-heritage-crosshair {
+  flex-shrink: 0;
+  display: block;
+}
+
+.auth-baybayin-strip {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  font-family: 'Noto Sans Tagalog', sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.45em;
+  color: #F4C430;
+  opacity: 0.09;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.auth-baybayin-strip--left {
+  left: 18px;
+}
+
+.auth-baybayin-strip--right {
+  right: 18px;
+}
+
 /* Full-Width Top Bar */
 .auth-topbar {
+  position: relative;
+  z-index: 1;
   padding: 20px 40px;
   border-bottom: 1px solid rgba(250, 247, 242, 0.12);
   display: flex;
@@ -4610,6 +4711,8 @@ body.auth-unified-body {
 
 /* Centered 2-Column Stage */
 .auth-stage-grid {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 1120px;
   margin: auto;
@@ -4641,6 +4744,7 @@ body.auth-unified-body {
 
 /* Fitted Solid-White Sign-In Card (.auth-unified-page .auth-card) */
 .auth-unified-page .auth-card {
+  position: relative;
   width: 100%;
   max-width: none;
   margin: 0;
@@ -4653,8 +4757,26 @@ body.auth-unified-body {
   box-shadow: 0 22px 48px rgba(18, 1, 1, 0.32);
   display: flex;
   flex-direction: column;
-  overflow: visible;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+.auth-unified-page .auth-card > *:not(.auth-card-watermark) {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-card-watermark {
+  position: absolute;
+  right: -24px;
+  bottom: -24px;
+  width: 130px;
+  height: 130px;
+  stroke: #800000;
+  fill: none;
+  opacity: 0.04;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .auth-card-brand-row {
@@ -4895,6 +5017,8 @@ body.auth-unified-body {
 
 /* Full-Width Bottom Bar */
 .auth-bottombar {
+  position: relative;
+  z-index: 1;
   padding: 16px 40px;
   border-top: 1px solid rgba(250, 247, 242, 0.12);
   display: flex;
@@ -4939,9 +5063,53 @@ body.auth-unified-body {
   .auth-unified-page .auth-card {
     padding: 26px 20px;
   }
+
+  .auth-baybayin-strip {
+    display: none;
+  }
+
+  .auth-heritage-sun {
+    width: 320px;
+    height: 320px;
+    right: -72px;
+    bottom: -78px;
+  }
+
+  .auth-heritage-lattice {
+    width: 120px;
+    height: 120px;
+  }
+
+  .auth-heritage-lattice--tl {
+    top: 84px;
+    left: 12px;
+  }
+
+  .auth-heritage-lattice--br {
+    right: 12px;
+    bottom: 62px;
+  }
+
+  .auth-heritage-coords {
+    font-size: 0.54rem;
+    opacity: 0.18;
+  }
+
+  .auth-heritage-coords--left {
+    left: 16px;
+    bottom: 64px;
+  }
+
+  .auth-heritage-coords--right {
+    right: 16px;
+    top: 82px;
+  }
 }
 
 @media (max-width: 375px) {
+  .auth-heritage-coords {
+    display: none;
+  }
   .auth-topbar,
   .auth-bottombar {
     padding: 14px 16px;

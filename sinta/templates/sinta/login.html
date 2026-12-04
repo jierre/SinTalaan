@@ -6,7 +6,7 @@
 {% block extra_head %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Noto+Sans+Tagalog&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block body_class %}auth-unified-body{% endblock %}
@@ -17,6 +17,131 @@
 
 {% block content %}
 <div class="auth-unified-page{% if form.errors or messages %} has-auth-errors{% endif %}">
+  <!-- Architectural PUP & Filipino Cultural Heritage Layer -->
+  <div class="auth-heritage-layer" aria-hidden="true">
+    <!-- Oversized PUP Star & 8-Ray Philippine Sun Geometry -->
+    <svg class="auth-heritage-sun" viewBox="0 0 680 680" width="680" height="680" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="#F4C430" stroke-width="1">
+        <!-- Concentric PUP Seal Rings -->
+        <circle cx="340" cy="340" r="320" />
+        <circle cx="340" cy="340" r="304" stroke-dasharray="3 6" />
+        <circle cx="340" cy="340" r="240" />
+        <circle cx="340" cy="340" r="224" stroke-dasharray="2 5" />
+        <circle cx="340" cy="340" r="148" />
+        <circle cx="340" cy="340" r="134" stroke-dasharray="4 6" />
+
+        <!-- 8-Ray Philippine Sun Burst -->
+        <g transform="translate(340 340)">
+          <g>
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(45)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(90)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(135)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(180)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(225)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(270)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+          <g transform="rotate(315)">
+            <line x1="0" y1="-152" x2="0" y2="-294" />
+            <polygon points="0,-288 10,-212 0,-154 -10,-212" />
+            <line x1="-12" y1="-162" x2="-20" y2="-254" />
+            <line x1="12" y1="-162" x2="20" y2="-254" />
+          </g>
+        </g>
+
+        <!-- Slender 5-Pointed PUP Star Outline & Facet Lines -->
+        <polygon points="340,222 367,302.8 452.2,303.5 383.7,354.2 409.4,435.5 340,386 270.6,435.5 296.3,354.2 227.8,303.5 313,302.8" />
+        <line x1="340" y1="340" x2="340" y2="222" />
+        <line x1="340" y1="340" x2="452.2" y2="303.5" />
+        <line x1="340" y1="340" x2="409.4" y2="435.5" />
+        <line x1="340" y1="340" x2="270.6" y2="435.5" />
+        <line x1="340" y1="340" x2="227.8" y2="303.5" />
+      </g>
+    </svg>
+
+    <!-- Filipino Banig / Inabel Diamond-Lattice Corner Filigree (Top-Left) -->
+    <svg class="auth-heritage-lattice auth-heritage-lattice--tl" viewBox="0 0 180 180" width="180" height="180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="banigLatticeTL" width="36" height="36" patternUnits="userSpaceOnUse">
+          <path d="M18 0 L36 18 L18 36 L0 18 Z" stroke="#FAF7F2" stroke-width="0.8" />
+          <path d="M18 7 L29 18 L18 29 L7 18 Z" stroke="#FAF7F2" stroke-width="0.8" />
+          <path d="M0 0 L18 18 M36 0 L18 18 M0 36 L18 18 M36 36 L18 18" stroke="#FAF7F2" stroke-width="0.6" />
+        </pattern>
+      </defs>
+      <polygon points="0,0 180,0 0,180" fill="url(#banigLatticeTL)" />
+      <line x1="0" y1="180" x2="180" y2="0" stroke="#FAF7F2" stroke-width="0.8" />
+    </svg>
+
+    <!-- Filipino Banig / Inabel Diamond-Lattice Corner Filigree (Bottom-Right) -->
+    <svg class="auth-heritage-lattice auth-heritage-lattice--br" viewBox="0 0 180 180" width="180" height="180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="banigLatticeBR" width="36" height="36" patternUnits="userSpaceOnUse">
+          <path d="M18 0 L36 18 L18 36 L0 18 Z" stroke="#FAF7F2" stroke-width="0.8" />
+          <path d="M18 7 L29 18 L18 29 L7 18 Z" stroke="#FAF7F2" stroke-width="0.8" />
+          <path d="M0 0 L18 18 M36 0 L18 18 M0 36 L18 18 M36 36 L18 18" stroke="#FAF7F2" stroke-width="0.6" />
+        </pattern>
+      </defs>
+      <polygon points="180,180 0,180 180,0" fill="url(#banigLatticeBR)" />
+      <line x1="0" y1="180" x2="180" y2="0" stroke="#FAF7F2" stroke-width="0.8" />
+    </svg>
+
+    <!-- PUP Pylon & Sta. Mesa Registration Crosshairs -->
+    <div class="auth-heritage-coords auth-heritage-coords--left">
+      <svg class="auth-heritage-crosshair" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="8" y1="1" x2="8" y2="15" stroke="currentColor" stroke-width="1" />
+        <line x1="1" y1="8" x2="15" y2="8" stroke="currentColor" stroke-width="1" />
+        <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="0.8" />
+      </svg>
+      <span>14.5979° N, 121.0108° E // STA. MESA</span>
+    </div>
+
+    <div class="auth-heritage-coords auth-heritage-coords--right">
+      <span>PYLON // 14.5979° N, 121.0108° E</span>
+      <svg class="auth-heritage-crosshair" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="8" y1="1" x2="8" y2="15" stroke="currentColor" stroke-width="1" />
+        <line x1="1" y1="8" x2="15" y2="8" stroke="currentColor" stroke-width="1" />
+        <path d="M4 13 L4 5 M8 13 L8 3 M12 13 L12 5" stroke="currentColor" stroke-width="0.8" />
+      </svg>
+    </div>
+
+    <!-- Vertical Baybayin Cultural Marginalia -->
+    <span class="auth-baybayin-strip auth-baybayin-strip--left" lang="tl">ᜐᜒᜈ᜔ᜆᜎᜀᜈ᜔</span>
+    <span class="auth-baybayin-strip auth-baybayin-strip--right" lang="tl">ᜃᜍᜓᜈᜓᜅᜈ᜔</span>
+  </div>
+
   <!-- Full-Width Top Navigation Bar -->
   <header class="auth-topbar">
     <div class="auth-topbar-brand">
@@ -39,6 +164,13 @@
 
     <!-- Right Column: Fitted Solid-White Sign-In Card -->
     <section class="auth-card" aria-label="Sign In Portal">
+      <svg class="auth-card-watermark" viewBox="0 0 130 130" width="130" height="130" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="65" cy="65" r="58" stroke="#800000" stroke-width="1" />
+        <circle cx="65" cy="65" r="46" stroke="#800000" stroke-width="0.9" stroke-dasharray="3 4" />
+        <circle cx="65" cy="65" r="32" stroke="#800000" stroke-width="0.8" />
+        <polygon points="65,7 123,65 65,123 7,65" stroke="#800000" stroke-width="0.8" />
+        <polygon points="65,24 74.4,52 104,52.3 80.2,69.9 89.1,98.2 65,81 40.9,98.2 49.8,69.9 26,52.3 55.6,52" stroke="#800000" stroke-width="1" />
+      </svg>
       <div class="auth-card-header">
         <div class="auth-card-brand-row">
           <img src="{% static 'sinta/images/pup-logo.png' %}" alt="PUP Seal" class="auth-card-logo">
