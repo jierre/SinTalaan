@@ -1,8 +1,12 @@
 from datetime import date, time, timedelta, datetime
-from django.test import TestCase, Client
+import io
+import json
+from contextlib import redirect_stdout
+from unittest.mock import patch, MagicMock
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from sinta.models import User, AvailabilitySlot, Appointment, Department
+from sinta.models import User, AvailabilitySlot, Appointment, Department, PendingRegistration
 
 
 class SintaConsultationSystemTests(TestCase):
@@ -127,21 +131,144 @@ class SintaConsultationSystemTests(TestCase):
         self.assertIn(self.professor, self.cs_dept.professors.all())
 
     def test_registration_with_section_and_hardcoded_student_role(self):
-        response = self.client.post(reverse('register'), {
-            'username': 'brock_pewter',
-            'university_id': '2026-00003-MN-0',
-            'first_name': 'Brock',
-            'last_name': 'Harrison',
-            'section': 'BSCS 2-1',
-            'email': 'brock@pewter.edu',
-            'password': 'password123',
+        with patch('sinta.views.secrets.randbelow', return_value=424242):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                response = self.client.post(reverse('register'), {
+                    'username': 'brock_pewter',
+                    'university_id': '2026-00003-MN-0',
+                    'first_name': 'Brock',
+                    'last_name': 'Harrison',
+                    'section': 'BSCS 2-1',
+                    'email': 'brock@pewter.edu',
+                    'password': 'password123',
+                })
+        self.assertRedirects(response, reverse('verify_email'))
+        self.assertIn('424242', buf.getvalue())
+        self.assertIn('brock@pewter.edu', buf.getvalue())
+        self.assertFalse(User.objects.filter(username='brock_pewter').exists())
+
+        pending = PendingRegistration.objects.get(email='brock@pewter.edu')
+        self.assertTrue(pending.verify_otp('424242'))
+        self.assertFalse(pending.verify_otp('000000'))
+        self.assertFalse(pending.is_expired())
+
+        verify_resp = self.client.post(reverse('verify_email'), {
+            'action': 'verify',
+            'code': '424242',
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(verify_resp, reverse('student_dashboard'))
+
         user = User.objects.get(username='brock_pewter')
         self.assertEqual(user.section, 'BSCS 2-1')
         self.assertEqual(user.role, User.Role.STUDENT)
         self.assertEqual(user.university_id, '2026-00003-MN-0')
         self.assertEqual(user.display_identity, 'Brock Harrison (BSCS 2-1)')
+        self.assertTrue(user.check_password('password123'))
+        self.assertFalse(PendingRegistration.objects.filter(email='brock@pewter.edu').exists())
+        self.assertNotIn('pending_reg_email', self.client.session)
+
+    def test_registration_rejects_duplicate_email(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'ash_clone2',
+            'university_id': '2026-00099-MN-0',
+            'first_name': 'Ash',
+            'last_name': 'Clone',
+            'section': 'BSCS 1-1',
+            'email': 'ASH@ISKOLARNGBAYAN.PUP.EDU.PH',
+            'password': 'password123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'University Email already registered.')
+        self.assertFalse(PendingRegistration.objects.exists())
+
+    def test_verify_email_requires_session_and_pending_row(self):
+        response = self.client.get(reverse('verify_email'))
+        self.assertRedirects(response, reverse('register'))
+
+    def test_verify_email_attempts_limit_and_expiry(self):
+        with patch('sinta.views.secrets.randbelow', return_value=123456):
+            self.client.post(reverse('register'), {
+                'username': 'misty_otp',
+                'university_id': '2026-00005-MN-0',
+                'first_name': 'Misty',
+                'last_name': 'Waterflower',
+                'section': 'BSCS 1-1',
+                'email': 'misty@cerulean.edu',
+                'password': 'password123',
+            })
+
+        for idx in range(4):
+            resp = self.client.post(reverse('verify_email'), {'action': 'verify', 'code': '999999'})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(PendingRegistration.objects.get(email='misty@cerulean.edu').attempts, idx + 1)
+
+        # 5th failed attempt deletes PendingRegistration and redirects to register
+        resp = self.client.post(reverse('verify_email'), {'action': 'verify', 'code': '999999'})
+        self.assertRedirects(resp, reverse('register'))
+        self.assertFalse(PendingRegistration.objects.filter(email='misty@cerulean.edu').exists())
+
+        # Expired pending registration test
+        with patch('sinta.views.secrets.randbelow', return_value=654321):
+            self.client.post(reverse('register'), {
+                'username': 'misty_otp',
+                'university_id': '2026-00005-MN-0',
+                'first_name': 'Misty',
+                'last_name': 'Waterflower',
+                'section': 'BSCS 1-1',
+                'email': 'misty@cerulean.edu',
+                'password': 'password123',
+            })
+        pending = PendingRegistration.objects.get(email='misty@cerulean.edu')
+        pending.expires_at = timezone.now() - timedelta(minutes=1)
+        pending.save()
+
+        resp = self.client.post(reverse('verify_email'), {'action': 'verify', 'code': '654321'})
+        self.assertRedirects(resp, reverse('register'))
+        self.assertFalse(PendingRegistration.objects.filter(email='misty@cerulean.edu').exists())
+
+    def test_verify_email_resend_cooldown_and_brevo_api_call(self):
+        with override_settings(BREVO_API_KEY='test-key', BREVO_SENDER_EMAIL='noreply@pup.edu.ph', BREVO_SENDER_NAME='SinTalaan'):
+            mock_resp = MagicMock()
+            mock_resp.__enter__.return_value.read.return_value = b'{"messageId":"1"}'
+            with patch('sinta.emails.urllib.request.urlopen', return_value=mock_resp) as mock_urlopen:
+                with patch('sinta.views.secrets.randbelow', return_value=111222):
+                    resp = self.client.post(reverse('register'), {
+                        'username': 'tracey_s',
+                        'university_id': '2026-00006-MN-0',
+                        'first_name': 'Tracey',
+                        'last_name': 'Sketchit',
+                        'section': 'BSCS 1-1',
+                        'email': 'tracey@orange.edu',
+                        'password': 'password123',
+                    })
+                self.assertRedirects(resp, reverse('verify_email'))
+                self.assertEqual(mock_urlopen.call_count, 1)
+                req_obj = mock_urlopen.call_args[0][0]
+                self.assertEqual(req_obj.full_url, 'https://api.brevo.com/v3/smtp/email')
+                self.assertEqual(req_obj.get_header('Api-key'), 'test-key')
+                body = json.loads(req_obj.data.decode('utf-8'))
+                self.assertIn('111222', body['textContent'])
+                self.assertIn('111222', body['htmlContent'])
+
+                # Immediate resend blocked by 60s cooldown
+                cooldown_resp = self.client.post(reverse('verify_email'), {'action': 'resend'})
+                self.assertEqual(cooldown_resp.status_code, 200)
+                self.assertEqual(mock_urlopen.call_count, 1)
+
+                # Simulate cooldown elapsed
+                pending = PendingRegistration.objects.get(email='tracey@orange.edu')
+                pending.last_sent_at = timezone.now() - timedelta(seconds=61)
+                pending.attempts = 3
+                pending.save()
+
+                with patch('sinta.views.secrets.randbelow', return_value=333444):
+                    resend_resp = self.client.post(reverse('verify_email'), {'action': 'resend'})
+                self.assertRedirects(resend_resp, reverse('verify_email'))
+                self.assertEqual(mock_urlopen.call_count, 2)
+                pending.refresh_from_db()
+                self.assertEqual(pending.attempts, 0)
+                self.assertTrue(pending.verify_otp('333444'))
 
     def test_registration_requires_section(self):
         response = self.client.post(reverse('register'), {

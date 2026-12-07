@@ -1,314 +1,114 @@
-{% extends 'sinta/base.html' %}
+{% extends 'sinta/base_auth.html' %}
 {% load static %}
 
 {% block title %}Sign In - SinTalaan{% endblock %}
 
-{% block extra_head %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Noto+Sans+Tagalog&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+{% block auth_panel_aria %}Sign In Portal{% endblock %}
+
+{% block auth_nav %}
+  <a href="{% url 'home' %}" class="auth-panel-nav-link">HOME</a>
+  <a href="{% url 'home' %}#about" class="auth-panel-nav-link">ABOUT</a>
+  <a href="{% url 'register' %}" class="auth-panel-nav-link">REGISTER</a>
 {% endblock %}
 
-{% block body_class %}auth-unified-body{% endblock %}
-
-{% block auth_header %}{% endblock %}
-
-{% block main_container_class %}auth-unified-container{% endblock %}
-
-{% block content %}
-<div class="auth-unified-page{% if form.errors or messages %} has-auth-errors{% endif %}">
-  <!-- Left Section (1fr): Full-Height Deep Maroon Canvas -->
-  <section class="auth-maroon-stage" aria-label="SinTalaan PUP Heritage Stage">
-    <!-- Cultural Line-Art Layer (Left Canvas) -->
-    <div class="auth-heritage-layer" aria-hidden="true">
-      <!-- Architectural PUP 3-Pylon Monument (Left Baybayin Centerline) -->
-      <svg class="auth-heritage-pylon" viewBox="0 0 165 420" width="165" height="420" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <g stroke="#F4C430" stroke-width="1.3">
-          <!-- Framing Celestial Meridian Arcs (Mirroring Right Laurel Motif) -->
-          <path d="M 31 22 A 280 280 0 0 1 31 398" stroke-dasharray="4 6" />
-          <path d="M 49 48 A 230 230 0 0 1 49 372" />
-          <path d="M 17 84 A 185 185 0 0 1 17 336" stroke-dasharray="2 5" />
-
-          <!-- Subtle Architectural Registration Crosshairs -->
-          <g>
-            <line x1="34" y1="68" x2="34" y2="80" />
-            <line x1="28" y1="74" x2="40" y2="74" />
-            <line x1="130" y1="112" x2="130" y2="124" />
-            <line x1="124" y1="118" x2="136" y2="118" />
-          </g>
-
-          <!-- Stepped Pedestal & 3 Slender Rising Pillars -->
-          <g>
-            <line x1="18" y1="388" x2="147" y2="388" />
-            <rect x="28" y="378" width="109" height="10" />
-            <rect x="39" y="368" width="87" height="10" />
-            <polygon points="48,368 54,138 60,124 65.5,138 69.5,368" />
-            <line x1="60" y1="128" x2="60" y2="368" />
-            <polygon points="73,368 77,86 82.5,68 88,86 92,368" />
-            <line x1="82.5" y1="72" x2="82.5" y2="368" />
-            <polygon points="95.5,368 99.5,138 105,124 111,138 117,368" />
-            <line x1="105" y1="128" x2="105" y2="368" />
-            <line x1="50" y1="286" x2="115" y2="286" />
-            <line x1="52" y1="214" x2="113" y2="214" />
-            <circle cx="82.5" cy="44" r="7.5" />
-          </g>
-        </g>
-      </svg>
-
-      <!-- Top-Left Filipino Banig Diamond Lattice -->
-      <svg class="auth-heritage-lattice auth-heritage-lattice--tl" viewBox="0 0 190 190" width="190" height="190" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="banigWeaveTL" width="38" height="38" patternUnits="userSpaceOnUse">
-            <path d="M19 0 L38 19 L19 38 L0 19 Z" stroke="#F4C430" stroke-width="1.5" />
-            <path d="M19 8 L30 19 L19 30 L8 19 Z" stroke="#F4C430" stroke-width="1.2" />
-            <path d="M0 0 L19 19 M38 0 L19 19 M0 38 L19 19 M38 38 L19 19" stroke="#F4C430" stroke-width="1" />
-          </pattern>
-        </defs>
-        <polygon points="0,0 190,0 0,190" fill="url(#banigWeaveTL)" />
-        <line x1="0" y1="190" x2="190" y2="0" stroke="#F4C430" stroke-width="1.5" />
-      </svg>
-
-      <!-- Top-Right Filipino Banig Diamond Lattice -->
-      <svg class="auth-heritage-lattice auth-heritage-lattice--tr" viewBox="0 0 190 190" width="190" height="190" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="banigWeaveTR" width="38" height="38" patternUnits="userSpaceOnUse">
-            <path d="M19 0 L38 19 L19 38 L0 19 Z" stroke="#F4C430" stroke-width="1.5" />
-            <path d="M19 8 L30 19 L19 30 L8 19 Z" stroke="#F4C430" stroke-width="1.2" />
-            <path d="M0 0 L19 19 M38 0 L19 19 M0 38 L19 19 M38 38 L19 19" stroke="#F4C430" stroke-width="1" />
-          </pattern>
-        </defs>
-        <polygon points="190,0 0,0 190,190" fill="url(#banigWeaveTR)" />
-        <line x1="0" y1="0" x2="190" y2="190" stroke="#F4C430" stroke-width="1.5" />
-      </svg>
-
-      <!-- Right-Side PUP Seal Laurel, Celestial Meridian & Tala Margin -->
-      <svg class="auth-heritage-laurel-right" viewBox="0 0 165 420" width="165" height="420" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <g stroke="#F4C430" stroke-width="1.3">
-          <!-- Slender Celestial Astrolabe Meridian Arcs -->
-          <path d="M 134 22 A 280 280 0 0 0 134 398" stroke-dasharray="4 6" />
-          <path d="M 116 48 A 230 230 0 0 0 116 372" />
-          <path d="M 148 84 A 185 185 0 0 0 148 336" stroke-dasharray="2 5" />
-
-          <!-- Meridian Degree Ticks -->
-          <line x1="88" y1="90" x2="97" y2="93" />
-          <line x1="78" y1="150" x2="88" y2="151" />
-          <line x1="74" y1="210" x2="85" y2="210" />
-          <line x1="78" y1="270" x2="88" y2="269" />
-          <line x1="88" y1="330" x2="97" y2="327" />
-
-          <!-- Paired Upward-Sweeping PUP Seal Laurel Sprigs -->
-          <path d="M 102 382 C 74 308, 72 192, 114 48" />
-          <path d="M 122 366 C 98 298, 96 196, 132 76" stroke-dasharray="3 4" />
-
-          <!-- Outer Laurel Leaves -->
-          <ellipse cx="78" cy="340" rx="4.2" ry="10.5" transform="rotate(-24 78 340)" />
-          <ellipse cx="68" cy="296" rx="4.2" ry="10.5" transform="rotate(-16 68 296)" />
-          <ellipse cx="64" cy="250" rx="4.2" ry="10.5" transform="rotate(-8 64 250)" />
-          <ellipse cx="66" cy="204" rx="4.2" ry="10.5" transform="rotate(2 66 204)" />
-          <ellipse cx="74" cy="158" rx="4.2" ry="10.5" transform="rotate(12 74 158)" />
-          <ellipse cx="86" cy="114" rx="4.2" ry="10.5" transform="rotate(20 86 114)" />
-          <ellipse cx="101" cy="74" rx="3.8" ry="9.5" transform="rotate(28 101 74)" />
-
-          <!-- Inner Laurel Leaves -->
-          <ellipse cx="98" cy="322" rx="3.6" ry="9" transform="rotate(18 98 322)" />
-          <ellipse cx="90" cy="276" rx="3.6" ry="9" transform="rotate(24 90 276)" />
-          <ellipse cx="88" cy="228" rx="3.6" ry="9" transform="rotate(30 88 228)" />
-          <ellipse cx="92" cy="182" rx="3.6" ry="9" transform="rotate(36 92 182)" />
-          <ellipse cx="100" cy="136" rx="3.6" ry="9" transform="rotate(42 100 136)" />
-          <ellipse cx="114" cy="94" rx="3.4" ry="8.2" transform="rotate(46 114 94)" />
-
-          <!-- 4-Point Diamond Glints (Tala) -->
-          <path d="M 128 34 L 130.2 39.8 L 136 42 L 130.2 44.2 L 128 50 L 125.8 44.2 L 120 42 L 125.8 39.8 Z" />
-          <path d="M 46 204 L 47.8 208.2 L 52 210 L 47.8 211.8 L 46 216 L 44.2 211.8 L 40 210 L 44.2 208.2 Z" />
-          <path d="M 126 372 L 128 376.5 L 132.5 378.5 L 128 380.5 L 126 385 L 124 380.5 L 119.5 378.5 L 124 376.5 Z" />
-        </g>
-      </svg>
-
-      <!-- Left Vertical Baybayin Marginalia (SinTalaan) -->
-      <div class="auth-baybayin-col auth-baybayin-col--left">
-        <span class="auth-baybayin-rule"></span>
-        <span class="auth-baybayin-strip" lang="tl">ᜐᜒᜈ᜔ᜆᜎᜀᜈ᜔</span>
-        <span class="auth-baybayin-rule"></span>
-        <span class="auth-baybayin-gloss">SINTALAAN</span>
-      </div>
-
-      <!-- Right Vertical Baybayin Marginalia (Tanging Tanglaw) -->
-      <div class="auth-baybayin-col auth-baybayin-col--right">
-        <span class="auth-baybayin-rule auth-baybayin-rule--right"></span>
-        <span class="auth-baybayin-strip auth-baybayin-strip--right" lang="tl">ᜆᜅᜒᜅ᜔ ᜆᜅ᜔ᜎᜏ᜔</span>
-        <span class="auth-baybayin-rule auth-baybayin-rule--right"></span>
-        <span class="auth-baybayin-gloss auth-baybayin-gloss--right">TANGING TANGLAW</span>
-      </div>
+{% block auth_form %}
+  <div class="auth-card-header">
+    <div class="auth-card-brand-row">
+      <img src="{% static 'sinta/images/pup-logo.png' %}" alt="PUP Seal" class="auth-card-logo">
+      <div class="auth-login-eyebrow">CONSULTATION PORTAL</div>
     </div>
 
-    <!-- Top Header -->
-    <header class="auth-stage-topbar">
-      <div class="auth-topbar-brand">
-        <span class="auth-topbar-wordmark">SinTalaan</span>
-        <span class="auth-topbar-badge">PUP MANILA</span>
-      </div>
-    </header>
+    <h1 class="auth-login-heading">Sign In</h1>
+    <p class="auth-login-subtitle">Access your student or faculty consultation portal.</p>
+  </div>
 
-    <!-- Center ASCII PUP Seal -->
-    <div class="auth-seal-col" aria-label="Polytechnic University of the Philippines Typographic Seal">
-      <canvas id="pup-ascii-canvas" class="auth-ascii-canvas" role="img" aria-label="Typographic ASCII rendering of the Polytechnic University of the Philippines seal"></canvas>
+  <!-- Student / Faculty Role Tabs -->
+  <div class="auth-role-tabs" role="tablist" aria-label="Sign in role selection">
+    <button type="button"
+            class="role-tab-btn {% if login_role != 'PROFESSOR' %}is-active{% endif %}"
+            id="pill-student"
+            role="tab"
+            aria-selected="{% if login_role != 'PROFESSOR' %}true{% else %}false{% endif %}"
+            data-role="STUDENT">
+      Student
+    </button>
+    <button type="button"
+            class="role-tab-btn {% if login_role == 'PROFESSOR' %}is-active{% endif %}"
+            id="pill-faculty"
+            role="tab"
+            aria-selected="{% if login_role == 'PROFESSOR' %}true{% else %}false{% endif %}"
+            data-role="PROFESSOR">
+      Faculty
+    </button>
+  </div>
+
+  <!-- Login Form -->
+  <form method="POST" id="loginForm" class="auth-login-form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="login_role" id="login_role" value="{{ login_role|default:'STUDENT' }}">
+    {% if request.GET.next %}
+      <input type="hidden" name="next" value="{{ request.GET.next }}">
+    {% elif next %}
+      <input type="hidden" name="next" value="{{ next }}">
+    {% endif %}
+
+    <div class="auth-field-group">
+      <label for="username" id="identifierLabel" class="auth-field-label">
+        {% if login_role == 'PROFESSOR' %}Faculty / Employee ID{% else %}PUP Student Number / Email{% endif %}
+      </label>
+      <input type="text"
+             id="username"
+             name="username"
+             class="auth-field-input tabular-nums"
+             value="{{ identifier|default:'' }}"
+             placeholder="{% if login_role == 'PROFESSOR' %}EMP-2005-0891{% else %}2026-00000-MN-0{% endif %}"
+             required
+             autocomplete="username"
+             autofocus>
     </div>
 
-    <!-- Bottom Footer -->
-    <footer class="auth-stage-bottombar">
-      <span>POLYTECHNIC UNIVERSITY OF THE PHILIPPINES &middot; EST. 1904</span>
-      <span>14.5979° N, 121.0108° E // STA. MESA</span>
-    </footer>
-  </section>
-
-  <!-- Right Section (clamp(560px, 42vw, 650px)): Top-to-Bottom Full-Height White Sign-In Panel -->
-  <aside class="auth-side-panel" aria-label="Sign In Portal">
-    <!-- Full-Panel Architectural Heritage Underlay (z-index: 0) -->
-    <div class="auth-panel-underlay" aria-hidden="true">
-      <!-- Top-Right Banig Diamond Lattice Corner Hairlines -->
-      <svg class="auth-underlay-banig auth-underlay-banig--tr" viewBox="0 0 135 135" width="135" height="135" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="underlayBanigTR" width="27" height="27" patternUnits="userSpaceOnUse">
-            <path d="M13.5 0 L27 13.5 L13.5 27 L0 13.5 Z" stroke="#800000" stroke-width="1" />
-            <path d="M13.5 5.5 L21.5 13.5 L13.5 21.5 L5.5 13.5 Z" stroke="#800000" stroke-width="0.85" />
-            <path d="M0 0 L13.5 13.5 M27 0 L13.5 13.5 M0 27 L13.5 13.5 M27 27 L13.5 13.5" stroke="#800000" stroke-width="0.75" />
-          </pattern>
-        </defs>
-        <polygon points="135,0 0,0 135,135" fill="url(#underlayBanigTR)" />
-        <line x1="0" y1="0" x2="135" y2="135" stroke="#800000" stroke-width="1" />
-      </svg>
-
-      <!-- Bottom-Left Banig Diamond Lattice Corner Hairlines -->
-      <svg class="auth-underlay-banig auth-underlay-banig--bl" viewBox="0 0 135 135" width="135" height="135" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="underlayBanigBL" width="27" height="27" patternUnits="userSpaceOnUse">
-            <path d="M13.5 0 L27 13.5 L13.5 27 L0 13.5 Z" stroke="#800000" stroke-width="1" />
-            <path d="M13.5 5.5 L21.5 13.5 L13.5 21.5 L5.5 13.5 Z" stroke="#800000" stroke-width="0.85" />
-            <path d="M0 0 L13.5 13.5 M27 0 L13.5 13.5 M0 27 L13.5 13.5 M27 27 L13.5 13.5" stroke="#800000" stroke-width="0.75" />
-          </pattern>
-        </defs>
-        <polygon points="0,135 0,0 135,135" fill="url(#underlayBanigBL)" />
-        <line x1="0" y1="0" x2="135" y2="135" stroke="#800000" stroke-width="1" />
-      </svg>
-
-      <!-- Right Inner Edge Vertical Baybayin Accent -->
-      <span class="auth-underlay-baybayin" lang="tl">ᜃᜍᜓᜈᜓᜅᜈ᜔</span>
-    </div>
-
-    <!-- Panel Top Navigation -->
-    <nav class="auth-panel-nav" aria-label="Quick navigation">
-      <a href="{% url 'home' %}" class="auth-panel-nav-link">HOME</a>
-      <a href="{% url 'home' %}#about" class="auth-panel-nav-link">ABOUT</a>
-      <a href="{% url 'register' %}" class="auth-panel-nav-link">REGISTER</a>
-    </nav>
-
-    <!-- Centered Sign-In Form -->
-    <div class="auth-panel-body auth-form-wrap">
-      <div class="auth-card-header">
-        <div class="auth-card-brand-row">
-          <img src="{% static 'sinta/images/pup-logo.png' %}" alt="PUP Seal" class="auth-card-logo">
-          <div class="auth-login-eyebrow">CONSULTATION PORTAL</div>
-        </div>
-
-        <h1 class="auth-login-heading">Sign In</h1>
-        <p class="auth-login-subtitle">Access your student or faculty consultation portal.</p>
+    <div class="auth-field-group">
+      <div class="auth-field-label-row">
+        <label for="password" class="auth-field-label">Password</label>
+        <a href="#" class="auth-forgot-link" id="forgotPasswordLink">Forgot password?</a>
       </div>
-
-      <!-- Student / Faculty Role Tabs -->
-      <div class="auth-role-tabs" role="tablist" aria-label="Sign in role selection">
+      <div class="auth-password-wrap">
+        <input type="password"
+               id="password"
+               name="password"
+               class="auth-field-input"
+               placeholder="Enter your password"
+               required
+               autocomplete="current-password">
         <button type="button"
-                class="role-tab-btn {% if login_role != 'PROFESSOR' %}is-active{% endif %}"
-                id="pill-student"
-                role="tab"
-                aria-selected="{% if login_role != 'PROFESSOR' %}true{% else %}false{% endif %}"
-                data-role="STUDENT">
-          Student
-        </button>
-        <button type="button"
-                class="role-tab-btn {% if login_role == 'PROFESSOR' %}is-active{% endif %}"
-                id="pill-faculty"
-                role="tab"
-                aria-selected="{% if login_role == 'PROFESSOR' %}true{% else %}false{% endif %}"
-                data-role="PROFESSOR">
-          Faculty
+                id="togglePasswordBtn"
+                class="auth-password-toggle"
+                aria-label="Show password"
+                title="Toggle password visibility">
+          <svg class="eye-icon eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg class="eye-icon eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
         </button>
       </div>
-
-      <!-- Login Form -->
-      <form method="POST" id="loginForm" class="auth-login-form" novalidate>
-        {% csrf_token %}
-        <input type="hidden" name="login_role" id="login_role" value="{{ login_role|default:'STUDENT' }}">
-        {% if request.GET.next %}
-          <input type="hidden" name="next" value="{{ request.GET.next }}">
-        {% elif next %}
-          <input type="hidden" name="next" value="{{ next }}">
-        {% endif %}
-
-        <div class="auth-field-group">
-          <label for="username" id="identifierLabel" class="auth-field-label">
-            {% if login_role == 'PROFESSOR' %}Faculty / Employee ID{% else %}PUP Student Number / Email{% endif %}
-          </label>
-          <input type="text"
-                 id="username"
-                 name="username"
-                 class="auth-field-input tabular-nums"
-                 value="{{ identifier|default:'' }}"
-                 placeholder="{% if login_role == 'PROFESSOR' %}EMP-2005-0891{% else %}2026-00000-MN-0{% endif %}"
-                 required
-                 autocomplete="username"
-                 autofocus>
-        </div>
-
-        <div class="auth-field-group">
-          <div class="auth-field-label-row">
-            <label for="password" class="auth-field-label">Password</label>
-            <a href="#" class="auth-forgot-link" id="forgotPasswordLink">Forgot password?</a>
-          </div>
-          <div class="auth-password-wrap">
-            <input type="password"
-                   id="password"
-                   name="password"
-                   class="auth-field-input"
-                   placeholder="Enter your password"
-                   required
-                   autocomplete="current-password">
-            <button type="button"
-                    id="togglePasswordBtn"
-                    class="auth-password-toggle"
-                    aria-label="Show password"
-                    title="Toggle password visibility">
-              <svg class="eye-icon eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-              <svg class="eye-icon eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                <line x1="1" y1="1" x2="23" y2="23"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <button type="submit" class="auth-submit-btn">SIGN IN</button>
-      </form>
-
-      <p class="auth-register-prompt">
-        New to SinTalaan? <a href="{% url 'register' %}">Create an account</a>
-      </p>
     </div>
 
-    <!-- Panel Bottom Footer -->
-    <footer class="auth-panel-footer">
-      <span>STA. MESA, MANILA &middot; AY 2026&ndash;2027</span>
-    </footer>
-  </aside>
-</div>
+    <button type="submit" class="auth-submit-btn">SIGN IN</button>
+  </form>
 
+  <p class="auth-register-prompt">
+    New to SinTalaan? <a href="{% url 'register' %}">Create an account</a>
+  </p>
+{% endblock %}
+
+{% block auth_scripts %}
 <script>
   (function() {
-    // -------------------------------------------------------------
-    // 1. Role Selection Switching Logic (Preserved)
-    // -------------------------------------------------------------
+    // 1. Role Selection Switching Logic
     var pillStudent = document.getElementById('pill-student');
     var pillFaculty = document.getElementById('pill-faculty');
     var roleInput = document.getElementById('login_role');
@@ -346,9 +146,7 @@
       });
     }
 
-    // -------------------------------------------------------------
     // 2. Password Visibility Toggle
-    // -------------------------------------------------------------
     var togglePasswordBtn = document.getElementById('togglePasswordBtn');
     var passwordInput = document.getElementById('password');
     if (togglePasswordBtn && passwordInput) {
@@ -371,9 +169,7 @@
       });
     }
 
-    // -------------------------------------------------------------
     // 3. Forgot Password Alert Handler (PUP ICTO Support Helpdesk)
-    // -------------------------------------------------------------
     var forgotPasswordLink = document.getElementById('forgotPasswordLink');
     if (forgotPasswordLink) {
       forgotPasswordLink.addEventListener('click', function(e) {
@@ -381,492 +177,6 @@
         alert('For password reset assistance, please contact PUP ICTO Support at icto.support@pup.edu.ph or visit the ICTO Helpdesk in the Main Building.');
       });
     }
-
-    // -------------------------------------------------------------
-    // 4. High-Density Typographic ASCII PUP Seal Renderer
-    // -------------------------------------------------------------
-    var canvas = document.getElementById('pup-ascii-canvas');
-    if (!canvas) return;
-    var ctx = canvas.getContext('2d');
-
-    var GLYPHS = ['P', 'U', 'P', '1', '9', '0', '4', 'S', 'I', 'N', 'T', 'A', '*', '+', ':', '.'];
-    var TEXT_GLYPHS = ['P', 'U', 'P', '1', '9', '0', '4', 'S', 'I', 'N', 'T', 'A'];
-    var DECODE_GLYPHS = ['#', '+', '*', ':', '0', '1'];
-    var IVORY = '#FAF7F2';
-    var GOLD = '#F4C430';
-    var ENTRANCE_DURATION = 950;
-    var prefersReducedMotion = Boolean(
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-
-    // Offscreen source & sampling canvases
-    var srcCanvas = document.createElement('canvas');
-    srcCanvas.width = 320;
-    srcCanvas.height = 320;
-    var srcCtx = srcCanvas.getContext('2d');
-
-    var offCanvas = document.createElement('canvas');
-    var offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
-
-    var pupImg = new Image();
-    pupImg.crossOrigin = 'anonymous';
-    var pupImgLoaded = false;
-
-    var gridCols = 64;
-    var gridRows = 64;
-    var cellSize = 6.5;
-    var displayW = 480;
-    var displayH = 480;
-    var sampledCells = [];
-
-    var mouseX = -9999;
-    var mouseY = -9999;
-    var isHovered = false;
-    var rafId = null;
-    var entranceStart = null;
-    var entranceDone = prefersReducedMotion;
-    var entranceRafId = null;
-
-    // Evaluate CSS cubic-bezier(0.16, 1, 0.3, 1) ease-out curve
-    function easeOutExpoBezier(t) {
-      if (t <= 0) return 0;
-      if (t >= 1) return 1;
-      var x1 = 0.16, y1 = 1.0, x2 = 0.3, y2 = 1.0;
-      var lo = 0, hi = 1, u = t;
-      for (var i = 0; i < 8; i++) {
-        u = (lo + hi) * 0.5;
-        var inv = 1 - u;
-        var bx = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u;
-        if (bx < t) lo = u;
-        else hi = u;
-      }
-      var invU = 1 - u;
-      return 3 * invU * invU * u * y1 + 3 * invU * u * u * y2 + u * u * u;
-    }
-
-    // Draw arched text along a circular path
-    function drawArchedText(c2d, text, cx, cy, radius, startAngle, endAngle, inward) {
-      var chars = text.split('');
-      if (chars.length === 0) return;
-      var totalSpan = endAngle - startAngle;
-      var step = chars.length > 1 ? totalSpan / (chars.length - 1) : 0;
-
-      for (var i = 0; i < chars.length; i++) {
-        var ang = startAngle + step * i;
-        c2d.save();
-        c2d.translate(cx + Math.cos(ang) * radius, cy + Math.sin(ang) * radius);
-        c2d.rotate(inward ? ang - Math.PI / 2 : ang + Math.PI / 2);
-        c2d.fillText(chars[i], 0, 0);
-        c2d.restore();
-      }
-    }
-
-    // Draw symmetrical laurel branch (side: -1 left, +1 right)
-    function drawLaurelBranch(c2d, cx, cy, radius, side) {
-      c2d.strokeStyle = GOLD;
-      c2d.fillStyle = GOLD;
-      c2d.lineWidth = 2.4;
-
-      var startA = side < 0 ? Math.PI * 0.64 : Math.PI * 0.36;
-      var endA = side < 0 ? Math.PI * 1.32 : -Math.PI * 0.32;
-
-      c2d.beginPath();
-      c2d.arc(cx, cy, radius, startA, endA, side > 0);
-      c2d.stroke();
-
-      var pairs = 10;
-      for (var i = 0; i < pairs; i++) {
-        var t = (i + 0.5) / pairs;
-        var a = startA + (endA - startA) * t;
-        var lx = cx + Math.cos(a) * radius;
-        var ly = cy + Math.sin(a) * radius;
-        var tangent = a + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
-
-        for (var dir = -1; dir <= 1; dir += 2) {
-          c2d.save();
-          c2d.translate(lx, ly);
-          c2d.rotate(tangent + dir * 0.55);
-          c2d.beginPath();
-          c2d.ellipse(0, -6.5, 2.8, 6.2, 0, 0, Math.PI * 2);
-          c2d.fill();
-          c2d.restore();
-        }
-      }
-    }
-
-    // Draw faceted 5-pointed PUP star
-    function drawFacetedStar(c2d, cx, cy, outerR, innerR) {
-      var outerPts = [];
-      var innerPts = [];
-      var baseRot = -Math.PI / 2;
-      var step = (Math.PI * 2) / 5;
-
-      for (var i = 0; i < 5; i++) {
-        var oa = baseRot + i * step;
-        var ia = oa + step / 2;
-        outerPts.push({ x: cx + Math.cos(oa) * outerR, y: cy + Math.sin(oa) * outerR });
-        innerPts.push({ x: cx + Math.cos(ia) * innerR, y: cy + Math.sin(ia) * innerR });
-      }
-
-      // Draw 10 beveled star facets: 5 gold, 5 warm ivory
-      for (var i = 0; i < 5; i++) {
-        var o = outerPts[i];
-        var iRight = innerPts[i];
-        var iLeft = innerPts[(i + 4) % 5];
-
-        // Left facet (Warm Ivory)
-        c2d.beginPath();
-        c2d.moveTo(cx, cy);
-        c2d.lineTo(iLeft.x, iLeft.y);
-        c2d.lineTo(o.x, o.y);
-        c2d.closePath();
-        c2d.fillStyle = IVORY;
-        c2d.fill();
-
-        // Right facet (PUP Gold)
-        c2d.beginPath();
-        c2d.moveTo(cx, cy);
-        c2d.lineTo(o.x, o.y);
-        c2d.lineTo(iRight.x, iRight.y);
-        c2d.closePath();
-        c2d.fillStyle = GOLD;
-        c2d.fill();
-      }
-
-      // Crisp ivory outer star outline
-      c2d.beginPath();
-      for (var i = 0; i < 5; i++) {
-        if (i === 0) c2d.moveTo(outerPts[i].x, outerPts[i].y);
-        else c2d.lineTo(outerPts[i].x, outerPts[i].y);
-        c2d.lineTo(innerPts[i].x, innerPts[i].y);
-      }
-      c2d.closePath();
-      c2d.strokeStyle = IVORY;
-      c2d.lineWidth = 2.6;
-      c2d.stroke();
-    }
-
-    // Complete high-precision programmatic Canvas2D PUP seal fallback
-    function drawProgrammaticPupSeal(c2d, size) {
-      var cx = size / 2;
-      var cy = size / 2;
-      var scale = size / 320;
-
-      c2d.clearRect(0, 0, size, size);
-      c2d.save();
-      c2d.scale(scale, scale);
-
-      // 4 Concentric Rings in Warm Ivory
-      c2d.strokeStyle = IVORY;
-
-      // Ring 1: Outer seal rim
-      c2d.lineWidth = 5;
-      c2d.beginPath();
-      c2d.arc(160, 160, 146, 0, Math.PI * 2);
-      c2d.stroke();
-
-      // Ring 2: Outer text band ring
-      c2d.lineWidth = 2.5;
-      c2d.beginPath();
-      c2d.arc(160, 160, 136, 0, Math.PI * 2);
-      c2d.stroke();
-
-      // Ring 3: Inner text band ring
-      c2d.lineWidth = 3.5;
-      c2d.beginPath();
-      c2d.arc(160, 160, 102, 0, Math.PI * 2);
-      c2d.stroke();
-
-      // Ring 4: Beaded / dashed inner ring
-      c2d.lineWidth = 2.8;
-      c2d.setLineDash([4, 5]);
-      c2d.beginPath();
-      c2d.arc(160, 160, 92, 0, Math.PI * 2);
-      c2d.stroke();
-      c2d.setLineDash([]);
-
-      // Arched "POLYTECHNIC UNIVERSITY OF THE PHILIPPINES"
-      c2d.fillStyle = IVORY;
-      c2d.font = 'bold 16px "Inter", sans-serif';
-      c2d.textAlign = 'center';
-      c2d.textBaseline = 'middle';
-      drawArchedText(
-        c2d,
-        'POLYTECHNIC UNIVERSITY OF THE PHILIPPINES',
-        160,
-        160,
-        119,
-        Math.PI * 1.13,
-        Math.PI * 1.87,
-        false
-      );
-
-      // Side separator stars at 9 o'clock and 3 o'clock
-      c2d.fillStyle = GOLD;
-      c2d.beginPath();
-      c2d.arc(41, 160, 4.2, 0, Math.PI * 2);
-      c2d.arc(279, 160, 4.2, 0, Math.PI * 2);
-      c2d.fill();
-
-      // "1904" at the bottom of the outer band
-      c2d.fillStyle = IVORY;
-      c2d.font = 'bold 17px "Space Mono", monospace';
-      drawArchedText(
-        c2d,
-        '1904',
-        160,
-        160,
-        119,
-        Math.PI * 0.58,
-        Math.PI * 0.42,
-        true
-      );
-
-      // Left & Right Laurel Branches
-      drawLaurelBranch(c2d, 160, 160, 74, -1);
-      drawLaurelBranch(c2d, 160, 160, 74, 1);
-
-      // Faceted 5-pointed star in center
-      drawFacetedStar(c2d, 160, 160, 56, 22);
-
-      c2d.restore();
-    }
-
-    function buildAsciiSample() {
-      if (gridCols <= 0 || gridRows <= 0) return;
-
-      offCanvas.width = gridCols;
-      offCanvas.height = gridRows;
-      offCtx.clearRect(0, 0, gridCols, gridRows);
-
-      if (pupImgLoaded && pupImg.naturalWidth > 0) {
-        var pad = gridCols * 0.04;
-        offCtx.drawImage(pupImg, pad, pad, gridCols - pad * 2, gridRows - pad * 2);
-      } else {
-        drawProgrammaticPupSeal(srcCtx, srcCanvas.width);
-        offCtx.drawImage(srcCanvas, 0, 0, gridCols, gridRows);
-      }
-
-      var pixels = offCtx.getImageData(0, 0, gridCols, gridRows).data;
-      sampledCells = [];
-      var centerCol = (gridCols - 1) * 0.5;
-      var centerRow = (gridRows - 1) * 0.5;
-      var maxRadius = Math.hypot(centerCol, centerRow) || 1;
-      var rowDenom = Math.max(1, gridRows - 1);
-
-      for (var r = 0; r < gridRows; r++) {
-        var scanOffset = (r / rowDenom) * 0.16;
-        for (var c = 0; c < gridCols; c++) {
-          var idx = (r * gridCols + c) * 4;
-          var red = pixels[idx];
-          var green = pixels[idx + 1];
-          var blue = pixels[idx + 2];
-          var alpha = pixels[idx + 3];
-
-          if (alpha < 35) continue;
-
-          // Classify region: PUP Gold vs Warm Ivory vs maroon background
-          var isGold = (red > 150 && green > 115 && blue < 115 && (red - blue) > 55);
-          var isIvory = !isGold && ((green > 72 && blue > 72) || ((red + green + blue) / 3 > 120));
-
-          if (!isGold && !isIvory) {
-            continue;
-          }
-
-          var lum = (0.299 * red + 0.587 * green + 0.114 * blue) * (alpha / 255);
-          var ch;
-          if (lum > 185) {
-            ch = TEXT_GLYPHS[(c * 3 + r * 5) % TEXT_GLYPHS.length];
-          } else if (lum > 125) {
-            ch = (c + r) % 2 === 0 ? '*' : '+';
-          } else {
-            ch = (c + r) % 2 === 0 ? ':' : '.';
-          }
-
-          var normDist = Math.hypot(c - centerCol, r - centerRow) / maxRadius;
-          var threshold = Math.min(0.84, normDist * 0.78 + scanOffset);
-
-          sampledCells.push({
-            c: c,
-            r: r,
-            px: (c + 0.5) * cellSize,
-            py: (r + 0.5) * cellSize,
-            color: isGold ? GOLD : IVORY,
-            glyph: ch,
-            lum: lum,
-            threshold: threshold,
-            decodeSpan: 0.16
-          });
-        }
-      }
-    }
-
-    function drawAsciiGrid(time, progress) {
-      ctx.clearRect(0, 0, displayW, displayH);
-
-      var fontPx = Math.max(6, Math.round(cellSize * 1.05));
-      ctx.font = '700 ' + fontPx + 'px "Space Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      var p = typeof progress === 'number' ? progress : 1;
-      var hoverCol = mouseX / cellSize;
-      var hoverRow = mouseY / cellSize;
-
-      for (var i = 0; i < sampledCells.length; i++) {
-        var cell = sampledCells[i];
-        var ch = cell.glyph;
-        var color = cell.color;
-        var alpha = 1;
-
-        if (p < 1) {
-          if (p < cell.threshold) {
-            continue;
-          }
-          var decodeEnd = cell.threshold + cell.decodeSpan;
-          if (p < decodeEnd) {
-            var localT = (p - cell.threshold) / cell.decodeSpan;
-            var gIdx = Math.floor((time * 0.03 + cell.c * 1.7 + cell.r * 2.3) % DECODE_GLYPHS.length);
-            ch = DECODE_GLYPHS[gIdx];
-            color = cell.color === GOLD ? 'rgba(244, 196, 48, 0.72)' : 'rgba(250, 247, 242, 0.65)';
-            alpha = 0.45 + 0.55 * localT;
-          }
-        }
-
-        if (isHovered && p >= cell.threshold + cell.decodeSpan) {
-          var dist = Math.hypot(cell.c - hoverCol, cell.r - hoverRow);
-          if (dist < 7.5) {
-            var wave = Math.sin(time * 0.012 + dist * 0.85 + cell.c * 0.35);
-            if (wave > 0.25) {
-              var shift = Math.floor((time * 0.015 + cell.c + cell.r) % GLYPHS.length);
-              ch = GLYPHS[shift];
-            }
-            alpha = 0.82 + 0.18 * Math.cos(time * 0.01 - dist * 0.7);
-            if (dist < 3.2 && wave > 0.35) {
-              color = GOLD;
-            }
-          }
-        }
-
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = color;
-        ctx.fillText(ch, cell.px, cell.py);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    function currentProgress(time) {
-      if (entranceDone) return 1;
-      if (entranceStart === null) entranceStart = time;
-      var raw = Math.min(1, Math.max(0, (time - entranceStart) / ENTRANCE_DURATION));
-      return easeOutExpoBezier(raw);
-    }
-
-    function entranceLoop(time) {
-      if (entranceStart === null) entranceStart = time;
-      var raw = Math.min(1, Math.max(0, (time - entranceStart) / ENTRANCE_DURATION));
-      var eased = easeOutExpoBezier(raw);
-      drawAsciiGrid(time, eased);
-      if (raw < 1) {
-        entranceRafId = requestAnimationFrame(entranceLoop);
-      } else {
-        entranceDone = true;
-        entranceRafId = null;
-        drawAsciiGrid(time, 1);
-      }
-    }
-
-    function startEntrance() {
-      if (prefersReducedMotion || entranceDone) {
-        entranceDone = true;
-        drawAsciiGrid(performance.now(), 1);
-        return;
-      }
-      if (!entranceRafId) {
-        entranceRafId = requestAnimationFrame(entranceLoop);
-      }
-    }
-
-    function resizeCanvas() {
-      var dpr = window.devicePixelRatio || 1;
-      var rect = canvas.getBoundingClientRect();
-      var size = Math.max(180, Math.floor(rect.width || 480));
-
-      displayW = size;
-      displayH = size;
-      canvas.width = Math.floor(size * dpr);
-      canvas.height = Math.floor(size * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      cellSize = size <= 240 ? 6 : 6.5;
-      gridCols = Math.max(24, Math.floor(size / cellSize));
-      gridRows = gridCols;
-
-      buildAsciiSample();
-      if (entranceDone) {
-        drawAsciiGrid(performance.now(), 1);
-      } else {
-        startEntrance();
-      }
-    }
-
-    function shimmerLoop(time) {
-      if (!entranceDone) {
-        rafId = null;
-        return;
-      }
-      drawAsciiGrid(time, 1);
-      if (isHovered) {
-        rafId = requestAnimationFrame(shimmerLoop);
-      } else {
-        rafId = null;
-      }
-    }
-
-    canvas.addEventListener('mousemove', function(e) {
-      var rect = canvas.getBoundingClientRect();
-      mouseX = e.clientX - rect.left;
-      mouseY = e.clientY - rect.top;
-      if (!isHovered) {
-        isHovered = true;
-        if (entranceDone && !rafId) {
-          rafId = requestAnimationFrame(shimmerLoop);
-        }
-      }
-    });
-
-    canvas.addEventListener('mouseleave', function() {
-      isHovered = false;
-      mouseX = -9999;
-      mouseY = -9999;
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      if (entranceDone) {
-        drawAsciiGrid(performance.now(), 1);
-      }
-    });
-
-    pupImg.onload = function() {
-      pupImgLoaded = true;
-      buildAsciiSample();
-      drawAsciiGrid(performance.now(), currentProgress(performance.now()));
-    };
-    pupImg.onerror = function() {
-      pupImgLoaded = false;
-      buildAsciiSample();
-      drawAsciiGrid(performance.now(), currentProgress(performance.now()));
-    };
-    pupImg.src = "{% static 'sinta/images/pup-logo.png' %}";
-
-    window.addEventListener('resize', resizeCanvas);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function() {
-        drawAsciiGrid(performance.now(), currentProgress(performance.now()));
-      });
-    }
-    resizeCanvas();
   })();
 </script>
 {% endblock %}

@@ -5243,6 +5243,62 @@ body.auth-unified-body {
   color: #800000;
 }
 
+/* Email Verification OTP Controls */
+.auth-verify-subtitle {
+  overflow-wrap: anywhere;
+}
+
+.auth-verify-email {
+  color: #141413;
+  font-weight: 600;
+}
+
+.auth-otp-input {
+  height: 52px;
+  font-family: 'Space Mono', monospace;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.38em;
+  text-align: center;
+  padding-left: calc(13px + 0.38em);
+  padding-right: 13px;
+}
+
+.auth-resend-btn {
+  width: 100%;
+  height: 42px;
+  background: transparent;
+  color: #800000;
+  border: 1px solid #D6D3CD;
+  border-radius: 4px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-resend-btn:hover:not(:disabled) {
+  border-color: #800000;
+  background: rgba(128, 0, 0, 0.04);
+}
+
+.auth-resend-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(128, 0, 0, 0.25);
+}
+
+.auth-resend-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Responsive Mobile Stack (<= 900px & 375px) */
 @media (max-width: 900px) {
   .auth-unified-container .notification-stack {
@@ -5418,6 +5474,7 @@ body.auth-unified-body {
 }
 
 .auth-unified-page .auth-panel-body .auth-submit-btn,
+.auth-unified-page .auth-panel-body .auth-resend-btn,
 .auth-unified-page .auth-panel-body > .auth-register-prompt {
   animation: authRevealUp 480ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
 }
@@ -5431,6 +5488,7 @@ body.auth-unified-body {
 .auth-unified-page.has-auth-errors .auth-panel-body > .auth-role-tabs,
 .auth-unified-page.has-auth-errors .auth-panel-body .auth-field-group,
 .auth-unified-page.has-auth-errors .auth-panel-body .auth-submit-btn,
+.auth-unified-page.has-auth-errors .auth-panel-body .auth-resend-btn,
 .auth-unified-page.has-auth-errors .auth-panel-body > .auth-register-prompt {
   animation: none !important;
   opacity: 1 !important;
@@ -5447,6 +5505,7 @@ body.auth-unified-body {
   .auth-unified-page .auth-panel-body > .auth-role-tabs,
   .auth-unified-page .auth-panel-body .auth-field-group,
   .auth-unified-page .auth-panel-body .auth-submit-btn,
+  .auth-unified-page .auth-panel-body .auth-resend-btn,
   .auth-unified-page .auth-panel-body > .auth-register-prompt {
     animation: none !important;
     opacity: 1 !important;

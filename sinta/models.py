@@ -1,4 +1,7 @@
 from datetime import datetime
+import hashlib
+import hmac
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
@@ -219,3 +222,33 @@ class Appointment(models.Model):
         else:
             target = "Custom Consultation"
         return f"{self.student.display_identity} -> {target} ({self.start_time:%H:%M}-{self.end_time:%H:%M}) [{self.status}]"
+
+
+class PendingRegistration(models.Model):
+    student_number = models.CharField(max_length=30)
+    username = models.CharField(max_length=150)
+    first_name = models.CharField(max_length=150, blank=True)
+    last_name = models.CharField(max_length=150, blank=True)
+    section = models.CharField(max_length=50)
+    email = models.EmailField(unique=True)
+    password_hash = models.CharField(max_length=255)
+    otp_hash = models.CharField(max_length=64)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    expires_at = models.DateTimeField()
+    last_sent_at = models.DateTimeField()
+
+    @staticmethod
+    def hash_otp(email, code):
+        normalized_email = (email or "").strip().lower()
+        payload = f"{normalized_email}:{code}:{settings.SECRET_KEY}".encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
+
+    def verify_otp(self, code):
+        expected = self.hash_otp(self.email, code)
+        return hmac.compare_digest(self.otp_hash, expected)
+
+    def is_expired(self):
+        return timezone.now() > self.expires_at
+
+    def __str__(self):
+        return f"{self.email} ({self.username})"

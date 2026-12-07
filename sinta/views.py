@@ -1,15 +1,22 @@
 import json
-from datetime import datetime
+import math
+import secrets
+import urllib.error
+from datetime import datetime, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import make_password
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction, IntegrityError
 from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from .models import User, AvailabilitySlot, Appointment, Department
+from .emails import send_brevo_otp_email
+from .models import User, AvailabilitySlot, Appointment, Department, PendingRegistration
 
 
 def get_safe_redirect(request, default_name):
@@ -127,16 +134,23 @@ def register_view(request):
         return redirect('home')
 
     if request.method == 'POST':
+        now = timezone.now()
+        PendingRegistration.objects.filter(expires_at__lt=now).delete()
+
         university_id = request.POST.get('university_id', '').strip()
         username = request.POST.get('username', '').strip()
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
         section = request.POST.get('section', '').strip()
-        email = request.POST.get('email', '').strip()
+        email = request.POST.get('email', '').strip().lower()
         password = request.POST.get('password', '')
 
         if not username or not password:
             messages.error(request, 'Username and password are required.')
+            return render(request, 'sinta/register.html')
+
+        if not first_name or not last_name:
+            messages.error(request, 'First name and last name are required.')
             return render(request, 'sinta/register.html')
 
         if not section:
@@ -148,6 +162,16 @@ def register_view(request):
             messages.error(request, 'PUP Student Number is required.')
             return render(request, 'sinta/register.html')
 
+        if not email:
+            messages.error(request, 'University Email is required.')
+            return render(request, 'sinta/register.html')
+
+        try:
+            validate_email(email)
+        except ValidationError:
+            messages.error(request, 'Please enter a valid email address.')
+            return render(request, 'sinta/register.html')
+
         if User.objects.filter(username__iexact=username).exists():
             messages.error(request, 'Username already taken.')
             return render(request, 'sinta/register.html')
@@ -156,21 +180,143 @@ def register_view(request):
             messages.error(request, 'PUP Student Number already registered.')
             return render(request, 'sinta/register.html')
 
-        user = User.objects.create_user(
-            username=username,
-            university_id=university_id or None,
-            first_name=first_name,
-            last_name=last_name,
-            section=section,
+        if User.objects.filter(email__iexact=email).exists():
+            messages.error(request, 'University Email already registered.')
+            return render(request, 'sinta/register.html')
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        password_hash = make_password(password)
+        otp_hash = PendingRegistration.hash_otp(email, code)
+        expires_at = now + timedelta(minutes=10)
+
+        PendingRegistration.objects.update_or_create(
             email=email,
-            password=password,
-            role=User.Role.STUDENT,
+            defaults={
+                'student_number': university_id,
+                'username': username,
+                'first_name': first_name,
+                'last_name': last_name,
+                'section': section,
+                'password_hash': password_hash,
+                'otp_hash': otp_hash,
+                'attempts': 0,
+                'expires_at': expires_at,
+                'last_sent_at': now,
+            },
         )
-        login(request, user)
-        messages.success(request, f'Welcome, {user.display_identity}! Your student account has been created.')
-        return redirect('student_dashboard')
+
+        try:
+            send_brevo_otp_email(email, first_name, code)
+        except (urllib.error.HTTPError, urllib.error.URLError):
+            messages.error(request, 'Unable to send verification email right now. Please try again.')
+            return render(request, 'sinta/register.html')
+
+        request.session['pending_reg_email'] = email
+        messages.info(request, f'A 6-digit verification code has been sent to {email}.')
+        return redirect('verify_email')
 
     return render(request, 'sinta/register.html')
+
+
+def verify_email_view(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+
+    pending_email = request.session.get('pending_reg_email')
+    if not pending_email:
+        return redirect('register')
+
+    pending = PendingRegistration.objects.filter(email__iexact=pending_email).first()
+    if not pending:
+        request.session.pop('pending_reg_email', None)
+        return redirect('register')
+
+    def build_context():
+        elapsed = (timezone.now() - pending.last_sent_at).total_seconds()
+        cooldown = max(0, math.ceil(60 - elapsed))
+        return {
+            'pending_email': pending.email,
+            'cooldown_seconds': cooldown,
+        }
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '').strip()
+
+        if action == 'resend':
+            now = timezone.now()
+            elapsed = (now - pending.last_sent_at).total_seconds()
+            if elapsed < 60:
+                remaining = max(1, math.ceil(60 - elapsed))
+                messages.error(request, f'Please wait {remaining} seconds before requesting another code.')
+                return render(request, 'sinta/verify_email.html', build_context())
+
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            pending.otp_hash = PendingRegistration.hash_otp(pending.email, code)
+            pending.attempts = 0
+            pending.expires_at = now + timedelta(minutes=10)
+            pending.last_sent_at = now
+            pending.save(update_fields=['otp_hash', 'attempts', 'expires_at', 'last_sent_at'])
+
+            try:
+                send_brevo_otp_email(pending.email, pending.first_name, code)
+            except (urllib.error.HTTPError, urllib.error.URLError):
+                messages.error(request, 'Unable to send verification email right now. Please try again.')
+                return render(request, 'sinta/verify_email.html', build_context())
+
+            messages.success(request, f'A new verification code has been sent to {pending.email}.')
+            return redirect('verify_email')
+
+        if action == 'verify':
+            if pending.is_expired():
+                pending.delete()
+                request.session.pop('pending_reg_email', None)
+                messages.error(request, 'Your verification code has expired. Please register again.')
+                return redirect('register')
+
+            if pending.attempts >= 5:
+                pending.delete()
+                request.session.pop('pending_reg_email', None)
+                messages.error(request, 'Too many invalid verification attempts. Please register again.')
+                return redirect('register')
+
+            code = request.POST.get('code', '').strip()
+            if not code or not pending.verify_otp(code):
+                pending.attempts += 1
+                if pending.attempts >= 5:
+                    pending.delete()
+                    request.session.pop('pending_reg_email', None)
+                    messages.error(request, 'Too many invalid verification attempts. Please register again.')
+                    return redirect('register')
+                pending.save(update_fields=['attempts'])
+                remaining_attempts = 5 - pending.attempts
+                messages.error(request, f'Invalid verification code. {remaining_attempts} attempt(s) remaining.')
+                return render(request, 'sinta/verify_email.html', build_context())
+
+            try:
+                with transaction.atomic():
+                    user = User.objects.create(
+                        username=pending.username,
+                        email=pending.email,
+                        first_name=pending.first_name,
+                        last_name=pending.last_name,
+                        university_id=pending.student_number or None,
+                        section=pending.section,
+                        password=pending.password_hash,
+                        role=User.Role.STUDENT,
+                    )
+                    pending.delete()
+            except IntegrityError:
+                pending.delete()
+                request.session.pop('pending_reg_email', None)
+                messages.error(request, 'An account with these details already exists. Please register again.')
+                return redirect('register')
+
+            request.session.pop('pending_reg_email', None)
+            login(request, user)
+            messages.success(request, f'Welcome, {user.display_identity}! Your student account has been created.')
+            return redirect('student_dashboard')
+
+    return render(request, 'sinta/verify_email.html', build_context())
 
 
 def logout_view(request):
