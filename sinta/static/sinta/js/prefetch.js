@@ -1,45 +1,69 @@
 (function () {
     'use strict';
 
-    const prefetched = new Set();
-    const skipTextRe = /sign\s*out|log\s*out|download|print/i;
-    const skipHrefRe = /logout|signout|sign-out|download|print/i;
+    var controllers = window.sintaPollControllers || new Set();
+    window.sintaPollControllers = controllers;
 
-    function shouldPrefetch(link) {
-        if (!link || !link.href) return false;
-        if (link.hasAttribute('download')) return false;
-        if (link.getAttribute('aria-current') === 'page') return false;
-        const rawHref = link.getAttribute('href') || '';
-        if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) return false;
-        if (link.origin !== window.location.origin) return false;
-        if (link.href === window.location.href) return false;
-        if (skipHrefRe.test(link.pathname) || skipTextRe.test(link.textContent || '')) return false;
+    window.sintaAbortPolls = function () {
+        controllers.forEach(function (ctrl) {
+            try { ctrl.abort(); } catch (e) {}
+        });
+        controllers.clear();
+    };
+
+    function isInternalNavLink(link) {
+        if (!link) return false;
+        var href = link.getAttribute('href') || '';
+        if (!href || href.charAt(0) !== '/' || href.indexOf('//') === 0) return false;
+        if (link.target === '_blank' || link.hasAttribute('download')) return false;
+        if (href.indexOf('#') === 0) return false;
         return true;
     }
 
-    function prefetchUrl(url) {
-        if (prefetched.has(url)) return;
-        prefetched.add(url);
-        const hint = document.createElement('link');
-        hint.rel = 'prefetch';
-        hint.as = 'document';
-        hint.href = url;
-        document.head.appendChild(hint);
+    function showTopProgress() {
+        var bar = document.getElementById('sintaNavProgress');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'sintaNavProgress';
+            bar.className = 'sinta-nav-progress';
+            bar.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(bar);
+        }
+        bar.classList.remove('is-active');
+        void bar.offsetWidth;
+        bar.classList.add('is-active');
     }
 
-    function bindSidebarPrefetch() {
-        const links = document.querySelectorAll('.sd-nav a, .portal-nav a');
-        links.forEach(function (link) {
-            if (!shouldPrefetch(link)) return;
-            const trigger = function () { prefetchUrl(link.href); };
-            link.addEventListener('pointerenter', trigger, { once: true });
-            link.addEventListener('touchstart', trigger, { once: true, passive: true });
-        });
+    function setActiveSidebarLink(clickedLink) {
+        var sidebarLinks = document.querySelectorAll('.sd-nav a, .portal-nav a');
+        for (var i = 0; i < sidebarLinks.length; i++) {
+            sidebarLinks[i].classList.remove('is-active');
+            sidebarLinks[i].removeAttribute('aria-current');
+        }
+        clickedLink.classList.add('is-active');
+        clickedLink.setAttribute('aria-current', 'page');
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bindSidebarPrefetch);
-    } else {
-        bindSidebarPrefetch();
-    }
+    document.addEventListener('pointerdown', function (e) {
+        var link = e.target.closest('a[href^="/"]');
+        if (isInternalNavLink(link)) {
+            window.sintaAbortPolls();
+        }
+    }, true);
+
+    document.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        var link = e.target.closest('a[href^="/"]');
+        if (!isInternalNavLink(link)) return;
+        window.sintaAbortPolls();
+
+        if (link.closest('.sd-nav, .portal-nav')) {
+            setActiveSidebarLink(link);
+            showTopProgress();
+        }
+    }, true);
+
+    window.addEventListener('beforeunload', function () {
+        window.sintaAbortPolls();
+    });
 })();

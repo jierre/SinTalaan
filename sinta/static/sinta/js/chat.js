@@ -278,8 +278,12 @@
 
     function abortInFlightPoll() {
       if (pollController) {
+        if (window.sintaPollControllers) window.sintaPollControllers.delete(pollController);
         try { pollController.abort(); } catch (e) {}
         pollController = null;
+      }
+      if (typeof window.sintaAbortPolls === 'function') {
+        window.sintaAbortPolls();
       }
       pollingActive = false;
     }
@@ -294,6 +298,9 @@
       if (disposed || document.hidden || !pollUrl || pollingActive) return;
       pollingActive = true;
       pollController = typeof AbortController === 'function' ? new AbortController() : null;
+      if (pollController && window.sintaPollControllers) {
+        window.sintaPollControllers.add(pollController);
+      }
       var sep = pollUrl.indexOf('?') === -1 ? '?' : '&';
       var fetchOpts = {
         method: 'GET',
@@ -316,6 +323,9 @@
         })
         .catch(function () {})
         .finally(function () {
+          if (pollController && window.sintaPollControllers) {
+            window.sintaPollControllers.delete(pollController);
+          }
           pollController = null;
           pollingActive = false;
           schedulePoll();

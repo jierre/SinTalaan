@@ -9989,6 +9989,24 @@ body.auth-unified-body {
   pointer-events: none;
 }
 
+.sinta-nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, #8C0000 0%, #F4C44E 100%);
+}
+
+.sinta-nav-progress.is-active {
+  opacity: 1;
+  width: 82%;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease;
+}
+
 .cc-stream--empty-only {
   justify-content: center;
 }
