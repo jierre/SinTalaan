@@ -1,11 +1,8 @@
 (function () {
-  var streamEl = document.querySelector('[data-chat-stream]');
-  var composerForm = document.querySelector('[data-chat-composer]');
-  var msgSearch = document.querySelector('[data-chat-search]');
-
-  // Left thread list live search (shared if present)
+  var stageEl = document.querySelector('[data-chat-stage]');
+  var chatCardEl = document.querySelector('.cc-chat-card');
   var threadSearch = document.querySelector('[data-thread-search]');
-  var threadCards = Array.prototype.slice.call(document.querySelectorAll('.cc-thread-card[data-search]'));
+  var threadCards = Array.prototype.slice.call(document.querySelectorAll('.cc-thread-row[data-search], .cc-thread-card[data-search]'));
   var threadCounter = document.querySelector('[data-thread-counter]');
   var threadsEmpty = document.querySelector('[data-threads-empty]');
 
@@ -25,274 +22,431 @@
     });
   }
 
-  function filterMessages() {
-    if (!streamEl) return;
-    var q = (msgSearch ? msgSearch.value : '').trim().toLowerCase();
-    var rows = streamEl.querySelectorAll('.cc-msg-row');
-    for (var i = 0; i < rows.length; i++) {
-      var text = (rows[i].getAttribute('data-msg-text') || '').toLowerCase();
-      rows[i].hidden = Boolean(q && text.indexOf(q) === -1);
+  var activeCleanup = null;
+
+  function bindActiveChatPane() {
+    if (activeCleanup) {
+      activeCleanup();
+      activeCleanup = null;
     }
-  }
 
-  if (msgSearch) {
-    msgSearch.addEventListener('input', filterMessages);
-  }
+    var streamEl = document.querySelector('[data-chat-stream]');
+    var composerForm = document.querySelector('[data-chat-composer]');
+    var msgSearch = document.querySelector('[data-chat-search]');
 
-  if (!streamEl || !composerForm) return;
+    function filterMessages() {
+      if (!streamEl) return;
+      var q = (msgSearch ? msgSearch.value : '').trim().toLowerCase();
+      var rows = streamEl.querySelectorAll('.cc-msg-row');
+      for (var i = 0; i < rows.length; i++) {
+        var text = (rows[i].getAttribute('data-msg-text') || '').toLowerCase();
+        rows[i].hidden = Boolean(q && text.indexOf(q) === -1);
+      }
+    }
 
-  var pollUrl = streamEl.getAttribute('data-poll-url') || '';
-  var sendUrl = streamEl.getAttribute('data-send-url') || '';
-  var lastId = parseInt(streamEl.getAttribute('data-last-id') || '0', 10) || 0;
+    if (msgSearch) {
+      msgSearch.addEventListener('input', filterMessages);
+    }
 
-  var messageInput = composerForm.querySelector('[data-chat-input]');
-  var fileInput = composerForm.querySelector('[data-chat-file]');
-  var attachBtn = composerForm.querySelector('[data-chat-attach]');
-  var filePreviewRow = composerForm.querySelector('[data-chat-file-preview]');
-  var fileNameText = composerForm.querySelector('[data-chat-file-name]');
-  var clearFileBtn = composerForm.querySelector('[data-chat-file-clear]');
-  var sendBtn = composerForm.querySelector('[data-chat-send]');
-  var errorEl = composerForm.querySelector('[data-chat-error]');
+    if (!streamEl || !composerForm) return;
 
-  function getCsrfToken() {
-    var input = composerForm.querySelector('input[name="csrfmiddlewaretoken"]');
-    return input ? input.value : '';
-  }
+    var pollUrl = streamEl.getAttribute('data-poll-url') || '';
+    var sendUrl = streamEl.getAttribute('data-send-url') || '';
+    var lastId = parseInt(streamEl.getAttribute('data-last-id') || '0', 10) || 0;
 
-  function isNearBottom() {
-    return (streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight) <= 80;
-  }
+    var messageInput = composerForm.querySelector('[data-chat-input]');
+    var fileInput = composerForm.querySelector('[data-chat-file]');
+    var attachBtn = composerForm.querySelector('[data-chat-attach]');
+    var filePreviewRow = composerForm.querySelector('[data-chat-file-preview]');
+    var fileNameText = composerForm.querySelector('[data-chat-file-name]');
+    var clearFileBtn = composerForm.querySelector('[data-chat-file-clear]');
+    var sendBtn = composerForm.querySelector('[data-chat-send]');
+    var errorEl = composerForm.querySelector('[data-chat-error]');
 
-  function scrollToBottom() {
-    streamEl.scrollTop = streamEl.scrollHeight;
-  }
+    function getCsrfToken() {
+      var input = composerForm.querySelector('input[name="csrfmiddlewaretoken"]');
+      return input ? input.value : '';
+    }
 
-  function removeEmptyState() {
-    var emptyEl = streamEl.querySelector('[data-chat-empty]');
-    if (emptyEl) emptyEl.remove();
-  }
+    function isNearBottom() {
+      return (streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight) <= 80;
+    }
 
-  function createAttachmentLink(msg) {
-    var link = document.createElement('a');
-    link.className = 'cc-attachment-card';
-    link.href = msg.attachment_url;
+    function scrollToBottom(smooth) {
+      if (smooth && typeof streamEl.scrollTo === 'function') {
+        streamEl.scrollTo({ top: streamEl.scrollHeight, behavior: 'smooth' });
+      } else {
+        streamEl.scrollTop = streamEl.scrollHeight;
+      }
+    }
 
-    var svgNS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('width', '15');
-    svg.setAttribute('height', '15');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.5');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('aria-hidden', 'true');
+    function removeEmptyState() {
+      var emptyEl = streamEl.querySelector('[data-chat-empty]');
+      if (emptyEl) emptyEl.remove();
+    }
 
-    var p = document.createElementNS(svgNS, 'path');
-    p.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
-    var poly = document.createElementNS(svgNS, 'polyline');
-    poly.setAttribute('points', '14 2 14 8 20 8');
-    svg.appendChild(p);
-    svg.appendChild(poly);
+    function createAttachmentLink(msg) {
+      var link = document.createElement('a');
+      link.className = 'cc-attachment-card';
+      link.href = msg.attachment_url;
 
-    var nameSpan = document.createElement('span');
-    nameSpan.className = 'cc-attachment-name';
-    nameSpan.textContent = msg.attachment_name || 'Attachment';
+      var svgNS = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('width', '15');
+      svg.setAttribute('height', '15');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.5');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
 
-    link.appendChild(svg);
-    link.appendChild(nameSpan);
-    return link;
-  }
+      var p = document.createElementNS(svgNS, 'path');
+      p.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
+      var poly = document.createElementNS(svgNS, 'polyline');
+      poly.setAttribute('points', '14 2 14 8 20 8');
+      svg.appendChild(p);
+      svg.appendChild(poly);
 
-  function appendMessageBubble(msg) {
-    if (!msg || typeof msg.id !== 'number') return;
-    if (msg.id <= lastId) return;
-    if (streamEl.querySelector('.cc-msg-row[data-msg-id="' + msg.id + '"]')) {
+      var nameSpan = document.createElement('span');
+      nameSpan.className = 'cc-attachment-name';
+      nameSpan.textContent = msg.attachment_name || 'Attachment';
+
+      link.appendChild(svg);
+      link.appendChild(nameSpan);
+      return link;
+    }
+
+    function appendMessageBubble(msg) {
+      if (!msg || typeof msg.id !== 'number') return;
+      if (msg.id <= lastId) return;
+      if (streamEl.querySelector('.cc-msg-row[data-msg-id="' + msg.id + '"]')) {
+        lastId = Math.max(lastId, msg.id);
+        return;
+      }
+
+      removeEmptyState();
+
+      var isMine = Boolean(msg.is_mine !== undefined ? msg.is_mine : msg.is_outgoing);
+      var row = document.createElement('div');
+      row.className = 'cc-msg-row ' + (isMine ? 'is-outgoing' : 'is-incoming') + ' is-new';
+      row.setAttribute('data-msg-id', String(msg.id));
+      row.setAttribute('data-msg-text', ((msg.body || '') + ' ' + (msg.attachment_name || '')).trim());
+
+      var bubble = document.createElement('div');
+      bubble.className = 'cc-bubble';
+
+      if (!isMine && msg.sender_name) {
+        var senderEl = document.createElement('div');
+        senderEl.className = 'cc-bubble-sender';
+        senderEl.textContent = msg.sender_name;
+        bubble.appendChild(senderEl);
+      }
+
+      if (msg.body) {
+        var bodyEl = document.createElement('div');
+        bodyEl.className = 'cc-bubble-body';
+        bodyEl.textContent = msg.body;
+        bubble.appendChild(bodyEl);
+      }
+
+      if (msg.attachment_url) {
+        bubble.appendChild(createAttachmentLink(msg));
+      }
+
+      var timeEl = document.createElement('div');
+      timeEl.className = 'cc-bubble-time';
+      timeEl.textContent = msg.timestamp || '';
+      bubble.appendChild(timeEl);
+
+      row.appendChild(bubble);
+      streamEl.appendChild(row);
       lastId = Math.max(lastId, msg.id);
-      return;
+      streamEl.setAttribute('data-last-id', String(lastId));
+
+      var activeThreadRow = document.querySelector('.cc-thread-row.is-active');
+      if (activeThreadRow) {
+        var previewEl = activeThreadRow.querySelector('[data-thread-preview]');
+        var threadTimeEl = activeThreadRow.querySelector('[data-thread-time]');
+        if (previewEl) {
+          var previewText = (msg.body || '').trim() || (msg.attachment_name || 'Attachment');
+          previewEl.textContent = (isMine ? 'You: ' : '') + previewText;
+        }
+        if (threadTimeEl && msg.timestamp) {
+          threadTimeEl.textContent = msg.timestamp;
+        }
+      }
+
+      filterMessages();
     }
 
-    removeEmptyState();
-
-    var isMine = Boolean(msg.is_mine !== undefined ? msg.is_mine : msg.is_outgoing);
-    var row = document.createElement('div');
-    row.className = 'cc-msg-row ' + (isMine ? 'is-outgoing' : 'is-incoming');
-    row.setAttribute('data-msg-id', String(msg.id));
-    row.setAttribute('data-msg-text', ((msg.body || '') + ' ' + (msg.attachment_name || '')).trim());
-
-    var bubble = document.createElement('div');
-    bubble.className = 'cc-bubble';
-
-    if (!isMine && msg.sender_name) {
-      var senderEl = document.createElement('div');
-      senderEl.className = 'cc-bubble-sender';
-      senderEl.textContent = msg.sender_name;
-      bubble.appendChild(senderEl);
+    function syncAttachedFile(file) {
+      if (!filePreviewRow || !fileNameText) return;
+      if (!file) {
+        filePreviewRow.hidden = true;
+        fileNameText.textContent = '';
+        return;
+      }
+      fileNameText.textContent = file.name;
+      filePreviewRow.hidden = false;
     }
 
-    if (msg.body) {
-      var bodyEl = document.createElement('div');
-      bodyEl.className = 'cc-bubble-body';
-      bodyEl.textContent = msg.body;
-      bubble.appendChild(bodyEl);
+    if (attachBtn && fileInput) {
+      attachBtn.addEventListener('click', function () { fileInput.click(); });
+      fileInput.addEventListener('change', function () {
+        syncAttachedFile(this.files && this.files[0] ? this.files[0] : null);
+      });
     }
 
-    if (msg.attachment_url) {
-      bubble.appendChild(createAttachmentLink(msg));
+    if (clearFileBtn && fileInput) {
+      clearFileBtn.addEventListener('click', function () {
+        fileInput.value = '';
+        syncAttachedFile(null);
+      });
     }
 
-    var timeEl = document.createElement('div');
-    timeEl.className = 'cc-bubble-time';
-    timeEl.textContent = msg.timestamp || '';
-    bubble.appendChild(timeEl);
-
-    row.appendChild(bubble);
-    streamEl.appendChild(row);
-    lastId = Math.max(lastId, msg.id);
-    streamEl.setAttribute('data-last-id', String(lastId));
-    filterMessages();
-  }
-
-  function syncAttachedFile(file) {
-    if (!filePreviewRow || !fileNameText) return;
-    if (!file) {
-      filePreviewRow.hidden = true;
-      fileNameText.textContent = '';
-      return;
-    }
-    fileNameText.textContent = file.name;
-    filePreviewRow.hidden = false;
-  }
-
-  if (attachBtn && fileInput) {
-    attachBtn.addEventListener('click', function () { fileInput.click(); });
-    fileInput.addEventListener('change', function () {
-      syncAttachedFile(this.files && this.files[0] ? this.files[0] : null);
-    });
-  }
-
-  if (clearFileBtn && fileInput) {
-    clearFileBtn.addEventListener('click', function () {
-      fileInput.value = '';
-      syncAttachedFile(null);
-    });
-  }
-
-  var quickChips = composerForm.querySelectorAll('[data-insert-text]');
-  for (var q = 0; q < quickChips.length; q++) {
-    quickChips[q].addEventListener('click', function () {
-      if (!messageInput) return;
-      var snippet = this.getAttribute('data-insert-text') || '';
-      messageInput.value = messageInput.value ? (messageInput.value.trim() + ' ' + snippet) : snippet;
-      messageInput.focus();
-    });
-  }
-
-  // Initial scroll to bottom
-  scrollToBottom();
-
-  // Async POST Send
-  composerForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (!sendUrl) return;
-    if (errorEl) {
-      errorEl.hidden = true;
-      errorEl.textContent = '';
+    var quickChips = composerForm.querySelectorAll('[data-insert-text]');
+    for (var q = 0; q < quickChips.length; q++) {
+      quickChips[q].addEventListener('click', function () {
+        if (!messageInput) return;
+        var snippet = this.getAttribute('data-insert-text') || '';
+        messageInput.value = messageInput.value ? (messageInput.value.trim() + ' ' + snippet) : snippet;
+        messageInput.focus();
+      });
     }
 
-    var textVal = messageInput ? messageInput.value.trim() : '';
-    var hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
-    if (!textVal && !hasFile) return;
+    scrollToBottom(false);
 
-    var formData = new FormData(composerForm);
-    if (sendBtn) sendBtn.disabled = true;
+    composerForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!sendUrl) return;
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
 
-    fetch(sendUrl, {
-      method: 'POST',
-      headers: {
-        'X-CSRFToken': getCsrfToken(),
-        'X-Requested-With': 'XMLHttpRequest'
-      },
-      body: formData
-    })
-      .then(function (resp) {
-        return resp.json().then(function (data) {
-          return { ok: resp.ok, status: resp.status, data: data };
-        });
+      var textVal = messageInput ? messageInput.value.trim() : '';
+      var hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+      if (!textVal && !hasFile) return;
+
+      var formData = new FormData(composerForm);
+      if (sendBtn) sendBtn.disabled = true;
+
+      fetch(sendUrl, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
       })
-      .then(function (res) {
-        if (!res.ok || !res.data || !res.data.message) {
+        .then(function (resp) {
+          return resp.json().then(function (data) {
+            return { ok: resp.ok, status: resp.status, data: data };
+          });
+        })
+        .then(function (res) {
+          if (!res.ok || !res.data || !res.data.message) {
+            if (errorEl) {
+              errorEl.textContent = (res.data && res.data.error) ? res.data.error : 'Failed to send message.';
+              errorEl.hidden = false;
+            }
+            return;
+          }
+          appendMessageBubble(res.data.message);
+          if (messageInput) messageInput.value = '';
+          if (fileInput) fileInput.value = '';
+          syncAttachedFile(null);
+          scrollToBottom(true);
+        })
+        .catch(function () {
           if (errorEl) {
-            errorEl.textContent = (res.data && res.data.error) ? res.data.error : 'Failed to send message.';
+            errorEl.textContent = 'Network error while sending message.';
             errorEl.hidden = false;
           }
-          return;
+        })
+        .finally(function () {
+          if (sendBtn) sendBtn.disabled = false;
+        });
+    });
+
+    var pollTimer = null;
+    var pollingActive = false;
+    var disposed = false;
+
+    function schedulePoll() {
+      if (pollTimer) clearTimeout(pollTimer);
+      if (disposed || document.hidden || !pollUrl) return;
+      pollTimer = setTimeout(runPoll, 3500);
+    }
+
+    function runPoll() {
+      if (disposed || document.hidden || !pollUrl || pollingActive) return;
+      pollingActive = true;
+      var sep = pollUrl.indexOf('?') === -1 ? '?' : '&';
+      fetch(pollUrl + sep + 'after_id=' + encodeURIComponent(String(lastId)), {
+        method: 'GET',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
+        .then(function (resp) {
+          if (!resp.ok) return null;
+          return resp.json();
+        })
+        .then(function (data) {
+          if (disposed || !data || !Array.isArray(data.messages) || data.messages.length === 0) return;
+          var shouldScroll = isNearBottom();
+          for (var i = 0; i < data.messages.length; i++) {
+            appendMessageBubble(data.messages[i]);
+          }
+          if (shouldScroll) scrollToBottom(true);
+        })
+        .catch(function () {})
+        .finally(function () {
+          pollingActive = false;
+          schedulePoll();
+        });
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        if (pollTimer) {
+          clearTimeout(pollTimer);
+          pollTimer = null;
         }
-        appendMessageBubble(res.data.message);
-        if (messageInput) messageInput.value = '';
-        if (fileInput) fileInput.value = '';
-        syncAttachedFile(null);
-        scrollToBottom();
+      } else {
+        runPoll();
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedulePoll();
+
+    activeCleanup = function () {
+      disposed = true;
+      if (pollTimer) clearTimeout(pollTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
+
+  function bindSlipModal() {
+    var openBtn = document.getElementById('ccOpenSlipBtn') || document.getElementById('pmOpenSlipBtn');
+    var modal = document.getElementById('ccSlipModal') || document.getElementById('pmSlipModal');
+    var closeBtn = document.getElementById('ccCloseSlipBtn') || document.getElementById('pmCloseSlipBtn');
+    var printBtn = document.getElementById('ccPrintSlipBtn') || document.getElementById('pmPrintSlipBtn');
+    if (openBtn && modal) {
+      openBtn.addEventListener('click', function () { modal.hidden = false; });
+    }
+    if (closeBtn && modal) {
+      closeBtn.addEventListener('click', function () { modal.hidden = true; });
+    }
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) modal.hidden = true;
+      });
+    }
+    if (printBtn) {
+      printBtn.addEventListener('click', function () { window.print(); });
+    }
+  }
+
+  function openMobileChatStage() {
+    if (!stageEl || window.innerWidth > 900) return;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        stageEl.classList.add('is-chat-open');
+      });
+    });
+  }
+
+  function switchThread(row) {
+    var href = row.getAttribute('href');
+    if (!href || !chatCardEl) return;
+
+    var isSame = row.classList.contains('is-active');
+    if (isSame && window.innerWidth <= 900 && stageEl) {
+      if (window.history && window.history.pushState) {
+        window.history.pushState({ mobileChatOpen: true }, '', href);
+      }
+      openMobileChatStage();
+      return;
+    }
+
+    fetch(href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.text();
+      })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var nextChat = doc.querySelector('.cc-chat-card');
+        if (!nextChat) throw new Error('Missing chat pane');
+
+        chatCardEl.innerHTML = nextChat.innerHTML;
+
+        var nextModal = doc.getElementById('ccSlipModal') || doc.getElementById('pmSlipModal');
+        var curModal = document.getElementById('ccSlipModal') || document.getElementById('pmSlipModal');
+        if (nextModal && curModal) {
+          curModal.innerHTML = nextModal.innerHTML;
+        }
+
+        var currentRows = stageEl ? stageEl.querySelectorAll('.cc-thread-row, .cc-thread-card') : threadCards;
+        for (var i = 0; i < currentRows.length; i++) {
+          currentRows[i].classList.remove('is-active');
+        }
+        row.classList.add('is-active');
+        var badge = row.querySelector('.cc-unread-badge');
+        if (badge) badge.remove();
+
+        if (window.history && window.history.pushState) {
+          window.history.pushState({ mobileChatOpen: window.innerWidth <= 900 }, '', href);
+        }
+
+        bindActiveChatPane();
+        bindSlipModal();
+
+        openMobileChatStage();
       })
       .catch(function () {
-        if (errorEl) {
-          errorEl.textContent = 'Network error while sending message.';
-          errorEl.hidden = false;
-        }
-      })
-      .finally(function () {
-        if (sendBtn) sendBtn.disabled = false;
-      });
-  });
-
-  // Chained setTimeout Incremental Polling (3500ms)
-  var pollTimer = null;
-  var pollingActive = false;
-
-  function schedulePoll() {
-    if (pollTimer) clearTimeout(pollTimer);
-    if (document.hidden || !pollUrl) return;
-    pollTimer = setTimeout(runPoll, 3500);
-  }
-
-  function runPoll() {
-    if (document.hidden || !pollUrl || pollingActive) return;
-    pollingActive = true;
-    var sep = pollUrl.indexOf('?') === -1 ? '?' : '&';
-    fetch(pollUrl + sep + 'after_id=' + encodeURIComponent(String(lastId)), {
-      method: 'GET',
-      headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    })
-      .then(function (resp) {
-        if (!resp.ok) return null;
-        return resp.json();
-      })
-      .then(function (data) {
-        if (!data || !Array.isArray(data.messages) || data.messages.length === 0) return;
-        var shouldScroll = isNearBottom();
-        for (var i = 0; i < data.messages.length; i++) {
-          appendMessageBubble(data.messages[i]);
-        }
-        if (shouldScroll) scrollToBottom();
-      })
-      .catch(function () {})
-      .finally(function () {
-        pollingActive = false;
-        schedulePoll();
+        window.location.href = href;
       });
   }
 
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      if (pollTimer) {
-        clearTimeout(pollTimer);
-        pollTimer = null;
+  if (stageEl) {
+    stageEl.addEventListener('click', function (e) {
+      var backBtn = e.target.closest('.cc-mobile-back');
+      if (backBtn) {
+        if (window.innerWidth > 900) return;
+        e.preventDefault();
+        stageEl.classList.remove('is-chat-open');
+        var baseUrl = stageEl.getAttribute('data-base-url') || backBtn.getAttribute('href') || window.location.pathname;
+        setTimeout(function () {
+          if (!stageEl.classList.contains('is-chat-open') && window.history && window.history.pushState) {
+            window.history.pushState({ mobileChatOpen: false }, '', baseUrl);
+          }
+        }, 280);
+        return;
       }
-    } else {
-      runPoll();
-    }
+
+      var threadRow = e.target.closest('.cc-thread-row, .cc-thread-card');
+      if (threadRow) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        switchThread(threadRow);
+      }
+    });
+  }
+
+  if (stageEl && stageEl.getAttribute('data-initial-open') === 'true' && window.innerWidth <= 900) {
+    openMobileChatStage();
+  }
+
+  window.addEventListener('popstate', function () {
+    if (!stageEl || window.innerWidth > 900) return;
+    var hasThread = window.location.search.indexOf('thread=') !== -1;
+    if (hasThread) stageEl.classList.add('is-chat-open');
+    else stageEl.classList.remove('is-chat-open');
   });
 
-  schedulePoll();
+  bindActiveChatPane();
 })();

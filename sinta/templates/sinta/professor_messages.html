@@ -8,7 +8,7 @@
 
 {% block content %}
 <div class="cc-shell-inner">
-  <div class="cc-grid">
+  <div class="cc-grid" data-chat-stage data-base-url="{% url 'professor_messages' %}"{% if has_explicit_thread %} data-initial-open="true"{% endif %}>
     <!-- Left Card: Student Threads -->
     <aside class="cc-threads-card" aria-label="Student Threads">
       <div class="cc-threads-head">
@@ -27,28 +27,23 @@
       <div class="cc-threads-list" id="pmThreadsList">
         {% for thread in threads %}
           <a href="{% url 'professor_messages' %}?thread={{ thread.ref_code }}"
-             class="cc-thread-card{% if active_thread and active_thread.id == thread.id %} is-active{% endif %}"
-             data-search="{{ thread.ref_code }} {{ thread.student_name }} {{ thread.student_section }} {{ thread.topic }}">
-            <div class="cc-thread-top">
-              <span class="cc-thread-ref">{{ thread.ref_code }}{% if thread.unread_count %}<span class="cc-unread-badge" aria-label="{{ thread.unread_count }} unread">{{ thread.unread_count }}</span>{% endif %}</span>
-              <span class="ma-status-pill ma-status-pill--{{ thread.chat_status_kind }}">
-                {% if thread.chat_status_kind == 'confirmed' %}
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                  </svg>
-                {% else %}
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                {% endif %}
-                <span>{{ thread.chat_status }}</span>
+             class="cc-thread-row{% if active_thread and active_thread.id == thread.id %} is-active{% endif %}"
+             data-thread-id="{{ thread.id }}"
+             data-search="{{ thread.ref_code }} {{ thread.participant_name }} {{ thread.student_section }} {{ thread.topic }}">
+            <span class="cc-avatar-wrap" aria-hidden="true">
+              <span class="cc-avatar">{{ thread.initials }}</span>
+              <span class="cc-status-dot is-{{ thread.status_dot }}"></span>
+            </span>
+            <span class="cc-thread-body">
+              <span class="cc-thread-top">
+                <span class="cc-thread-name">{{ thread.participant_name }}</span>
+                <span class="cc-thread-right-meta">
+                  <span class="cc-thread-time" data-thread-time>{{ thread.last_msg_time }}</span>
+                  {% if thread.unread_count %}<span class="cc-unread-badge" aria-label="{{ thread.unread_count }} unread">{{ thread.unread_count }}</span>{% endif %}
+                </span>
               </span>
-            </div>
-            <div class="cc-thread-advisor">{{ thread.student_name }}</div>
-            <div class="cc-thread-topic">{% if thread.student_section %}{{ thread.student_section }} &bull; {% endif %}{{ thread.topic }}</div>
-            <div class="cc-thread-date">{{ thread.date|date:"M d, Y" }}</div>
+              <span class="cc-thread-preview" data-thread-preview>{{ thread.last_msg_preview }}</span>
+            </span>
           </a>
         {% empty %}
           <div class="cc-empty-dashed">
@@ -65,11 +60,22 @@
     <!-- Right Card: Active Student Thread & Composer -->
     <section class="cc-chat-card" aria-label="Active Student Thread">
       {% if active_thread %}
-        <div class="cc-chat-header">
-          <div class="cc-chat-header-info">
-            <div class="cc-chat-meta">{{ active_thread.ref_code }} &bull; {{ active_thread.date|date:"D, M d, Y"|upper }} &bull; {{ active_thread.start_time|time:"h:i A" }} &ndash; {{ active_thread.end_time|time:"h:i A" }}</div>
-            <h2 class="cc-chat-advisor">{{ active_thread.student_name }}</h2>
-            <div class="cc-chat-topic">{% if active_thread.student_section %}{{ active_thread.student_section }} &bull; {% endif %}{{ active_thread.topic }}</div>
+        <div class="cc-chat-header cc-chat-reveal">
+          <div class="cc-chat-identity">
+            <a href="{% url 'professor_messages' %}" class="cc-mobile-back" aria-label="Back to threads">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+            </a>
+            <span class="cc-avatar-wrap cc-avatar-wrap--sm" aria-hidden="true">
+              <span class="cc-avatar cc-avatar--sm">{{ active_thread.initials }}</span>
+              <span class="cc-status-dot is-{{ active_thread.status_dot }}"></span>
+            </span>
+            <div class="cc-chat-header-info">
+              <h2 class="cc-chat-advisor">{{ active_thread.participant_name }}</h2>
+              <div class="cc-chat-meta">{{ active_thread.date|date:"D, M d" }} &middot; {{ active_thread.start_time|time:"h:i A" }} &ndash; {{ active_thread.end_time|time:"h:i A" }} &middot; {{ active_thread.chat_status }}</div>
+            </div>
           </div>
 
           <div class="cc-chat-header-actions">
@@ -80,12 +86,13 @@
               </svg>
               <input type="text" id="pmMessageSearch" data-chat-search class="cc-chat-search-input" placeholder="Search in chat..." aria-label="Search messages in current thread" autocomplete="off">
             </div>
-            <button type="button" class="cc-slip-btn" id="pmOpenSlipBtn">View Slip</button>
+            <a href="{% url 'appointment_detail' active_thread.id %}" class="cc-slip-btn">Details</a>
+            <button type="button" class="cc-slip-btn" id="pmOpenSlipBtn">Slip</button>
           </div>
         </div>
 
         <!-- Scrollable Message Stream -->
-        <div class="cc-stream"
+        <div class="cc-stream cc-chat-reveal"
              id="message-stream"
              data-chat-stream
              data-poll-url="{% url 'chat_poll_messages' active_thread.ref_code %}"

@@ -956,6 +956,62 @@ def _validate_chat_payload(body, uploaded):
     return None
 
 
+def _user_initials(user_obj):
+    first = (getattr(user_obj, 'first_name', '') or '').strip()
+    last = (getattr(user_obj, 'last_name', '') or '').strip()
+    if first and last:
+        return f"{first[0]}{last[0]}".upper()
+    name = (user_obj.get_full_name() or getattr(user_obj, 'username', '') or 'U').strip()
+    parts = [p for p in name.split() if p]
+    if len(parts) >= 2:
+        return f"{parts[0][0]}{parts[-1][0]}".upper()
+    return name[:2].upper()
+
+
+def _enrich_chat_threads(threads, viewer, is_student):
+    """Attach Messenger-style participant identity, initials, status dot, and latest preview."""
+    appt_ids = [t.id for t in threads]
+    latest_map = {}
+    if appt_ids:
+        for m in ConsultationMessage.objects.filter(appointment_id__in=appt_ids).order_by('appointment_id', '-created_at', '-id'):
+            if m.appointment_id not in latest_map:
+                latest_map[m.appointment_id] = m
+
+    today = timezone.localdate()
+    for t in threads:
+        other = t.professor if is_student else t.student
+        full_name = (other.get_full_name() or other.username or '').strip()
+        t.participant_name = f"Prof. {full_name}" if is_student else full_name
+        t.initials = _user_initials(other)
+
+        if t.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED] or t.live_session_state == 'Finished' or t.status == Appointment.Status.COMPLETED:
+            t.status_dot = 'muted'
+        elif t.status == Appointment.Status.APPROVED:
+            t.status_dot = 'confirmed'
+        else:
+            t.status_dot = 'pending'
+
+        latest = latest_map.get(t.id)
+        if latest:
+            prefix = "You: " if latest.sender_id == viewer.id else ""
+            raw_text = (latest.body or '').strip() or (latest.attachment_name or 'Attachment')
+            t.last_msg_preview = f"{prefix}{raw_text}"
+            local_dt = timezone.localtime(latest.created_at)
+            if local_dt.date() == today:
+                t.last_msg_time = local_dt.strftime('%I:%M %p').lstrip('0')
+            else:
+                t.last_msg_time = local_dt.strftime('%b %d')
+        else:
+            if is_student:
+                t.last_msg_preview = f"{t.topic} / {t.chat_status}"
+            else:
+                time_str = t.start_time.strftime('%I:%M %p').lstrip('0')
+                date_str = t.date.strftime('%b %d')
+                sec = getattr(t, 'student_section', '')
+                t.last_msg_preview = f"{sec} / {date_str}, {time_str}" if sec else f"{date_str}, {time_str}"
+            t.last_msg_time = t.date.strftime('%b %d')
+
+
 @login_required
 def consultation_chat(request, appointment_id=None):
     if request.user.role != User.Role.STUDENT:
@@ -1012,6 +1068,8 @@ def consultation_chat(request, appointment_id=None):
     for t in threads:
         t.unread_count = unread_map.get(t.id, 0)
 
+    _enrich_chat_threads(threads, request.user, is_student=True)
+
     requested_id = appointment_id or request.GET.get('thread')
     active_thread = None
     target_id = _parse_ref_id(requested_id)
@@ -1056,6 +1114,7 @@ def consultation_chat(request, appointment_id=None):
         'filtered_count': total_count,
         'total_count': total_count,
         'pending_count': pending_count,
+        'has_explicit_thread': bool(requested_id),
     })
 
 
@@ -2500,6 +2559,8 @@ def professor_messages(request, appointment_id=None):
     for t in threads:
         t.unread_count = unread_map.get(t.id, 0)
 
+    _enrich_chat_threads(threads, request.user, is_student=False)
+
     requested_id = appointment_id or request.GET.get('thread')
     active_thread = None
     target_id = _parse_ref_id(requested_id)
@@ -2546,6 +2607,7 @@ def professor_messages(request, appointment_id=None):
         'filtered_count': total_count,
         'total_count': total_count,
         'pending_count': pending_count,
+        'has_explicit_thread': bool(requested_id),
     })
 
 

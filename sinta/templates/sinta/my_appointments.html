@@ -32,13 +32,51 @@
         <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
         <span class="sd-mobile-brand-name">SINTALAAN</span>
       </a>
-      <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="studentSidebar">
+      <div class="sd-mobile-actions">
+        <button type="button" class="sd-theme-btn js-theme-toggle" aria-label="Toggle color theme" aria-pressed="false">
+                    <svg class="sd-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg class="sd-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4"></circle>
+                      <line x1="12" y1="2" x2="12" y2="4"></line>
+                      <line x1="12" y1="20" x2="12" y2="22"></line>
+                      <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+                      <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+                      <line x1="2" y1="12" x2="4" y2="12"></line>
+                      <line x1="20" y1="12" x2="22" y2="12"></line>
+                      <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+                      <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+                    </svg>
+                  </button>
+                  <div class="sd-notify-wrap">
+                    <button type="button" class="sd-bell-btn js-notify-btn" aria-label="Notifications" aria-expanded="false">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                      </svg>
+                      {% if pending_count > 0 %}
+                        <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
+                      {% endif %}
+                    </button>
+                    <div class="sd-notify-panel js-notify-panel" hidden>
+                      <div class="sd-notify-title">Notifications</div>
+                      {% if pending_count > 0 %}
+                        <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
+                      {% else %}
+                        <p class="sd-notify-copy">No new advising alerts right now.</p>
+                      {% endif %}
+                    </div>
+                  </div>
+        <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="studentSidebar">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="3" y1="6" x2="21" y2="6"></line>
           <line x1="3" y1="12" x2="21" y2="12"></line>
           <line x1="3" y1="18" x2="21" y2="18"></line>
         </svg>
       </button>
+      </div>
+    
     </header>
 
     <div class="sd-backdrop" id="sdBackdrop" aria-hidden="true"></div>
@@ -166,7 +204,7 @@
           <span class="sd-topbar-title">Schedule &amp; Consultation Archive</span>
         </div>
         <div class="sd-topbar-right">
-          <button type="button" class="sd-theme-btn" id="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
+          <button type="button" class="sd-theme-btn js-theme-toggle" id="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
             <svg class="sd-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
             </svg>
@@ -183,7 +221,7 @@
             </svg>
           </button>
           <div class="sd-notify-wrap">
-            <button type="button" class="sd-bell-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
+            <button type="button" class="sd-bell-btn js-notify-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -192,7 +230,7 @@
                 <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
               {% endif %}
             </button>
-            <div id="sdNotifyPanel" class="sd-notify-panel" hidden>
+            <div id="sdNotifyPanel" class="sd-notify-panel js-notify-panel" hidden>
               <div class="sd-notify-title">Notifications</div>
               {% if pending_count > 0 %}
                 <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
@@ -700,13 +738,15 @@
   <script>
     (function () {
       /* Theme Toggle */
-      var themeBtn = document.getElementById('theme-toggle-btn');
-      if (themeBtn) {
-        var syncThemeState = function (theme) {
-          themeBtn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
-        };
-        syncThemeState(document.documentElement.getAttribute('data-theme') || 'light');
-        themeBtn.addEventListener('click', function () {
+      var themeBtns = document.querySelectorAll('.js-theme-toggle');
+      function syncThemeState(theme) {
+        for (var i = 0; i < themeBtns.length; i++) {
+          themeBtns[i].setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        }
+      }
+      syncThemeState(document.documentElement.getAttribute('data-theme') || 'light');
+      for (var t = 0; t < themeBtns.length; t++) {
+        themeBtns[t].addEventListener('click', function () {
           var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
           var nextTheme = current === 'dark' ? 'light' : 'dark';
           document.documentElement.setAttribute('data-theme', nextTheme);
@@ -749,22 +789,41 @@
       if (backdrop) backdrop.addEventListener('click', closeDrawer);
 
       /* Notification Bell Popover */
-      var notifyBtn = document.getElementById('sdNotifyBtn');
-      var notifyPanel = document.getElementById('sdNotifyPanel');
-      if (notifyBtn && notifyPanel) {
-        notifyBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var willOpen = notifyPanel.hidden;
-          notifyPanel.hidden = !willOpen;
-          notifyBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        });
-        document.addEventListener('click', function (e) {
-          if (!notifyPanel.hidden && !notifyPanel.contains(e.target) && e.target !== notifyBtn) {
-            notifyPanel.hidden = true;
-            notifyBtn.setAttribute('aria-expanded', 'false');
+      var notifyWraps = document.querySelectorAll('.sd-notify-wrap');
+      function closeAllNotifyPanels(exceptPanel) {
+        for (var i = 0; i < notifyWraps.length; i++) {
+          var b = notifyWraps[i].querySelector('.js-notify-btn');
+          var p = notifyWraps[i].querySelector('.js-notify-panel');
+          if (p && p !== exceptPanel) {
+            p.hidden = true;
+            if (b) b.setAttribute('aria-expanded', 'false');
           }
-        });
+        }
       }
+      for (var n = 0; n < notifyWraps.length; n++) {
+        (function (wrap) {
+          var nBtn = wrap.querySelector('.js-notify-btn');
+          var nPanel = wrap.querySelector('.js-notify-panel');
+          if (!nBtn || !nPanel) return;
+          nBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var willOpen = nPanel.hidden;
+            closeAllNotifyPanels(nPanel);
+            nPanel.hidden = !willOpen;
+            nBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          });
+        })(notifyWraps[n]);
+      }
+      document.addEventListener('click', function (e) {
+        for (var i = 0; i < notifyWraps.length; i++) {
+          var b = notifyWraps[i].querySelector('.js-notify-btn');
+          var p = notifyWraps[i].querySelector('.js-notify-panel');
+          if (p && !p.hidden && !p.contains(e.target) && (!b || !b.contains(e.target))) {
+            p.hidden = true;
+            if (b) b.setAttribute('aria-expanded', 'false');
+          }
+        }
+      });
 
       /* Notification Dismiss */
       var dismissBtns = document.querySelectorAll('.notification-dismiss');
@@ -928,10 +987,7 @@
         if (e.key === 'Escape') {
           closeAllModals();
           if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
-          if (notifyPanel && !notifyPanel.hidden) {
-            notifyPanel.hidden = true;
-            if (notifyBtn) notifyBtn.setAttribute('aria-expanded', 'false');
-          }
+          closeAllNotifyPanels(null);
         }
       });
 
