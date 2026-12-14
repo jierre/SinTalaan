@@ -4,6 +4,7 @@ import math
 import os
 import secrets
 import urllib.error
+import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
@@ -636,6 +637,7 @@ def document_requests(request):
         doc_type = (request.POST.get('document_type') or '').strip()
         custom_title = (request.POST.get('custom_title') or '').strip()
         signatory_id = (request.POST.get('signatory_id') or '').strip()
+        submitted_token = (request.POST.get('submission_token') or '').strip()
 
         if doc_type not in DOCUMENT_TYPE_CHOICES or not signatory_id:
             messages.error(request, 'Select both a document type and a faculty signatory.')
@@ -650,22 +652,61 @@ def document_requests(request):
             messages.error(request, 'Selected faculty signatory was not found.')
             return redirect('document_requests')
 
-        doc_req = DocumentRequest.objects.create(
-            student=request.user,
-            signatory=signatory,
-            document_type=doc_type,
-            custom_title=custom_title if doc_type == 'Other' else '',
-        )
+        normalized_custom_title = custom_title if doc_type == 'Other' else ''
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=request.user.pk)
+
+            session_tokens = list(request.session.get('doc_req_tokens') or [])
+            if not submitted_token or submitted_token not in session_tokens:
+                return redirect('document_requests')
+
+            session_tokens = [tok for tok in session_tokens if tok != submitted_token]
+            request.session['doc_req_tokens'] = session_tokens
+            request.session.modified = True
+
+            recent_cutoff = timezone.now() - timedelta(seconds=15)
+            duplicate_exists = DocumentRequest.objects.filter(
+                student=request.user,
+                signatory=signatory,
+                document_type=doc_type,
+                custom_title=normalized_custom_title,
+                status=DocumentRequest.Status.UNDER_REVIEW,
+                created_at__gte=recent_cutoff,
+            ).exists()
+            if duplicate_exists:
+                return redirect('document_requests')
+
+            doc_req = DocumentRequest.objects.create(
+                student=request.user,
+                signatory=signatory,
+                document_type=doc_type,
+                custom_title=normalized_custom_title,
+            )
+
         messages.success(
             request,
             f"Document request {doc_req.tracking_code} submitted to Prof. {signatory.display_identity}."
         )
         return redirect('document_requests')
 
+    submission_token = uuid.uuid4().hex
+    doc_req_tokens = list(request.session.get('doc_req_tokens') or [])
+    doc_req_tokens.append(submission_token)
+    request.session['doc_req_tokens'] = doc_req_tokens[-10:]
+    request.session.modified = True
+
     doc_requests = list(
         DocumentRequest.objects.filter(student=request.user)
         .select_related('signatory', 'signatory__department')
     )
+    active_requests = [
+        d for d in doc_requests
+        if d.status == DocumentRequest.Status.UNDER_REVIEW
+    ]
+    archived_requests = [
+        d for d in doc_requests
+        if d.status in (DocumentRequest.Status.SIGNED, DocumentRequest.Status.CANCELLED)
+    ]
     professors = (
         User.objects.filter(role=User.Role.PROFESSOR)
         .select_related('department')
@@ -694,10 +735,15 @@ def document_requests(request):
     return render(request, 'sinta/document_requests.html', {
         'doc_requests': doc_requests,
         'requests_count': len(doc_requests),
+        'active_requests': active_requests,
+        'archived_requests': archived_requests,
+        'active_count': len(active_requests),
+        'archive_count': len(archived_requests),
         'professors': professors,
         'document_types': DOCUMENT_TYPE_CHOICES,
         'pending_count': pending_count,
         'next_confirmed': next_confirmed,
+        'submission_token': submission_token,
     })
 
 
@@ -707,15 +753,27 @@ def document_request_download(request, doc_id):
         DocumentRequest.objects.select_related('student', 'signatory', 'signatory__department'),
         id=doc_id,
     )
-    if request.user.id not in (doc_req.student_id, doc_req.signatory_id):
+    is_admin = request.user.role == User.Role.ADMIN or request.user.is_superuser
+    if request.user.id not in (doc_req.student_id, doc_req.signatory_id) and not is_admin:
         return HttpResponseForbidden("Access denied.")
+
+    if request.user.role == User.Role.PROFESSOR:
+        back_url = reverse('professor_documents')
+    elif is_admin:
+        back_url = reverse('admin:index')
+    else:
+        back_url = reverse('document_requests')
+
     if doc_req.status != DocumentRequest.Status.SIGNED:
         messages.error(request, 'This document request is not yet signed.')
-        return redirect('document_requests')
+        return redirect(back_url)
     if doc_req.signed_file:
         filename = doc_req.signed_file.name.rsplit('/', 1)[-1]
         return FileResponse(doc_req.signed_file.open('rb'), as_attachment=True, filename=filename)
-    return render(request, 'sinta/document_request_slip.html', {'doc_req': doc_req})
+    return render(request, 'sinta/document_request_slip.html', {
+        'doc_req': doc_req,
+        'back_url': back_url,
+    })
 
 
 @login_required
@@ -2618,15 +2676,20 @@ def professor_documents(request):
 
     doc_requests = list(
         DocumentRequest.objects.filter(signatory=request.user)
-        .select_related('student', 'signatory')
+        .select_related('student', 'signatory', 'signatory__department')
     )
     for d in doc_requests:
         d.student_name = d.student.display_identity
 
-    pending_docs_count = sum(
-        1 for d in doc_requests
+    active_requests = [
+        d for d in doc_requests
         if d.status == DocumentRequest.Status.UNDER_REVIEW
-    )
+    ]
+    archived_requests = [
+        d for d in doc_requests
+        if d.status in (DocumentRequest.Status.SIGNED, DocumentRequest.Status.CANCELLED)
+    ]
+    pending_docs_count = len(active_requests)
     pending_count = Appointment.objects.filter(
         professor=request.user,
         status__in=[Appointment.Status.PENDING, Appointment.Status.SUGGESTED],
@@ -2635,6 +2698,10 @@ def professor_documents(request):
     return render(request, 'sinta/professor_documents.html', {
         'doc_requests': doc_requests,
         'requests_count': len(doc_requests),
+        'active_requests': active_requests,
+        'archived_requests': archived_requests,
+        'active_count': len(active_requests),
+        'archive_count': len(archived_requests),
         'pending_docs_count': pending_docs_count,
         'pending_count': pending_count,
     })

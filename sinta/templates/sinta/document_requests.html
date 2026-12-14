@@ -276,6 +276,7 @@
 
             <form method="POST" action="{% url 'document_requests' %}" id="documentRequestForm" class="dr-form">
               {% csrf_token %}
+              <input type="hidden" name="submission_token" value="{{ submission_token }}">
               <div class="dr-form-grid">
                 <div class="dr-field">
                   <label for="drDocumentType" class="dr-label">Document Type <span class="dr-req" aria-hidden="true">*</span></label>
@@ -304,61 +305,62 @@
               </div>
 
               <div class="dr-submit-row">
-                <button type="submit" class="dr-submit-btn">
+                <button type="submit" id="drSubmitBtn" class="dr-submit-btn">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                     <polyline points="14 2 14 8 20 8"></polyline>
                     <line x1="12" y1="18" x2="12" y2="12"></line>
                     <line x1="9" y1="15" x2="15" y2="15"></line>
                   </svg>
-                  <span>Submit Request</span>
+                  <span class="dr-submit-label">Submit Request</span>
                 </button>
               </div>
             </form>
           </section>
 
-          <!-- Bottom Card: Document Tracking List -->
-          <section class="dr-card dr-card--list" aria-labelledby="trackingHeading">
+          <!-- Bottom Card: Active Document Requests -->
+          <section id="activeRequestsSection" class="dr-card dr-card--list" aria-labelledby="trackingHeading">
             <div class="dr-list-head">
               <div>
-                <div class="dr-eyebrow">TRACKING</div>
+                <div class="dr-eyebrow">ACTIVE REQUESTS (<span id="drActiveCount">{{ active_count|default:0 }}</span>)</div>
                 <h2 id="trackingHeading" class="dr-list-title">Document Requests</h2>
               </div>
               <span class="dr-count-pill">{{ requests_count|default:0 }} Total</span>
             </div>
 
-            <div class="dr-items-list doc-tracking-list" id="drItemsList" data-default-cap="3">
-              {% for req in doc_requests %}
-                <article class="dr-item-card doc-tracking-item">
+            <div class="ma-filter-row" style="margin-bottom: 16px;">
+              <div class="ma-tabs" role="tablist" aria-label="Filter document requests by status">
+                <button type="button" class="ma-tab is-active" data-tab="all" role="tab" aria-selected="true">All ({{ requests_count|default:0 }})</button>
+                <button type="button" class="ma-tab" data-tab="pending" role="tab" aria-selected="false">Pending ({{ active_count|default:0 }})</button>
+                <button type="button" class="ma-tab" data-tab="signed" role="tab" aria-selected="false">Signed / Ready</button>
+                <button type="button" class="ma-tab" data-tab="cancelled" role="tab" aria-selected="false">Cancelled</button>
+              </div>
+
+              <div class="ma-search-wrap">
+                <svg class="ma-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="drSearchInput" class="ma-search-input" placeholder="Search Ref ID, faculty, document..." aria-label="Search Ref ID, faculty, or document" autocomplete="off">
+              </div>
+            </div>
+
+            <div class="dr-items-list doc-tracking-list" id="drItemsList">
+              {% for req in active_requests %}
+                <article class="dr-item-card doc-tracking-item doc-filter-item"
+                         data-section="active"
+                         data-status="pending"
+                         data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.signatory_name }} {% if req.signatory.department %}{{ req.signatory.department.name }}{% endif %}">
                   <div class="dr-item-meta">
                     <div class="dr-item-meta-left">
                       <span class="dr-tracking-code">{{ req.tracking_code }}</span>
-                      {% if req.status == 'SIGNED' %}
-                        <span class="dr-status-pill dr-status-pill--confirmed">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                          </svg>
-                          <span>Signed / Ready</span>
-                        </span>
-                      {% elif req.status == 'CANCELLED' %}
-                        <span class="dr-status-pill dr-status-pill--muted">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                          </svg>
-                          <span>Cancelled</span>
-                        </span>
-                      {% else %}
-                        <span class="dr-status-pill dr-status-pill--pending">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                          </svg>
-                          <span>Under Review</span>
-                        </span>
-                      {% endif %}
+                      <span class="dr-status-pill dr-status-pill--pending">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span>Under Review</span>
+                      </span>
                     </div>
                     <span class="dr-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
                   </div>
@@ -376,55 +378,120 @@
                     </div>
 
                     <div class="dr-item-actions">
-                      {% if req.status == 'SIGNED' %}
-                        <a href="{% url 'document_request_download' req.id %}" class="dr-outline-btn">
+                      <form method="POST" action="{% url 'cancel_document_request' req.id %}" class="dr-inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="dr-outline-btn dr-outline-btn--cancel">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="15" y1="9" x2="9" y2="15"></line>
+                            <line x1="9" y1="9" x2="15" y2="15"></line>
                           </svg>
-                          <span>{% if req.signed_file %}Download Copy{% else %}View Signed Slip{% endif %}</span>
-                        </a>
-                      {% elif req.status == 'UNDER_REVIEW' %}
-                        <form method="POST" action="{% url 'cancel_document_request' req.id %}" class="dr-inline-form">
-                          {% csrf_token %}
-                          <button type="submit" class="dr-outline-btn dr-outline-btn--cancel">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <span>Cancel Request</span>
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </article>
+              {% endfor %}
+
+              <div id="activeEmptyState" class="ma-dashed-empty" {% if active_requests %}hidden{% endif %}>
+                No active document requests awaiting review.
+              </div>
+            </div>
+          </section>
+
+          <!-- Signed & Closed Archive Box -->
+          <section id="archiveSection" class="ma-archive-card" style="margin-top: 20px;" aria-labelledby="archiveHeading">
+            <button type="button" class="ma-archive-toggle" id="archiveToggleBtn" aria-expanded="false" aria-controls="archiveBody">
+              <div class="ma-archive-left">
+                <div class="ma-archive-tile" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="21 8 21 21 3 21 3 8"></polyline>
+                    <rect x="1" y="3" width="22" height="5"></rect>
+                    <line x1="10" y1="12" x2="14" y2="12"></line>
+                  </svg>
+                </div>
+                <div>
+                  <h2 id="archiveHeading" class="ma-archive-title">Signed &amp; Closed Archive (<span id="drArchiveCount">{{ archive_count|default:0 }}</span>)</h2>
+                  <p class="ma-archive-sub">Signed endorsement slips, declined requests, and closed records.</p>
+                </div>
+              </div>
+
+              <div class="ma-archive-right">
+                <span class="ma-verified-badge">VERIFIED ARCHIVE</span>
+                <svg class="ma-archive-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </button>
+
+            <div id="archiveBody" class="ma-archive-body" hidden>
+              <div class="dr-items-list" id="archiveCardsList">
+                {% for req in archived_requests %}
+                  <article class="dr-item-card doc-tracking-item doc-filter-item"
+                           data-section="archive"
+                           data-status="{% if req.status == 'SIGNED' %}signed{% else %}cancelled{% endif %}"
+                           data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.signatory_name }} {% if req.signatory.department %}{{ req.signatory.department.name }}{% endif %}">
+                    <div class="dr-item-meta">
+                      <div class="dr-item-meta-left">
+                        <span class="dr-tracking-code">{{ req.tracking_code }}</span>
+                        {% if req.status == 'SIGNED' %}
+                          <span class="dr-status-pill dr-status-pill--confirmed">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <span>Signed / Ready</span>
+                          </span>
+                        {% else %}
+                          <span class="dr-status-pill dr-status-pill--muted">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <circle cx="12" cy="12" r="10"></circle>
                               <line x1="15" y1="9" x2="9" y2="15"></line>
                               <line x1="9" y1="9" x2="15" y2="15"></line>
                             </svg>
-                            <span>Cancel Request</span>
-                          </button>
-                        </form>
-                      {% else %}
-                        <span class="dr-closed-note">Closed</span>
-                      {% endif %}
+                            <span>Cancelled</span>
+                          </span>
+                        {% endif %}
+                      </div>
+                      <span class="dr-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
                     </div>
-                  </div>
-                </article>
-              {% empty %}
-                <div class="dr-empty-box">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                  </svg>
-                  <p class="dr-empty-copy">No document requests submitted yet.</p>
+
+                    <h3 class="dr-item-title">{{ req.document_title }}</h3>
+
+                    <div class="dr-item-footer">
+                      <div class="dr-item-signatory">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                          <circle cx="8.5" cy="7" r="4"></circle>
+                          <polyline points="17 11 19 13 23 9"></polyline>
+                        </svg>
+                        <span>Signatory: {{ req.signatory_name }}</span>
+                      </div>
+
+                      <div class="dr-item-actions">
+                        {% if req.status == 'SIGNED' %}
+                          <a href="{% url 'document_request_download' req.id %}" class="dr-outline-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                              <polyline points="7 10 12 15 17 10"></polyline>
+                              <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>{% if req.signed_file %}Download Copy{% else %}View / Print Slip{% endif %}</span>
+                          </a>
+                        {% else %}
+                          <span class="dr-closed-note">Closed</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </article>
+                {% endfor %}
+
+                <div id="archiveEmptyState" class="ma-dashed-empty" {% if archived_requests %}hidden{% endif %}>
+                  No signed or closed document records found.
                 </div>
-              {% endfor %}
-            </div>
-            {% if doc_requests %}
-              <div class="doc-see-more-wrap" id="drSeeMoreWrap" hidden>
-                <button type="button" class="doc-see-more-btn" id="drSeeMoreBtn" aria-expanded="false">
-                  <span class="doc-see-more-label">See more</span>
-                  <svg class="doc-see-more-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </button>
               </div>
-            {% endif %}
+            </div>
           </section>
         </div>
 
@@ -560,103 +627,127 @@
         docTypeSelect.addEventListener('change', syncCustomTitleField);
       }
 
-      /* Document List Viewport-Aware Overflow + See More Toggle */
-      var seeMoreWrap = document.getElementById('drSeeMoreWrap');
-      var seeMoreBtn = document.getElementById('drSeeMoreBtn');
-      var itemsList = document.getElementById('drItemsList');
-      if (seeMoreWrap && seeMoreBtn && itemsList) {
-        var docItems = Array.prototype.slice.call(itemsList.querySelectorAll('.doc-tracking-item'));
-        var defaultCap = parseInt(itemsList.getAttribute('data-default-cap'), 10) || 3;
-        var isListExpanded = false;
+      /* Single-Submit Lock */
+      var docForm = document.getElementById('documentRequestForm');
+      var submitBtn = document.getElementById('drSubmitBtn');
+      var submitLabel = submitBtn ? submitBtn.querySelector('.dr-submit-label') : null;
+      var originalSubmitText = submitLabel ? submitLabel.textContent : 'Submit Request';
 
-        var applyCollapsedDocLayout = function () {
-          if (isListExpanded || !docItems.length) return;
-          var isMobile = window.innerWidth <= 900;
+      function resetSubmitLock() {
+        if (!docForm || !submitBtn) return;
+        docForm.dataset.submitting = 'false';
+        submitBtn.disabled = false;
+        submitBtn.removeAttribute('aria-busy');
+        if (submitLabel) submitLabel.textContent = originalSubmitText;
+      }
 
-          itemsList.classList.remove('is-expanded');
-          itemsList.style.maxHeight = '';
-          itemsList.style.overflowY = '';
-          itemsList.style.paddingRight = '';
-
-          for (var i = 0; i < docItems.length; i++) {
-            docItems[i].hidden = false;
+      if (docForm && submitBtn) {
+        docForm.addEventListener('submit', function (e) {
+          if (docForm.dataset.submitting === 'true') {
+            e.preventDefault();
+            return;
           }
-
-          var visibleCount = Math.min(docItems.length, defaultCap);
-          for (var j = visibleCount; j < docItems.length; j++) {
-            docItems[j].hidden = true;
-          }
-
-          if (!isMobile) {
-            while (visibleCount > 1) {
-              seeMoreWrap.hidden = !(visibleCount < docItems.length);
-              if (document.documentElement.scrollHeight <= window.innerHeight) {
-                break;
-              }
-              visibleCount -= 1;
-              docItems[visibleCount].hidden = true;
-            }
-          }
-
-          var hiddenCount = docItems.length - visibleCount;
-          if (hiddenCount > 0) {
-            seeMoreWrap.hidden = false;
-            seeMoreBtn.setAttribute('aria-expanded', 'false');
-            seeMoreBtn.classList.remove('is-expanded');
-            var label = seeMoreBtn.querySelector('.doc-see-more-label');
-            if (label) label.textContent = 'See more (' + hiddenCount + ')';
-          } else {
-            seeMoreWrap.hidden = true;
-          }
-        };
-
-        var expandDocList = function () {
-          isListExpanded = true;
-          for (var i = 0; i < docItems.length; i++) {
-            docItems[i].hidden = false;
-          }
-          itemsList.classList.add('is-expanded');
-          if (window.innerWidth > 900) {
-            var listRect = itemsList.getBoundingClientRect();
-            var footer = document.querySelector('.sd-footer');
-            var footerH = footer ? footer.getBoundingClientRect().height : 56;
-            var offset = Math.max(220, Math.ceil(listRect.top + 56 + 48 + footerH));
-            itemsList.style.maxHeight = 'calc(100dvh - ' + offset + 'px)';
-            itemsList.style.overflowY = 'auto';
-            itemsList.style.paddingRight = '4px';
-          } else {
-            itemsList.style.maxHeight = '';
-            itemsList.style.overflowY = '';
-            itemsList.style.paddingRight = '';
-          }
-          seeMoreBtn.setAttribute('aria-expanded', 'true');
-          seeMoreBtn.classList.add('is-expanded');
-          var label = seeMoreBtn.querySelector('.doc-see-more-label');
-          if (label) label.textContent = 'Show less';
-        };
-
-        seeMoreBtn.addEventListener('click', function () {
-          if (isListExpanded) {
-            isListExpanded = false;
-            applyCollapsedDocLayout();
-          } else {
-            expandDocList();
-          }
+          docForm.dataset.submitting = 'true';
+          submitBtn.disabled = true;
+          submitBtn.setAttribute('aria-busy', 'true');
+          if (submitLabel) submitLabel.textContent = 'Submitting...';
         });
 
-        if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', applyCollapsedDocLayout);
-        } else {
-          applyCollapsedDocLayout();
-        }
+        window.addEventListener('pageshow', resetSubmitLock);
+      }
 
-        var drResizeTimer = null;
-        window.addEventListener('resize', function () {
-          if (isListExpanded) return;
-          if (drResizeTimer) clearTimeout(drResizeTimer);
-          drResizeTimer = setTimeout(applyCollapsedDocLayout, 80);
+      /* Archive Collapse Toggle + Filter & Search Auto-Expand */
+      var archiveToggleBtn = document.getElementById('archiveToggleBtn');
+      var archiveBody = document.getElementById('archiveBody');
+      var userToggledArchive = false;
+      var archiveExpandedOnAll = false;
+
+      function setArchiveExpanded(expanded) {
+        if (!archiveToggleBtn || !archiveBody) return;
+        archiveBody.hidden = !expanded;
+        archiveToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        archiveToggleBtn.classList.toggle('is-open', expanded);
+      }
+
+      if (archiveToggleBtn && archiveBody) {
+        archiveToggleBtn.addEventListener('click', function () {
+          userToggledArchive = true;
+          archiveExpandedOnAll = archiveBody.hidden;
+          setArchiveExpanded(archiveExpandedOnAll);
         });
       }
+
+      var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.ma-tab'));
+      var searchInput = document.getElementById('drSearchInput');
+      var activeSection = document.getElementById('activeRequestsSection');
+      var archiveSection = document.getElementById('archiveSection');
+      var activeEmpty = document.getElementById('activeEmptyState');
+      var archiveEmpty = document.getElementById('archiveEmptyState');
+      var activeCountEl = document.getElementById('drActiveCount');
+      var archiveCountEl = document.getElementById('drArchiveCount');
+      var filterItems = Array.prototype.slice.call(document.querySelectorAll('.doc-filter-item'));
+      var activeTab = 'all';
+
+      function applyFilters() {
+        var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+
+        var showActiveSec = (activeTab === 'all' || activeTab === 'pending');
+        var showArchiveSec = (activeTab === 'all' || activeTab === 'signed' || activeTab === 'cancelled');
+
+        if (activeSection) activeSection.hidden = !showActiveSec;
+        if (archiveSection) archiveSection.hidden = !showArchiveSec;
+
+        var visibleActive = 0;
+        var visibleArchive = 0;
+
+        filterItems.forEach(function (item) {
+          var sec = item.getAttribute('data-section');
+          var status = item.getAttribute('data-status');
+          var hay = (item.getAttribute('data-search') || '').toLowerCase();
+
+          var tabMatch = (activeTab === 'all') || (status === activeTab);
+          var qMatch = !q || hay.indexOf(q) !== -1;
+          var show = tabMatch && qMatch;
+          item.hidden = !show;
+
+          if (show) {
+            if (sec === 'active') visibleActive++;
+            else if (sec === 'archive') visibleArchive++;
+          }
+        });
+
+        if (activeTab === 'signed' || activeTab === 'cancelled') {
+          setArchiveExpanded(true);
+        } else if (q && visibleArchive > 0) {
+          setArchiveExpanded(true);
+        } else {
+          setArchiveExpanded(userToggledArchive ? archiveExpandedOnAll : false);
+        }
+
+        if (activeCountEl) activeCountEl.textContent = String(visibleActive);
+        if (archiveCountEl) archiveCountEl.textContent = String(visibleArchive);
+        if (activeEmpty) activeEmpty.hidden = visibleActive > 0;
+        if (archiveEmpty) archiveEmpty.hidden = visibleArchive > 0;
+      }
+
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          tabBtns.forEach(function (b) {
+            b.classList.remove('is-active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          this.classList.add('is-active');
+          this.setAttribute('aria-selected', 'true');
+          activeTab = this.getAttribute('data-tab') || 'all';
+          applyFilters();
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+      }
+
+      applyFilters();
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {

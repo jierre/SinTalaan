@@ -7,43 +7,50 @@
 
 {% block content %}
 <div class="dr-inner">
-  <section class="dr-card" aria-labelledby="profDocsHeading">
+  <!-- Active Requests Card -->
+  <section id="activeRequestsSection" class="dr-card" aria-labelledby="profDocsHeading">
     <div class="pd-card-head">
       <div>
-        <div class="dr-eyebrow">CLEARANCE QUEUE</div>
+        <div class="dr-eyebrow">ACTIVE REQUESTS (<span id="pdActiveCount">{{ active_count|default:0 }}</span>)</div>
         <h1 id="profDocsHeading" class="pd-heading">Document Clearances</h1>
         <p class="dr-subtitle">Review and sign off student endorsement and clearance requests.</p>
       </div>
       <span class="pd-pending-pill">{{ pending_docs_count|default:0 }} Pending</span>
     </div>
 
-    <div class="pd-items-list doc-tracking-list" id="pdItemsList" data-default-cap="4">
-      {% for req in doc_requests %}
-        <article class="pd-item-card doc-tracking-item">
+    <div class="ma-filter-row" style="margin-bottom: 16px;">
+      <div class="ma-tabs" role="tablist" aria-label="Filter document clearances by status">
+        <button type="button" class="ma-tab is-active" data-tab="all" role="tab" aria-selected="true">All ({{ requests_count|default:0 }})</button>
+        <button type="button" class="ma-tab" data-tab="pending" role="tab" aria-selected="false">Pending ({{ active_count|default:0 }})</button>
+        <button type="button" class="ma-tab" data-tab="signed" role="tab" aria-selected="false">Signed / Ready</button>
+        <button type="button" class="ma-tab" data-tab="cancelled" role="tab" aria-selected="false">Declined / Cancelled</button>
+      </div>
+
+      <div class="ma-search-wrap">
+        <svg class="ma-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="pdSearchInput" class="ma-search-input" placeholder="Search Ref ID, student, document..." aria-label="Search Ref ID, student, or document" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="pd-items-list doc-tracking-list" id="pdItemsList">
+      {% for req in active_requests %}
+        <article class="pd-item-card doc-tracking-item doc-filter-item"
+                 data-section="active"
+                 data-status="pending"
+                 data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.student_name }} {{ req.signatory_name }}">
           <div class="pd-item-left">
             <div class="pd-item-meta">
               <span class="dr-tracking-code">{{ req.tracking_code }}</span>
-              {% if req.status == 'SIGNED' %}
-                <span class="dr-status-pill dr-status-pill--confirmed">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                  </svg>
-                  <span>Ready for Pickup</span>
-                </span>
-              {% elif req.status == 'CANCELLED' %}
-                <span class="dr-status-pill dr-status-pill--muted">
-                  <span>Cancelled</span>
-                </span>
-              {% else %}
-                <span class="dr-status-pill dr-status-pill--pending">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                  <span>Under Review</span>
-                </span>
-              {% endif %}
+              <span class="dr-status-pill dr-status-pill--pending">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>Under Review</span>
+              </span>
               <span class="pd-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
             </div>
 
@@ -70,56 +77,125 @@
           </div>
 
           <div class="pd-item-actions">
-            {% if req.status == 'UNDER_REVIEW' %}
-              <form method="POST" action="{% url 'update_document_request_status' req.id 'sign' %}" class="dr-inline-form pd-action-form">
-                {% csrf_token %}
-                <button type="submit" class="pd-sign-btn">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                  </svg>
-                  <span>Mark Ready for Pickup</span>
-                </button>
-              </form>
-              <form method="POST" action="{% url 'update_document_request_status' req.id 'cancel' %}" class="dr-inline-form pd-action-form">
-                {% csrf_token %}
-                <button type="submit" class="pd-outline-btn">Decline</button>
-              </form>
-            {% elif req.status == 'SIGNED' %}
-              <a href="{% url 'document_request_download' req.id %}" class="pd-outline-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <polyline points="9 15 11 17 15 13"></polyline>
+            <form method="POST" action="{% url 'update_document_request_status' req.id 'sign' %}" class="dr-inline-form pd-action-form">
+              {% csrf_token %}
+              <button type="submit" class="pd-sign-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
                 </svg>
-                <span>View Signed Slip</span>
-              </a>
-            {% else %}
-              <span class="dr-closed-note">Closed</span>
-            {% endif %}
+                <span>Mark Ready for Pickup</span>
+              </button>
+            </form>
+            <form method="POST" action="{% url 'update_document_request_status' req.id 'cancel' %}" class="dr-inline-form pd-action-form">
+              {% csrf_token %}
+              <button type="submit" class="pd-outline-btn">Decline</button>
+            </form>
           </div>
         </article>
-      {% empty %}
-        <div class="dr-empty-box">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <polyline points="9 15 11 17 15 13"></polyline>
-          </svg>
-          <p class="dr-empty-copy">No document sign-off requests in queue.</p>
-        </div>
       {% endfor %}
-    </div>
-    {% if doc_requests %}
-      <div class="doc-see-more-wrap" id="pdSeeMoreWrap" hidden>
-        <button type="button" class="doc-see-more-btn" id="pdSeeMoreBtn" aria-expanded="false">
-          <span class="doc-see-more-label">See more</span>
-          <svg class="doc-see-more-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
+
+      <div id="activeEmptyState" class="ma-dashed-empty" {% if active_requests %}hidden{% endif %}>
+        No active document sign-off requests in queue.
       </div>
-    {% endif %}
+    </div>
+  </section>
+
+  <!-- Signed & Closed Archive Box -->
+  <section id="archiveSection" class="ma-archive-card" style="margin-top: 20px;" aria-labelledby="archiveHeading">
+    <button type="button" class="ma-archive-toggle" id="archiveToggleBtn" aria-expanded="false" aria-controls="archiveBody">
+      <div class="ma-archive-left">
+        <div class="ma-archive-tile" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="21 8 21 21 3 21 3 8"></polyline>
+            <rect x="1" y="3" width="22" height="5"></rect>
+            <line x1="10" y1="12" x2="14" y2="12"></line>
+          </svg>
+        </div>
+        <div>
+          <h2 id="archiveHeading" class="ma-archive-title">Signed &amp; Closed Archive (<span id="pdArchiveCount">{{ archive_count|default:0 }}</span>)</h2>
+          <p class="ma-archive-sub">Signed endorsement slips, declined requests, and closed records.</p>
+        </div>
+      </div>
+
+      <div class="ma-archive-right">
+        <span class="ma-verified-badge">VERIFIED ARCHIVE</span>
+        <svg class="ma-archive-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </div>
+    </button>
+
+    <div id="archiveBody" class="ma-archive-body" hidden>
+      <div class="pd-items-list" id="archiveCardsList">
+        {% for req in archived_requests %}
+          <article class="pd-item-card doc-tracking-item doc-filter-item"
+                   data-section="archive"
+                   data-status="{% if req.status == 'SIGNED' %}signed{% else %}cancelled{% endif %}"
+                   data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.student_name }} {{ req.signatory_name }}">
+            <div class="pd-item-left">
+              <div class="pd-item-meta">
+                <span class="dr-tracking-code">{{ req.tracking_code }}</span>
+                {% if req.status == 'SIGNED' %}
+                  <span class="dr-status-pill dr-status-pill--confirmed">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                    <span>Ready for Pickup</span>
+                  </span>
+                {% else %}
+                  <span class="dr-status-pill dr-status-pill--muted">
+                    <span>Cancelled</span>
+                  </span>
+                {% endif %}
+                <span class="pd-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
+              </div>
+
+              <h2 class="pd-item-title">{{ req.document_title }}</h2>
+
+              <div class="pd-item-people">
+                <span class="pd-person-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                  <span>{{ req.student_name }}</span>
+                </span>
+                <span class="pd-person-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                    <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                    <path d="M2 2l7.586 7.586"></path>
+                    <circle cx="11" cy="11" r="2"></circle>
+                  </svg>
+                  <span>Signatory: {{ req.signatory_name }}</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="pd-item-actions">
+              {% if req.status == 'SIGNED' %}
+                <a href="{% url 'document_request_download' req.id %}" class="pd-outline-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <polyline points="9 15 11 17 15 13"></polyline>
+                  </svg>
+                  <span>{% if req.signed_file %}Download Copy{% else %}View / Print Slip{% endif %}</span>
+                </a>
+              {% else %}
+                <span class="dr-closed-note">Closed</span>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+
+        <div id="archiveEmptyState" class="ma-dashed-empty" {% if archived_requests %}hidden{% endif %}>
+          No signed or closed document records found.
+        </div>
+      </div>
+    </div>
   </section>
 </div>
 {% endblock %}
@@ -127,102 +203,97 @@
 {% block extra_scripts %}
 <script>
   (function () {
-    var seeMoreWrap = document.getElementById('pdSeeMoreWrap');
-    var seeMoreBtn = document.getElementById('pdSeeMoreBtn');
-    var itemsList = document.getElementById('pdItemsList');
-    if (!seeMoreWrap || !seeMoreBtn || !itemsList) return;
+    var archiveToggleBtn = document.getElementById('archiveToggleBtn');
+    var archiveBody = document.getElementById('archiveBody');
+    var userToggledArchive = false;
+    var archiveExpandedOnAll = false;
 
-    var docItems = Array.prototype.slice.call(itemsList.querySelectorAll('.doc-tracking-item'));
-    var defaultCap = parseInt(itemsList.getAttribute('data-default-cap'), 10) || 4;
-    var isListExpanded = false;
+    function setArchiveExpanded(expanded) {
+      if (!archiveToggleBtn || !archiveBody) return;
+      archiveBody.hidden = !expanded;
+      archiveToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      archiveToggleBtn.classList.toggle('is-open', expanded);
+    }
 
-    function applyCollapsedDocLayout() {
-      if (isListExpanded || !docItems.length) return;
-      var isMobile = window.innerWidth <= 900;
+    if (archiveToggleBtn && archiveBody) {
+      archiveToggleBtn.addEventListener('click', function () {
+        userToggledArchive = true;
+        archiveExpandedOnAll = archiveBody.hidden;
+        setArchiveExpanded(archiveExpandedOnAll);
+      });
+    }
 
-      itemsList.classList.remove('is-expanded');
-      itemsList.style.maxHeight = '';
-      itemsList.style.overflowY = '';
-      itemsList.style.paddingRight = '';
+    var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.ma-tab'));
+    var searchInput = document.getElementById('pdSearchInput');
+    var activeSection = document.getElementById('activeRequestsSection');
+    var archiveSection = document.getElementById('archiveSection');
+    var activeEmpty = document.getElementById('activeEmptyState');
+    var archiveEmpty = document.getElementById('archiveEmptyState');
+    var activeCountEl = document.getElementById('pdActiveCount');
+    var archiveCountEl = document.getElementById('pdArchiveCount');
+    var filterItems = Array.prototype.slice.call(document.querySelectorAll('.doc-filter-item'));
+    var activeTab = 'all';
 
-      for (var i = 0; i < docItems.length; i++) {
-        docItems[i].hidden = false;
-      }
+    function applyFilters() {
+      var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
 
-      var visibleCount = Math.min(docItems.length, defaultCap);
-      for (var j = visibleCount; j < docItems.length; j++) {
-        docItems[j].hidden = true;
-      }
+      var showActiveSec = (activeTab === 'all' || activeTab === 'pending');
+      var showArchiveSec = (activeTab === 'all' || activeTab === 'signed' || activeTab === 'cancelled');
 
-      if (!isMobile) {
-        while (visibleCount > 1) {
-          seeMoreWrap.hidden = !(visibleCount < docItems.length);
-          if (document.documentElement.scrollHeight <= window.innerHeight) {
-            break;
-          }
-          visibleCount -= 1;
-          docItems[visibleCount].hidden = true;
+      if (activeSection) activeSection.hidden = !showActiveSec;
+      if (archiveSection) archiveSection.hidden = !showArchiveSec;
+
+      var visibleActive = 0;
+      var visibleArchive = 0;
+
+      filterItems.forEach(function (item) {
+        var sec = item.getAttribute('data-section');
+        var status = item.getAttribute('data-status');
+        var hay = (item.getAttribute('data-search') || '').toLowerCase();
+
+        var tabMatch = (activeTab === 'all') || (status === activeTab);
+        var qMatch = !q || hay.indexOf(q) !== -1;
+        var show = tabMatch && qMatch;
+        item.hidden = !show;
+
+        if (show) {
+          if (sec === 'active') visibleActive++;
+          else if (sec === 'archive') visibleArchive++;
         }
+      });
+
+      if (activeTab === 'signed' || activeTab === 'cancelled') {
+        setArchiveExpanded(true);
+      } else if (q && visibleArchive > 0) {
+        setArchiveExpanded(true);
+      } else {
+        setArchiveExpanded(userToggledArchive ? archiveExpandedOnAll : false);
       }
 
-      var hiddenCount = docItems.length - visibleCount;
-      if (hiddenCount > 0) {
-        seeMoreWrap.hidden = false;
-        seeMoreBtn.setAttribute('aria-expanded', 'false');
-        seeMoreBtn.classList.remove('is-expanded');
-        var label = seeMoreBtn.querySelector('.doc-see-more-label');
-        if (label) label.textContent = 'See more (' + hiddenCount + ')';
-      } else {
-        seeMoreWrap.hidden = true;
-      }
+      if (activeCountEl) activeCountEl.textContent = String(visibleActive);
+      if (archiveCountEl) archiveCountEl.textContent = String(visibleArchive);
+      if (activeEmpty) activeEmpty.hidden = visibleActive > 0;
+      if (archiveEmpty) archiveEmpty.hidden = visibleArchive > 0;
     }
 
-    function expandDocList() {
-      isListExpanded = true;
-      for (var i = 0; i < docItems.length; i++) {
-        docItems[i].hidden = false;
-      }
-      itemsList.classList.add('is-expanded');
-      if (window.innerWidth > 900) {
-        var listRect = itemsList.getBoundingClientRect();
-        var footer = document.querySelector('.sd-footer');
-        var footerH = footer ? footer.getBoundingClientRect().height : 56;
-        var offset = Math.max(220, Math.ceil(listRect.top + 56 + 48 + footerH));
-        itemsList.style.maxHeight = 'calc(100dvh - ' + offset + 'px)';
-        itemsList.style.overflowY = 'auto';
-        itemsList.style.paddingRight = '4px';
-      } else {
-        itemsList.style.maxHeight = '';
-        itemsList.style.overflowY = '';
-        itemsList.style.paddingRight = '';
-      }
-      seeMoreBtn.setAttribute('aria-expanded', 'true');
-      seeMoreBtn.classList.add('is-expanded');
-      var label = seeMoreBtn.querySelector('.doc-see-more-label');
-      if (label) label.textContent = 'Show less';
-    }
-
-    seeMoreBtn.addEventListener('click', function () {
-      if (isListExpanded) {
-        isListExpanded = false;
-        applyCollapsedDocLayout();
-      } else {
-        expandDocList();
-      }
+    tabBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        tabBtns.forEach(function (b) {
+          b.classList.remove('is-active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        this.classList.add('is-active');
+        this.setAttribute('aria-selected', 'true');
+        activeTab = this.getAttribute('data-tab') || 'all';
+        applyFilters();
+      });
     });
 
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', applyCollapsedDocLayout);
-    } else {
-      applyCollapsedDocLayout();
+    if (searchInput) {
+      searchInput.addEventListener('input', applyFilters);
     }
 
-    var pdResizeTimer = null;
-    window.addEventListener('resize', function () {
-      if (isListExpanded) return;
-      if (pdResizeTimer) clearTimeout(pdResizeTimer);
-      pdResizeTimer = setTimeout(applyCollapsedDocLayout, 80);
-    });
+    applyFilters();
   })();
 </script>
 {% endblock %}

@@ -116,13 +116,13 @@
     </div>
 
     <div class="auth-field-group">
-      <label for="email" class="auth-field-label">University Email</label>
+      <label for="email" class="auth-field-label">Email</label>
       <input type="email"
              id="email"
              name="email"
              class="auth-field-input"
              value="{{ request.POST.email|default:'' }}"
-             placeholder="student@iskolarngbayan.pup.edu.ph"
+             placeholder="juandelacruz@gmail.com"
              required
              autocomplete="email">
       {% if form.email.errors %}
