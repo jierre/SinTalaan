@@ -1,21 +1,49 @@
-{% extends 'sinta/base.html' %}
 {% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SinTalaan - PUP Advising Hub{% endblock %}</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Noto+Sans+Tagalog&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}auth-unified-body{% endblock %}">
+  <main class="{% block main_container_class %}auth-unified-container{% endblock %}">
+    {% if messages %}
+      <div class="notification-stack" aria-live="polite">
+        {% for message in messages %}
+          <div class="notification-banner" data-level="{{ message.tags }}">
+            <div class="notification-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </div>
+            <p class="notification-text">{{ message }}</p>
+            <button type="button" class="notification-dismiss">Dismiss</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
 
-{% block title %}SinTalaan - PUP Consultation Portal{% endblock %}
-
-{% block extra_head %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Noto+Sans+Tagalog&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-{% endblock %}
-
-{% block body_class %}auth-unified-body{% endblock %}
-
-{% block auth_header %}{% endblock %}
-
-{% block main_container_class %}auth-unified-container{% endblock %}
-
-{% block content %}
 <div class="auth-unified-page{% if form.errors or messages %} has-auth-errors{% endif %}">
   <!-- Left Section (1fr): Full-Height Deep Maroon Canvas -->
   <section class="auth-maroon-stage" aria-label="SinTalaan PUP Heritage Stage">
@@ -676,4 +704,16 @@
   })();
 </script>
 {% block auth_scripts %}{% endblock %}
-{% endblock %}
+  <script>
+    (function () {
+      document.querySelectorAll('.notification-dismiss').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var banner = this.closest('.notification-banner');
+          if (banner) banner.remove();
+        });
+      });
+    })();
+  </script>
+  </main>
+</body>
+</html>
