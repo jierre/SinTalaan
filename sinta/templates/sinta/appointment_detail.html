@@ -1,286 +1,758 @@
-{% extends 'sinta/base.html' %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ ref_id }} &mdash; Consultation Details &mdash; SINTALAAN by PUP</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+</head>
+<body class="sd-body">
 
-{% block title %}Consultation Detail - SinTalaan{% endblock %}
+  <div class="sd-shell{% if request.user.role == 'PROFESSOR' %} pf-shell{% endif %}" id="portalShell">
+    <!-- Mobile Top Header (<= 900px) -->
+    <header class="sd-mobile-header" aria-label="Mobile Navigation">
+      <a href="{% url 'home' %}" class="sd-mobile-brand">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+        <span class="sd-mobile-brand-name">SINTALAAN</span>
+      </a>
+      <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="portalSidebar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </header>
 
-{% block content %}
-<!-- Top Back Navigation Link -->
-<div class="detail-nav-bar mb-3">
-  {% if is_student %}
-    <a href="{% url 'student_dashboard' %}" class="back-link">
-      <span aria-hidden="true">&larr;</span> Back to My Appointments
-    </a>
-  {% else %}
-    <a href="{% url 'professor_dashboard' %}" class="back-link">
-      <span aria-hidden="true">&larr;</span> Back to Booking Requests
-    </a>
-  {% endif %}
-</div>
+    <div class="sd-backdrop" id="sdBackdrop" aria-hidden="true"></div>
 
-<!-- Page Header with Live Status Pill -->
-<div class="page-header">
-  <div class="page-header-left">
-    <div class="eyebrow">CONSULTATION RECORD</div>
-    <div class="header-accent-rule" aria-hidden="true"></div>
-    <h1 class="page-header-title">{{ other_party_title }}</h1>
-    <p class="page-header-subtitle">
-      {% if is_student %}
-        Consultation scheduled with your professor.
-      {% else %}
-        Student consultation request and schedule record.
-      {% endif %}
-    </p>
-  </div>
-  <div class="page-header-status">
-    {% if appointment.live_session_state == 'Ongoing' %}
-      <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
-    {% elif appointment.live_session_state == 'Finished' %}
-      <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
-    {% elif appointment.status == 'APPROVED' %}
-      <span class="status-pill status-approved"><span class="status-dot"></span> Approved</span>
-    {% elif appointment.status == 'SUGGESTED' %}
-      <span class="status-pill status-suggested"><span class="status-dot"></span> Counter-Suggested</span>
-    {% elif appointment.status == 'PENDING' %}
-      <span class="status-pill status-pending"><span class="status-dot"></span> Pending</span>
-    {% elif appointment.status == 'CANCELLED' %}
-      <span class="status-pill status-cancelled"><span class="status-dot"></span> Cancelled</span>
-    {% elif appointment.status == 'DECLINED' %}
-      <span class="status-pill status-declined"><span class="status-dot"></span> Declined</span>
-    {% endif %}
-  </div>
-</div>
-
-<!-- 2-Column Responsive Detail Layout -->
-<div class="appointment-detail-grid">
-  <!-- Left Column: Consultation Details Card (.surface-flat) -->
-  <div class="surface-flat detail-left-card" style="padding: 22px;">
-    <div class="card-header-clean" style="display: flex; align-items: center; justify-content: space-between;">
-      <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0;">Consultation Details</h2>
-      {% if appointment.slot %}
-        <span class="badge-slot">Posted Slot</span>
-      {% else %}
-        <span class="badge-custom">Custom Request</span>
-      {% endif %}
-    </div>
-
-    <!-- Clean Hairline Metadata Rows -->
-    <div class="detail-hairline-rows">
-      <div class="hairline-meta-row">
-        <span class="meta-label">Request Type</span>
-        <div class="meta-value">
-          {% if appointment.slot %}
-            <span class="badge-slot">Posted Slot</span>
-          {% else %}
-            <span class="badge-custom">Custom Request</span>
-          {% endif %}
-        </div>
-      </div>
-
-      <div class="hairline-meta-row">
-        <span class="meta-label">Date &amp; Time Window</span>
-        <div class="meta-value tabular-nums" style="text-align: right;">
-          <div class="fw-semibold" style="color: var(--text-primary);">{{ appointment.date|date:"l, F d, Y" }}</div>
-          <div style="color: var(--text-secondary);">{{ appointment.start_time|time:"g:i A" }} – {{ appointment.end_time|time:"g:i A" }}</div>
-          {% if appointment.slot %}
-            <div class="muted text-xs mt-1">Slot Window: {{ appointment.slot.start_time|time:"g:i A" }} – {{ appointment.slot.end_time|time:"g:i A" }}</div>
-          {% endif %}
-        </div>
-      </div>
-
-      <div class="hairline-meta-row">
-        <span class="meta-label">Location / Room / Link</span>
-        <div class="meta-value">
-          {% if appointment.display_location %}
-            <span class="location-tag-soft">
-              <svg class="icon-inline" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              {{ appointment.display_location }}
+    <!-- Left Deep Maroon Sidebar -->
+    <aside class="sd-sidebar{% if request.user.role == 'PROFESSOR' %} pf-sidebar{% endif %}" id="portalSidebar" aria-label="Portal Navigation">
+      <div class="sd-sidebar-top">
+        <div class="sd-brand-row">
+          <a href="{% url 'home' %}" class="sd-brand">
+            <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+            <span class="sd-brand-text">
+              <span class="sd-brand-name">SINTALAAN</span>
+              <span class="sd-brand-sub">PUP Advising Hub</span>
             </span>
-          {% else %}
-            <span class="muted" style="font-size: 0.8125rem;">To be specified / assigned</span>
-          {% endif %}
+          </a>
+          <button type="button" class="sd-sidebar-close" id="sdSidebarClose" aria-label="Close navigation menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
-      </div>
 
-      <div class="hairline-meta-row">
-        <span class="meta-label">Participant</span>
-        <div class="meta-value" style="text-align: right;">
-          {% if is_student %}
-            <div class="fw-semibold" style="color: var(--text-primary);">Prof. {{ appointment.professor.display_identity }}</div>
-            <div class="text-xs muted">{{ appointment.professor.department.name|default:"PUP Faculty Department" }}</div>
-            <div class="text-xs muted tabular-nums">Faculty ID: {{ appointment.professor.university_id|default:"N/A" }}</div>
-          {% else %}
-            <div class="fw-semibold" style="color: var(--text-primary);">{{ appointment.student.display_identity }}</div>
-            <div class="text-xs muted">Section: {{ appointment.student.section|default:"N/A" }}</div>
-            <div class="text-xs muted tabular-nums">Student Number: {{ appointment.student.university_id|default:"N/A" }}</div>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-
-    <!-- Counter-Suggested Schedule Banner (if proposed) -->
-    {% if appointment.status == 'SUGGESTED' %}
-      <div class="surface-tint" style="margin-top: 18px; padding: 14px 16px; border-left: 3px solid var(--gold-primary);">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
-          <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--yellow-text);">Counter-Suggested Schedule</span>
-          <span class="text-xs muted">Awaiting student response</span>
-        </div>
-        <div class="tabular-nums fw-semibold" style="font-size: 0.9rem; color: var(--text-primary);">
-          {{ appointment.date|date:"l, F d, Y" }} &middot; {{ appointment.start_time|time:"g:i A" }} – {{ appointment.end_time|time:"g:i A" }}
-        </div>
-        {% if appointment.location %}
-          <div class="text-xs mt-1" style="color: var(--text-secondary);">
-            Location: <strong>{{ appointment.location }}</strong>
+        <div class="sd-role-row">
+          <span class="sd-role-label">ROLE</span>
+          <div class="sd-role-badges">
+            {% if request.user.role == 'PROFESSOR' %}
+              <span class="sd-role-badge">PROFESSOR</span>
+              {% if is_faculty_admin %}
+                <span class="sd-role-badge sd-role-badge--admin">ADMIN</span>
+              {% endif %}
+            {% else %}
+              <span class="sd-role-badge">STUDENT</span>
+            {% endif %}
           </div>
-        {% endif %}
-      </div>
-    {% endif %}
-
-    <!-- Purpose & Notes Block -->
-    <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #F0F2F5;">
-      <span class="meta-label">Purpose &amp; Consultation Notes</span>
-      <div class="surface-tint" style="margin-top: 8px; padding: 14px; font-size: 0.85rem; line-height: 1.55; color: var(--text-primary); white-space: pre-wrap; word-break: break-word;">
-        {{ appointment.purpose }}
-      </div>
-    </div>
-  </div>
-
-  <!-- Right Column: Actions & Status Card (.surface-tint) -->
-  <div class="surface-tint detail-right-card" style="padding: 22px;">
-    <div class="card-header-clean">
-      <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0;">Actions &amp; Status</h2>
-    </div>
-
-    <div class="action-card-content">
-      <!-- Live Status Summary Box inside surface-flat -->
-      <div class="surface-flat" style="padding: 14px 16px; margin-bottom: 18px;">
-        <div class="text-xs muted" style="font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Current Record Status</div>
-        <div style="display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
-          <span class="badge badge-{{ appointment.status }}">{{ appointment.get_status_display }}</span>
-          {% if appointment.live_session_state == 'Ongoing' %}
-            <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
-          {% elif appointment.live_session_state == 'Finished' %}
-            <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
-          {% endif %}
         </div>
-      </div>
 
-      <!-- STUDENT ACTIONS -->
-      {% if is_student %}
-        {% if appointment.status == 'SUGGESTED' and appointment.live_session_state != 'Finished' %}
-          <div class="action-block mb-3">
-            <p class="text-xs muted mb-3">Your professor has proposed a counter-schedule. Review and accept or decline below:</p>
-            <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'accept' %}" class="mb-2">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" class="btn btn-approve btn-block">Accept Suggested Time</button>
-            </form>
-            <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'decline' %}" onsubmit="return confirm('Are you sure you want to decline this suggested time?');">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" class="btn btn-danger-subtle btn-block">Decline Suggestion</button>
-            </form>
-          </div>
-        {% elif appointment.status == 'PENDING' or appointment.status == 'APPROVED' %}
-          {% if appointment.live_session_state != 'Finished' %}
-            <div class="action-block mb-3">
-              <form method="POST" action="{% url 'cancel_appointment' appointment.id %}" onsubmit="return confirm('Are you sure you want to cancel this consultation request?');">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button type="submit" class="btn btn-danger-subtle btn-block">Cancel Request</button>
-              </form>
+        <nav class="sd-nav" aria-label="Portal Sections">
+          {% if request.user.role == 'PROFESSOR' %}
+            <div class="sd-nav-group">
+              <div class="sd-nav-group-label">SCHEDULING</div>
+              <a href="{% url 'professor_dashboard' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                  <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                  <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+                </svg>
+                <span>Dashboard</span>
+              </a>
+              <a href="{% url 'professor_calendar' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span>Consultation Calendar</span>
+              </a>
+              <a href="{% url 'professor_availability' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>Manage Availability</span>
+              </a>
+            </div>
+
+            <div class="sd-nav-group">
+              <div class="sd-nav-group-label">ADVISING</div>
+              <a href="{% url 'professor_requests' %}" class="sd-nav-link is-active" aria-current="page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+                <span>Consultation Requests</span>
+              </a>
+              <a href="{% url 'professor_messages' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span>Student Messages</span>
+              </a>
+              <a href="{% url 'professor_documents' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Document Clearances</span>
+              </a>
+            </div>
+          {% else %}
+            <div class="sd-nav-group">
+              <div class="sd-nav-group-label">SCHEDULING</div>
+              <a href="{% url 'student_dashboard' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                  <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                  <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+                </svg>
+                <span>Dashboard</span>
+              </a>
+              <a href="{% url 'student_book' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span>Book Consultation</span>
+              </a>
+              <a href="{% url 'my_appointments' %}" class="sd-nav-link is-active" aria-current="page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+                <span>My Appointments</span>
+              </a>
+            </div>
+
+            <div class="sd-nav-group">
+              <div class="sd-nav-group-label">ADVISING</div>
+              <a href="{% url 'consultation_chat' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span>Consultation Chat</span>
+              </a>
+              <a href="{% url 'document_requests' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Document Requests</span>
+              </a>
             </div>
           {% endif %}
-        {% endif %}
-      {% endif %}
 
-      <!-- PROFESSOR ACTIONS -->
-      {% if is_professor %}
-        {% if appointment.status == 'PENDING' and appointment.live_session_state != 'Finished' %}
-          <div class="action-block mb-3">
-            <!-- Approve & Set Location Form -->
-            <form method="POST" action="{% url 'update_appointment_status' appointment.id 'approve' %}" class="mb-3">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <div class="form-group mb-2">
-                <label for="detail_location_input" class="form-label text-xs fw-semibold">Meeting Location / Room / Link</label>
-                <input type="text" id="detail_location_input" name="location" value="{% if appointment.location %}{{ appointment.location }}{% elif appointment.slot and appointment.slot.location %}{{ appointment.slot.location }}{% endif %}" placeholder="e.g. Room 304 / MS Teams Link" class="form-control" required style="height: 36px; background: #ffffff;">
-              </div>
-              <button type="submit" class="btn btn-approve btn-block">Approve &amp; Set Location</button>
-            </form>
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">PORTAL</div>
+            <a href="{% url 'home' %}#about" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>About Sintalaan</span>
+            </a>
+            <a href="{% url 'help_center' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Help Center</span>
+            </a>
+          </div>
 
-            <!-- Counter-Suggest Schedule Dropdown/Form -->
-            <details class="suggest-details-card mb-3" style="background: #ffffff; border: 1px solid #EAECF0;">
-              <summary class="btn btn-suggest btn-block">Counter-Suggest Schedule</summary>
-              <div class="suggest-form-body mt-3" style="padding: 12px;">
-                <form method="POST" action="{% url 'update_appointment_status' appointment.id 'suggest' %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                  <div class="form-group mb-2">
-                    <label class="form-label text-xs">Counter-Timeframe ({{ appointment.date|date:"M d, Y" }})</label>
-                    <div class="time-range-inputs">
-                      <input type="time" name="start_time" value="{{ appointment.start_time|time:'H:i' }}" required class="form-control" style="height: 32px;">
-                      <span class="range-sep">&ndash;</span>
-                      <input type="time" name="end_time" value="{{ appointment.end_time|time:'H:i' }}" required class="form-control" style="height: 32px;">
-                    </div>
-                  </div>
-                  <div class="form-group mb-3">
-                    <label for="id_suggest_room" class="form-label text-xs">Meeting Location / Link (Optional)</label>
-                    <input type="text" id="id_suggest_room" name="location" value="{% if appointment.location %}{{ appointment.location }}{% elif appointment.slot and appointment.slot.location %}{{ appointment.slot.location }}{% endif %}" placeholder="e.g. Room 304 / MS Teams" class="form-control" style="height: 32px;">
-                  </div>
-                  <button type="submit" class="btn btn-primary btn-block">Send Counter-Suggestion</button>
-                </form>
-              </div>
-            </details>
+          {% if request.user.role == 'PROFESSOR' and is_faculty_admin %}
+            <div class="sd-nav-group">
+              <div class="sd-nav-group-label">ADMINISTRATION</div>
+              <a href="{% url 'professor_admin_access' %}" class="sd-nav-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  <polyline points="9 12 11 14 15 10"></polyline>
+                </svg>
+                <span>Admin Access</span>
+                <span class="sd-nav-admin-tag">ADMIN</span>
+              </a>
+            </div>
+          {% endif %}
+        </nav>
+      </div>
 
-            <!-- Decline Consultation Form -->
-            <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" onsubmit="return confirm('Decline this student consultation request?');">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" class="btn btn-danger-subtle btn-block">Decline</button>
-            </form>
-          </div>
-        {% elif appointment.status == 'SUGGESTED' and appointment.live_session_state != 'Finished' %}
-          <div class="action-block mb-3">
-            <p class="text-xs muted mb-3">Counter-offer proposed. Awaiting student decision.</p>
-            <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline request?');">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" class="btn btn-danger-subtle btn-block">Decline &amp; Withdraw Offer</button>
-            </form>
-          </div>
-        {% elif appointment.status == 'APPROVED' and appointment.live_session_state != 'Finished' %}
-          <div class="action-block mb-3">
-            <p class="text-xs muted mb-3">This consultation is confirmed on your calendar.</p>
-            <form method="POST" action="{% url 'update_appointment_status' appointment.id 'cancel' %}" onsubmit="return confirm('Are you sure you want to cancel this approved consultation?');">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" class="btn btn-danger-subtle btn-block">Cancel Consultation</button>
-            </form>
-          </div>
-        {% endif %}
-      {% endif %}
-
-      <!-- READ-ONLY ARCHIVE SUMMARY -->
-      {% if appointment.live_session_state == 'Finished' or appointment.status == 'CANCELLED' or appointment.status == 'DECLINED' %}
-        <div class="surface-flat" style="padding: 14px 16px;">
-          <div style="margin-bottom: 6px;">
-            <span class="archive-summary-badge">Archived Record</span>
-          </div>
-          <p class="archive-summary-text text-sm" style="font-size: 0.8125rem; line-height: 1.45; margin: 0;">
-            {% if appointment.live_session_state == 'Finished' %}
-              This consultation session has concluded and is archived in consultation history.
-            {% elif appointment.status == 'CANCELLED' %}
-              This consultation was cancelled and is archived in consultation history.
-            {% elif appointment.status == 'DECLINED' %}
-              This consultation request was declined and is archived in consultation history.
+      <div class="sd-account-footer">
+        <div class="sd-account-row" title="{{ request.user.display_identity }}">
+          <span class="sd-avatar" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span>
+          <div class="sd-account-meta">
+            {% if request.user.role == 'PROFESSOR' %}
+              <div class="sd-account-name">Prof. {{ request.user.get_full_name|default:request.user.username }}</div>
+              <div class="sd-account-sub">{% if request.user.department %}{{ request.user.department.name }}{% else %}{{ request.user.university_id|default:"Faculty" }}{% endif %}</div>
+            {% else %}
+              <div class="sd-account-name">{{ request.user.last_name|default:request.user.username }}</div>
+              <div class="sd-account-sub">{{ request.user.section|default:"Student" }}{% if request.user.university_id %} &bull; {{ request.user.university_id }}{% endif %}</div>
             {% endif %}
-          </p>
-          <div class="text-xs muted" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #F0F2F5;">
-            <div>Created: <span class="tabular-nums">{{ appointment.created_at|date:"M d, Y · g:i A" }}</span></div>
-            <div>Consultation Date: <span class="tabular-nums">{{ appointment.date|date:"M d, Y" }}</span></div>
           </div>
         </div>
+        <div class="sd-account-actions">
+          <a href="{% url 'forgot_password' %}" class="sd-footer-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>Password</span>
+          </a>
+          <a href="{% url 'logout' %}" class="sd-footer-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            <span>Sign Out</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="sd-workspace">
+      <!-- Top Maroon Header Bar -->
+      <header class="sd-topbar">
+        <div class="sd-topbar-brand">
+          <span class="sd-topbar-eyebrow">APPOINTMENT RECORD</span>
+          <span class="sd-topbar-title">Consultation Details &amp; Reference Slip</span>
+        </div>
+        <div class="sd-topbar-right">
+          <button type="button" class="sd-theme-btn" id="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
+            <svg class="sd-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="sd-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="4"></line>
+              <line x1="12" y1="20" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+              <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4" y2="12"></line>
+              <line x1="20" y1="12" x2="22" y2="12"></line>
+              <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+              <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+            </svg>
+          </button>
+          <div class="sd-notify-wrap">
+            <button type="button" class="sd-bell-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+            </button>
+            <div class="sd-notify-panel" id="sdNotifyPanel" role="region" aria-label="Notifications" hidden>
+              <div class="sd-notify-head">Consultation Alerts</div>
+              <p class="sd-notify-copy">Viewing record {{ ref_id }} ({{ status_label }}).</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="notification-stack" aria-live="polite">
+          {% for message in messages %}
+            <div class="notification-banner" data-level="{{ message.tags }}">
+              <div class="notification-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
+              <p class="notification-text">{{ message }}</p>
+              <button type="button" class="notification-dismiss">Dismiss</button>
+            </div>
+          {% endfor %}
+        </div>
       {% endif %}
+
+      <main class="sd-main">
+        <div class="slip-inner">
+          <!-- Top Breadcrumb & Print Bar -->
+          <div class="slip-nav-bar">
+            <a href="{{ back_url }}" class="slip-back-link">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              <span>{{ back_label }}</span>
+            </a>
+
+            <button type="button" class="slip-print-btn" onclick="window.print()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              <span>Print Reference Slip</span>
+            </button>
+          </div>
+
+          <!-- Primary Reference Slip Card -->
+          <section class="slip-card" aria-labelledby="adTopicHeading">
+            <div class="slip-meta-row">
+              <div class="slip-meta-left">
+                <span class="slip-ref-id">{{ ref_id }}</span>
+
+                <span class="ma-status-pill ma-status-pill--{% if status_kind == 'confirmed' or status_kind == 'completed' %}confirmed{% elif status_kind == 'cancelled' %}muted{% else %}pending{% endif %}">
+                  {% if status_kind == 'confirmed' or status_kind == 'completed' %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                  {% elif status_kind == 'cancelled' %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="15" y1="9" x2="9" y2="15"></line>
+                      <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                  {% else %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                  {% endif %}
+                  <span>{{ status_label }}</span>
+                </span>
+
+                <span class="slip-modality-pill">
+                  <span class="slip-modality-dot {% if is_online %}is-online{% else %}is-inperson{% endif %}" aria-hidden="true"></span>
+                  <span>{% if is_online %}Online{% else %}In-Person{% endif %}</span>
+                </span>
+              </div>
+
+              <div class="slip-schedule-stamp">
+                {{ appointment.date|date:"D, M d, Y"|upper }} &middot; {{ time_window }}
+              </div>
+            </div>
+
+            <h1 class="slip-topic-heading" id="adTopicHeading">{{ topic }}</h1>
+
+            <div class="slip-details-strip">
+              <div class="slip-strip-col">
+                <div class="slip-strip-label">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <polyline points="17 11 19 13 23 9"></polyline>
+                  </svg>
+                  <span>FACULTY ADVISOR</span>
+                </div>
+                <div class="slip-strip-val">Prof. {{ appointment.professor.display_identity }}</div>
+                <div class="slip-strip-sub">{{ appointment.professor.department.name|default:"PUP Faculty Department" }}</div>
+              </div>
+
+              <div class="slip-strip-col">
+                <div class="slip-strip-label">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                  <span>STUDENT LEAD</span>
+                </div>
+                <div class="slip-strip-val">{{ appointment.student.get_full_name|default:appointment.student.username }}</div>
+                <div class="slip-strip-sub">{% if appointment.student.section %}{{ appointment.student.section }}{% endif %}{% if appointment.student.section and appointment.student.university_id %} &middot; {% endif %}{% if appointment.student.university_id %}{{ appointment.student.university_id }}{% endif %}</div>
+              </div>
+
+              <div class="slip-strip-col">
+                <div class="slip-strip-label">
+                  {% if is_online %}
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                    </svg>
+                  {% else %}
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                  {% endif %}
+                  <span>VENUE / LINK</span>
+                </div>
+                <div class="slip-strip-val">{{ loc_display }}</div>
+                <div class="slip-strip-sub">{% if appointment.slot %}Posted Slot Window{% else %}Custom Request{% endif %}</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Two-Column Detail Grid -->
+          <div class="slip-detail-grid">
+            <!-- Left Column -->
+            <div class="slip-col-left">
+              <!-- Card A: Agenda, Notes & Files -->
+              <section class="slip-card" aria-labelledby="adNotesHeading">
+                <div class="slip-eyebrow">SESSION BRIEF</div>
+                <h2 class="slip-card-title" id="adNotesHeading">Preparation Notes &amp; Attachments</h2>
+
+                <div class="slip-notes-panel">
+                  {% if notes %}
+                    {{ notes }}
+                  {% else %}
+                    <span class="slip-muted-copy">No preparation notes submitted.</span>
+                  {% endif %}
+                </div>
+
+                <div class="slip-attachments-wrap">
+                  {% if attachments %}
+                    {% for file in attachments %}
+                      <a href="{{ file.url }}" class="slip-file-row">
+                        <span class="slip-file-left">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                          </svg>
+                          <span>{{ file.name }}</span>
+                        </span>
+                        <span class="slip-file-dl">Download</span>
+                      </a>
+                    {% endfor %}
+                  {% else %}
+                    <p class="slip-muted-copy">No files attached.</p>
+                  {% endif %}
+                </div>
+              </section>
+
+              <!-- Card B: Attendance Roster -->
+              <section class="slip-card" aria-labelledby="adRosterHeading">
+                <div class="slip-eyebrow">ATTENDANCE ROSTER ({{ roster|length }})</div>
+                <h2 class="slip-card-title" id="adRosterHeading">Registered Members</h2>
+
+                <div class="slip-roster-list">
+                  {% for member in roster %}
+                    <div class="slip-roster-row">
+                      <div>
+                        <div class="slip-roster-name">{{ member.name }}</div>
+                        <div class="slip-roster-id">{{ member.student_id }}</div>
+                      </div>
+                      <span class="slip-role-tag {% if member.role_label == 'Lead' %}is-lead{% endif %}">{{ member.role_label }}</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              </section>
+            </div>
+
+            <!-- Right Column -->
+            <div class="slip-col-right">
+              <!-- Card C: Role-Aware Actions -->
+              <section class="slip-card slip-actions-card" aria-labelledby="adActionsHeading">
+                <div class="slip-eyebrow">ACTIONS</div>
+                <h2 class="slip-card-title" id="adActionsHeading">Consultation Controls</h2>
+
+                <a href="{{ chat_url }}" class="slip-chat-btn">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <span>Open Consultation Chat</span>
+                </a>
+
+                <div class="slip-action-stack">
+                  {% if is_student %}
+                    {% if appointment.status == 'SUGGESTED' and appointment.live_session_state != 'Finished' %}
+                      <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'accept' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="slip-action-btn slip-action-btn--maroon">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                          </svg>
+                          <span>Accept Suggested Time</span>
+                        </button>
+                      </form>
+                      <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="slip-action-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="15" y1="9" x2="9" y2="15"></line>
+                            <line x1="9" y1="9" x2="15" y2="15"></line>
+                          </svg>
+                          <span>Decline Suggestion</span>
+                        </button>
+                      </form>
+                    {% elif appointment.status == 'PENDING' or appointment.status == 'APPROVED' %}
+                      {% if appointment.live_session_state != 'Finished' %}
+                        <a href="{% url 'student_book' %}?advisor={{ appointment.professor_id }}" class="slip-action-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                          </svg>
+                          <span>Request Reschedule</span>
+                        </a>
+                        <form method="POST" action="{% url 'cancel_appointment' appointment.id %}" onsubmit="return confirm('Cancel this consultation appointment?');">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button type="submit" class="slip-action-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="10"></circle>
+                              <line x1="15" y1="9" x2="9" y2="15"></line>
+                              <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                            <span>Cancel Appointment</span>
+                          </button>
+                        </form>
+                      {% endif %}
+                    {% endif %}
+                  {% endif %}
+
+                  {% if is_professor %}
+                    {% if appointment.status == 'PENDING' and appointment.live_session_state != 'Finished' %}
+                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'approve' %}" class="slip-inline-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <label for="adLocationInput" class="slip-field-label">Room / Meeting Link</label>
+                        <input type="text" id="adLocationInput" name="location" class="slip-input" value="{{ appointment.display_location }}" placeholder="Main Bldg. Rm. S-304 or Meet URL" required>
+                        <button type="submit" class="slip-action-btn slip-action-btn--maroon">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                          </svg>
+                          <span>Confirm Schedule</span>
+                        </button>
+                      </form>
+
+                      <details class="slip-suggest-box">
+                        <summary class="slip-action-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                          </svg>
+                          <span>Propose Reschedule</span>
+                        </summary>
+                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'suggest' %}" class="slip-suggest-form">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <label class="slip-field-label">Date &amp; Time</label>
+                          <input type="date" name="date" value="{{ appointment.date|date:'Y-m-d' }}" class="slip-input" required>
+                          <div class="slip-time-pair">
+                            <input type="time" name="start_time" value="{{ appointment.start_time|time:'H:i' }}" class="slip-input" required>
+                            <input type="time" name="end_time" value="{{ appointment.end_time|time:'H:i' }}" class="slip-input" required>
+                          </div>
+                          <input type="text" name="location" value="{{ appointment.display_location }}" placeholder="Location / Link (optional)" class="slip-input">
+                          <button type="submit" class="slip-action-btn slip-action-btn--maroon">Send Proposal</button>
+                        </form>
+                      </details>
+
+                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" onsubmit="return confirm('Decline this consultation request?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="slip-action-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="15" y1="9" x2="9" y2="15"></line>
+                            <line x1="9" y1="9" x2="15" y2="15"></line>
+                          </svg>
+                          <span>Decline</span>
+                        </button>
+                      </form>
+                    {% elif appointment.status == 'APPROVED' %}
+                      {% if appointment.live_session_state != 'Finished' %}
+                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'complete' %}">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button type="submit" class="slip-action-btn slip-action-btn--maroon">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <span>Mark Completed</span>
+                          </button>
+                        </form>
+                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'cancel' %}" onsubmit="return confirm('Cancel this confirmed consultation?');">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button type="submit" class="slip-action-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="10"></circle>
+                              <line x1="15" y1="9" x2="9" y2="15"></line>
+                              <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                            <span>Cancel Consultation</span>
+                          </button>
+                        </form>
+                      {% endif %}
+                    {% elif appointment.status == 'SUGGESTED' and appointment.live_session_state != 'Finished' %}
+                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline request?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="slip-action-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="15" y1="9" x2="9" y2="15"></line>
+                            <line x1="9" y1="9" x2="15" y2="15"></line>
+                          </svg>
+                          <span>Decline &amp; Withdraw Offer</span>
+                        </button>
+                      </form>
+                    {% endif %}
+                  {% endif %}
+                </div>
+              </section>
+
+              <!-- Card D: Status History -->
+              <section class="slip-card" aria-labelledby="adTimelineHeading">
+                <div class="slip-eyebrow">TIMELINE</div>
+                <h2 class="slip-card-title" id="adTimelineHeading">Status Log</h2>
+
+                <div class="slip-timeline">
+                  <div class="slip-timeline-item">
+                    <span class="slip-tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <div class="slip-tl-title">Request Created</div>
+                      <div class="slip-tl-time">{{ appointment.created_at|date:"M d, Y, h:i A" }}</div>
+                    </div>
+                  </div>
+                  <div class="slip-timeline-item">
+                    <span class="slip-tl-dot is-active" aria-hidden="true"></span>
+                    <div>
+                      <div class="slip-tl-title">Current Status: {{ status_label }}</div>
+                      <div class="slip-tl-time">{{ appointment.get_status_display }}</div>
+                    </div>
+                  </div>
+                  <div class="slip-timeline-item">
+                    <span class="slip-tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <div class="slip-tl-title">Scheduled Session</div>
+                      <div class="slip-tl-time">{{ appointment.date|date:"M d, Y" }} &middot; {{ time_window }}</div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-Anchored Footer -->
+        <footer class="sd-footer">
+          <span>Sintalaan &bull; Polytechnic University of the Philippines, Sta. Mesa</span>
+          <div class="sd-footer-links">
+            <a href="{% url 'home' %}#about">About</a>
+            <a href="{% url 'help_center' %}">Help Center</a>
+            <span>AY 2026&ndash;2027</span>
+          </div>
+        </footer>
+      </main>
     </div>
   </div>
-</div>
-{% endblock %}
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle-btn');
+      function syncThemeAria(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+      }
+      syncThemeAria(document.documentElement.getAttribute('data-theme') || 'light');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          var next = cur === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('sinta-theme', next); } catch (e) {}
+          syncThemeAria(next);
+        });
+      }
+
+      var toggleBtn = document.getElementById('sdSidebarToggle');
+      var closeBtn = document.getElementById('sdSidebarClose');
+      var sidebar = document.getElementById('portalSidebar');
+      var backdrop = document.getElementById('sdBackdrop');
+      function openDrawer() {
+        if (sidebar) sidebar.classList.add('is-open');
+        if (backdrop) backdrop.classList.add('is-open');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+      }
+      function closeDrawer() {
+        if (sidebar) sidebar.classList.remove('is-open');
+        if (backdrop) backdrop.classList.remove('is-open');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (toggleBtn) toggleBtn.addEventListener('click', openDrawer);
+      if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+      if (backdrop) backdrop.addEventListener('click', closeDrawer);
+
+      var notifyBtn = document.getElementById('sdNotifyBtn');
+      var notifyPanel = document.getElementById('sdNotifyPanel');
+      if (notifyBtn && notifyPanel) {
+        notifyBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = notifyPanel.hidden;
+          notifyPanel.hidden = !next;
+          notifyBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (e) {
+          if (!notifyPanel.hidden && !notifyPanel.contains(e.target) && e.target !== notifyBtn) {
+            notifyPanel.hidden = true;
+            notifyBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      document.querySelectorAll('.notification-dismiss').forEach(function (d) {
+        d.addEventListener('click', function () {
+          var b = this.closest('.notification-banner');
+          if (b) b.remove();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

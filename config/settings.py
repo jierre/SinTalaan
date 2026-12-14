@@ -63,6 +63,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'sinta.context_processors.portal_roles',
             ],
         },
     },
@@ -119,6 +120,30 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# Optional Supabase Storage (django-storages S3 backend) when configured via env
+SUPABASE_S3_BUCKET = os.environ.get('SUPABASE_S3_BUCKET') or os.environ.get('AWS_STORAGE_BUCKET_NAME', '')
+SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL') or os.environ.get('AWS_S3_ENDPOINT_URL', '')
+if SUPABASE_S3_BUCKET and SUPABASE_S3_ENDPOINT_URL:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': {
+                'bucket_name': SUPABASE_S3_BUCKET,
+                'endpoint_url': SUPABASE_S3_ENDPOINT_URL,
+                'access_key': os.environ.get('SUPABASE_S3_ACCESS_KEY_ID') or os.environ.get('AWS_ACCESS_KEY_ID', ''),
+                'secret_key': os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY') or os.environ.get('AWS_SECRET_ACCESS_KEY', ''),
+                'region_name': os.environ.get('SUPABASE_S3_REGION', 'ap-southeast-1'),
+                'default_acl': None,
+                'querystring_auth': True,
+            },
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
 
 
 # Email

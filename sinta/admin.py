@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import User, AvailabilitySlot, Appointment, Department
+from .models import User, AvailabilitySlot, Appointment, Department, ConsultationMessage, DocumentRequest
 
 
 @admin.register(Department)
@@ -12,14 +12,14 @@ class DepartmentAdmin(admin.ModelAdmin):
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'university_id', 'email', 'first_name', 'last_name', 'role', 'department', 'section', 'is_staff')
-    list_filter = ('role', 'department', 'is_staff', 'is_active', 'section')
+    list_display = ('username', 'university_id', 'email', 'first_name', 'last_name', 'role', 'department', 'section', 'is_faculty_admin', 'is_staff')
+    list_filter = ('role', 'department', 'is_faculty_admin', 'is_staff', 'is_active', 'section')
     search_fields = ('username', 'university_id', 'first_name', 'last_name', 'email')
     fieldsets = UserAdmin.fieldsets + (
-        ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section')}),
+        ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section', 'default_room', 'is_faculty_admin')}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section')}),
+        ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section', 'default_room', 'is_faculty_admin')}),
     )
 
 
@@ -56,3 +56,17 @@ class AppointmentAdmin(admin.ModelAdmin):
         'location',
         'purpose',
     )
+
+
+@admin.register(ConsultationMessage)
+class ConsultationMessageAdmin(admin.ModelAdmin):
+    list_display = ('appointment', 'sender', 'attachment_name', 'created_at')
+    list_filter = ('created_at',)
+    search_fields = ('body', 'attachment_name', 'sender__username')
+
+
+@admin.register(DocumentRequest)
+class DocumentRequestAdmin(admin.ModelAdmin):
+    list_display = ('tracking_code', 'student', 'signatory', 'document_title', 'status', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('student__username', 'signatory__username', 'document_type', 'custom_title')

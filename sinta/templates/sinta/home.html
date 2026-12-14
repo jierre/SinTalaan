@@ -4,262 +4,528 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SinTalaan - PUP Consultation Portal</title>
+  <title>SINTALAAN by PUP — Academic Advising Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+  <script>document.documentElement.classList.add('landing-anim-ready');</script>
 </head>
 <body class="landing-body">
 
-  <!-- 1. Top Utility Bar (PUP Maroon Dark) -->
-  <aside class="top-utility-bar" aria-label="University Utility Navigation">
-    <div class="utility-container">
-      <nav class="utility-left" aria-label="Quick Links">
-        <a href="https://www.pup.edu.ph" target="_blank" rel="noopener noreferrer" class="utility-link" title="Polytechnic University of the Philippines Official Website">PUP</a>
-        <span class="utility-sep" aria-hidden="true">|</span>
-        <a href="{% url 'home' %}" class="utility-link">Home</a>
-        <span class="utility-sep" aria-hidden="true">|</span>
-        <a href="#about" class="utility-link">About Sintalaan</a>
-        <span class="utility-sep" aria-hidden="true">|</span>
-        <a href="#contact" class="utility-link">Contact Us</a>
-        <span class="utility-sep" aria-hidden="true">|</span>
-        {% if user.is_authenticated %}
-          <a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}" class="btn-utility-pill">GO TO PORTAL</a>
-        {% else %}
-          <a href="{% url 'login' %}" class="btn-utility-pill">LOG IN</a>
-        {% endif %}
+  <!-- 1. Sticky Top Navigation Bar -->
+  <header class="landing-navbar">
+    <div class="landing-navbar-inner">
+      <a href="#top" class="landing-brand" aria-label="SINTALAAN by PUP Home">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="landing-brand-seal">
+        <span class="landing-brand-lockup">
+          <span class="landing-brand-name">SINTALAAN</span>
+          <span class="landing-brand-sub">by PUP</span>
+        </span>
+      </a>
+
+      <nav class="landing-nav-links" aria-label="Primary Navigation">
+        <a href="#top" class="landing-nav-link is-active" data-nav-section="top">Home</a>
+        <a href="#about" class="landing-nav-link" data-nav-section="about">About</a>
+        <a href="#campus-reach" class="landing-nav-link" data-nav-section="campus-reach">Campus Reach</a>
+        <a href="{% url 'help_center' %}" class="landing-nav-link">Help Center</a>
       </nav>
 
-      <div class="utility-right">
-        <span class="pst-label">Philippine Standard Time:</span>
-        <time id="pst_clock" class="pst-clock" datetime="">Loading PST...</time>
+      <div class="landing-nav-actions">
+        {% if user.is_authenticated %}
+          <a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}" class="landing-btn-primary">Go to Portal</a>
+          <a href="{% url 'logout' %}" class="landing-btn-outline">Sign Out</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="landing-btn-outline">Log in</a>
+          <a href="{% url 'register' %}" class="landing-btn-primary">Get started</a>
+        {% endif %}
       </div>
     </div>
-  </aside>
-
-  <!-- 2. Full-Bleed Hero Banner with Gradient Overlay & Institutional Header -->
-  <header class="hero-banner">
-    <div class="hero-inner">
-
-      <!-- Institutional Top Header Row Inside Hero -->
-      <div class="hero-header-row">
-        <div class="hero-brand-left">
-          <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Official Seal" class="hero-logo hero-pup-logo">
-          <div class="hero-title-group">
-            <span class="hero-univ-title">POLYTECHNIC UNIVERSITY OF THE PHILIPPINES</span>
-            <span class="hero-portal-brand">SINTALAAN</span>
-          </div>
-        </div>
-
-        <div class="hero-brand-right">
-          <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="SinTalaan Emblem" class="hero-logo hero-sinta-logo">
-        </div>
-      </div>
-
-      <!-- Left-Aligned Hero Copy & Call-To-Action -->
-      <div class="hero-content">
-        <p class="hero-kicker">WELCOME TO THE</p>
-        <h1 class="hero-headline">Time & Appointment Logging Assistant</h1>
-        <p class="hero-description">
-          The official academic consultation platform of the Polytechnic University of the Philippines.<br>
-          Connecting students and faculty for schedule discovery, consultation window reservations, and real-time meeting coordination.
-        </p>
-
-        <div class="hero-actions">
-          {% if user.is_authenticated %}
-            <a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}" class="btn btn-gold hero-btn">Go to Portal</a>
-            <a href="{% url 'logout' %}" class="btn btn-hero-outline hero-btn">Sign Out</a>
-          {% else %}
-            <a href="{% url 'login' %}" class="btn btn-gold hero-btn">Access Consultation Portal</a>
-            <a href="{% url 'register' %}" class="btn btn-hero-outline hero-btn">Student Registration</a>
-          {% endif %}
-        </div>
-      </div>
-
-    </div>
+    <div class="landing-scroll-progress" id="landingScrollProgress" aria-hidden="true"></div>
   </header>
 
-  <!-- 3. Below The Fold: About Section (3-Column System Architecture) -->
-  <main class="landing-main">
-    <section id="about" class="landing-section">
-      <div class="landing-section-header">
-        <h2 class="landing-section-title">About SinTalaan</h2>
-        <div class="section-divider" aria-hidden="true"></div>
-        <p class="landing-section-subtitle">
-          An institutional scheduling and appointment architecture engineered for PUP academic departments.
+  <main>
+    <!-- 2. Full-Bleed Maroon Halftone Hero & Embedded Browser Mockup -->
+    <section id="top" class="landing-hero" style="--landing-hero-bg: url('{% static 'sinta/img/campus-hero.png' %}');">
+      <div class="landing-hero-backdrop" aria-hidden="true"></div>
+      <div class="landing-hero-vignette" aria-hidden="true"></div>
+
+      <div class="landing-hero-stack">
+        <span class="landing-hero-badge" data-reveal="fade" data-hero-reveal style="--reveal-delay: 0ms;">PUP Sta. Mesa &bull; Academic Advising Portal</span>
+        <h1 class="landing-hero-title" data-reveal="mask" data-hero-reveal style="--reveal-delay: 75ms;">
+          <span class="reveal-mask-inner">
+            Academic consultations,<br>
+            organized in one place
+          </span>
+        </h1>
+        <p class="landing-hero-subtitle" data-reveal="fade" data-hero-reveal style="--reveal-delay: 150ms;">
+          Book verified faculty office hours, coordinate thesis group rosters, and track clearance endorsements across PUP colleges without hallway queues.
         </p>
+        <div class="landing-hero-cta" data-reveal="fade" data-hero-reveal style="--reveal-delay: 225ms;">
+          {% if user.is_authenticated %}
+            <a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}" class="landing-hero-btn-primary">Go to Portal</a>
+          {% else %}
+            <a href="{% url 'register' %}" class="landing-hero-btn-primary">Get Started</a>
+          {% endif %}
+          <a href="{% url 'help_center' %}" class="landing-hero-btn-secondary">Visit Help Center</a>
+        </div>
       </div>
 
-      <div class="landing-grid-3">
-        <!-- Column 1: Faculty Schedules -->
-        <article class="landing-card feature-card">
-          <div class="feature-tag">FACULTY SCHEDULES</div>
-          <h3 class="feature-title">Real-Time Availability Windows</h3>
-          <p class="feature-text">
-            Faculty members publish open consultation blocks with defined start and end times, assigned locations, and online conference links. Students can inspect weekly schedules and available slots in real time.
-          </p>
-        </article>
+      <!-- Embedded Browser Card -->
+      <div class="landing-browser-card" data-reveal="fade" data-hero-reveal style="--reveal-delay: 260ms;">
+        <div class="landing-browser-chrome">
+          <div class="landing-browser-dots" aria-hidden="true">
+            <span class="landing-browser-dot"></span>
+            <span class="landing-browser-dot"></span>
+            <span class="landing-browser-dot"></span>
+          </div>
+          <div class="landing-browser-address">sintalaan.pup.edu.ph</div>
+          <div class="landing-browser-status">Role-Verified Portal</div>
+        </div>
 
-        <!-- Column 2: Sub-Range & Custom Requests -->
-        <article class="landing-card feature-card">
-          <div class="feature-tag">FLEXIBLE BOOKING</div>
-          <h3 class="feature-title">Sub-Range & Custom Requests</h3>
-          <p class="feature-text">
-            Students can reserve flexible consultation durations within posted availability windows or submit personalized custom appointment proposals for dates outside standard posted hours.
-          </p>
-        </article>
+        <div class="landing-browser-body">
+          <div class="landing-mockup-top">
+            <div class="landing-mockup-title-group">
+              <div class="landing-mockup-eyebrow">3-STEP CONSULTATION SCHEDULER</div>
+              <h2 class="landing-mockup-heading">From faculty discovery to locked 30-minute advising slots</h2>
+            </div>
+            <div class="landing-mode-pills">
+              <span class="landing-mode-pill landing-mode-pill--inperson"><span class="landing-mode-dot" aria-hidden="true"></span>In-Person</span>
+              <span class="landing-mode-pill landing-mode-pill--online"><span class="landing-mode-dot" aria-hidden="true"></span>Online</span>
+            </div>
+          </div>
 
-        <!-- Column 3: Room & Online Confirmation -->
-        <article class="landing-card feature-card">
-          <div class="feature-tag">COORDINATION</div>
-          <h3 class="feature-title">Room & Online Confirmation</h3>
-          <p class="feature-text">
-            Professors can approve bookings with dedicated room assignments, suggest counter-timeframes when conflicts arise, and broadcast live session presence indicators across both student and faculty dashboards.
-          </p>
-        </article>
+          <div class="landing-mockup-grid">
+            <article class="landing-step-card" data-reveal="fade" data-hero-reveal style="--reveal-delay: 320ms;">
+              <div class="landing-step-num">STEP 01</div>
+              <h3 class="landing-step-title">Choose Faculty Advisor</h3>
+              <p class="landing-step-desc">Filter active professors by PUP college, department, or research focus.</p>
+            </article>
+
+            <article class="landing-step-card" data-reveal="fade" data-hero-reveal style="--reveal-delay: 400ms;">
+              <div class="landing-step-num">STEP 02</div>
+              <h3 class="landing-step-title">Lock 30-Min Time Slots</h3>
+              <p class="landing-step-desc">Inspect live month availability and reserve one or multiple open windows.</p>
+            </article>
+
+            <article class="landing-step-card" data-reveal="fade" data-hero-reveal style="--reveal-delay: 480ms;">
+              <div class="landing-step-num">STEP 03</div>
+              <h3 class="landing-step-title">Dynamic Group Roster</h3>
+              <p class="landing-step-desc">Add as many thesis or group members as needed and attach draft PDFs up to 15 MB.</p>
+            </article>
+          </div>
+
+          <div class="landing-mockup-footer" data-reveal="fade" data-hero-reveal style="--reveal-delay: 540ms;">
+            <span class="landing-feature-pill">Real-Time Slot Locking</span>
+            <span class="landing-feature-pill">Pre-Session Chat &amp; Files</span>
+            <span class="landing-feature-pill">Endorsement &amp; Clearance Tracking</span>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 4. Consultation Guidelines Card -->
-    <section class="landing-section" aria-labelledby="guidelines-heading">
-      <div class="guidelines-card">
-        <div class="guidelines-header">
-          <h2 id="guidelines-heading" class="guidelines-title">Consultation Guidelines & Academic Protocol</h2>
-          <p class="guidelines-subtitle">Standard procedures for booking, attending, and conducting university consultations.</p>
+    <!-- 3. "Our story" Split Section -->
+    <section id="about" class="landing-story-section">
+      <div class="landing-story-grid">
+        <div class="landing-story-left">
+          <span class="landing-blush-pill" data-reveal="fade" style="--reveal-delay: 0ms;">Our story</span>
+          <h2 class="landing-section-heading" data-reveal="mask" style="--reveal-delay: 75ms;">
+            <span class="reveal-mask-inner">Book first, visit later</span>
+          </h2>
         </div>
 
-        <div class="guidelines-grid">
-          <div class="guideline-item">
-            <div class="guideline-num">01</div>
-            <div class="guideline-content">
-              <h4>Advance Scheduling</h4>
-              <p>Submit consultation requests at least 24 hours prior to the requested timeframe to permit professors adequate time to review and confirm appointments.</p>
-            </div>
-          </div>
+        <div class="landing-story-right">
+          <p data-reveal="fade" style="--reveal-delay: 75ms;">
+            Every PUPian knows the challenge of lining up early outside faculty rooms just to catch an advisor or process a single clearance signature. Sintalaan replaces unpredictable hallway waits with clear, organized 30-minute time slots.
+          </p>
+          <p class="landing-story-p2" data-reveal="fade" style="--reveal-delay: 150ms;">
+            Students, faculty members, and college coordinators can coordinate consultations, thesis team rosters, and document endorsements effortlessly—saving hours of waiting time every semester.
+          </p>
+          <a href="{% url 'help_center' %}" class="landing-story-link" data-reveal="fade" style="--reveal-delay: 225ms;">Explore Help Center &rarr;</a>
+        </div>
+      </div>
+      <div class="landing-section-hairline" data-reveal="line" aria-hidden="true"></div>
+    </section>
 
-          <div class="guideline-item">
-            <div class="guideline-num">02</div>
-            <div class="guideline-content">
-              <h4>Purpose Specification</h4>
-              <p>State specific consultation objectives (e.g. thesis advisory, midterm grade clarification, machine learning project review) in the purpose field.</p>
-            </div>
-          </div>
+    <!-- 4. "In numbers" Metrics Band -->
+    <section id="campus-reach" class="landing-numbers-section">
+      <div class="landing-numbers-inner">
+        <span class="landing-blush-pill" data-reveal="fade" style="--reveal-delay: 0ms;">In numbers</span>
+        <h2 class="landing-section-heading" data-reveal="mask" style="--reveal-delay: 75ms;">
+          <span class="reveal-mask-inner">One platform, campus-wide reach</span>
+        </h2>
+        <p class="landing-numbers-subtitle" data-reveal="fade" style="--reveal-delay: 120ms;">
+          Serving the Sintang Paaralan community with structured, role-verified transactions.
+        </p>
 
-          <div class="guideline-item">
-            <div class="guideline-num">03</div>
-            <div class="guideline-content">
-              <h4>Punctuality & Presence</h4>
-              <p>Be present at the designated physical classroom, faculty room, or virtual conference room 5 minutes prior to the scheduled start time.</p>
-            </div>
+        <div class="landing-numbers-grid" id="landingMetricsGrid">
+          <div class="landing-stat-item" data-reveal="fade" style="--reveal-delay: 0ms;">
+            <div class="landing-stat-value tabular-nums"><span class="landing-stat-number" data-count-target="{{ college_count|default:'1' }}">{{ college_count|default:"1" }}</span></div>
+            <div class="landing-stat-label">Colleges</div>
           </div>
+          <div class="landing-stat-item" data-reveal="fade" style="--reveal-delay: 75ms;">
+            <div class="landing-stat-value tabular-nums"><span class="landing-stat-number" data-count-target="30">30</span><span> min</span></div>
+            <div class="landing-stat-label">Window</div>
+          </div>
+          <div class="landing-stat-item" data-reveal="fade" style="--reveal-delay: 150ms;">
+            <div class="landing-stat-value tabular-nums"><span class="landing-stat-number" data-count-target="2">2</span><span> Modes</span></div>
+            <div class="landing-stat-label">In-Person &amp; Online</div>
+          </div>
+          <div class="landing-stat-item" data-reveal="fade" style="--reveal-delay: 225ms;">
+            <div class="landing-stat-value tabular-nums"><span class="landing-stat-number" data-count-target="100">100</span><span>%</span></div>
+            <div class="landing-stat-label">Role-Verified</div>
+          </div>
+        </div>
+      </div>
+      <div class="landing-section-hairline" data-reveal="line" aria-hidden="true"></div>
+    </section>
 
-          <div class="guideline-item">
-            <div class="guideline-num">04</div>
-            <div class="guideline-content">
-              <h4>Cancellation Notice</h4>
-              <p>If unable to attend an approved consultation, cancel the appointment through the portal at least 3 hours ahead to reopen the window for fellow students.</p>
-            </div>
-          </div>
+    <!-- 5. Colleges & Academic Units Strip -->
+    <section class="landing-colleges-strip" aria-label="PUP Sta. Mesa Colleges and Academic Units">
+      <div class="landing-colleges-inner">
+        <p class="landing-colleges-caption" data-reveal="fade" style="--reveal-delay: 0ms;">Built for PUP Sta. Mesa colleges &amp; academic units</p>
+        <div class="landing-colleges-row">
+          {% for college in colleges %}
+            <div class="college-chip" data-reveal="fade" style="--reveal-delay: {% cycle '0ms' '75ms' '150ms' '225ms' %};">{{ college }}</div>
+          {% empty %}
+            <div class="college-chip" data-reveal="fade" style="--reveal-delay: 75ms;">CPSPA</div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="landing-section-hairline" data-reveal="line" aria-hidden="true"></div>
+    </section>
+
+    <!-- 6. Bottom CTA Card Section -->
+    <section id="help-center" class="landing-cta-section">
+      <div class="landing-cta-card" data-reveal="fade" style="--reveal-delay: 0ms;">
+        <div class="landing-cta-copy">
+          <h2 class="landing-cta-heading">Ready to schedule your next consultation?</h2>
+          <p class="landing-cta-subtext">
+            Sign in with your Gmail, Yahoo, or institutional email, or review our Help Center guides first.
+          </p>
+        </div>
+        <div class="landing-cta-actions">
+          <a href="{% url 'help_center' %}" class="landing-cta-btn-secondary">Help Center</a>
+          {% if user.is_authenticated %}
+            <a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}" class="landing-cta-btn-primary">Go to Portal</a>
+          {% else %}
+            <a href="{% url 'login' %}" class="landing-cta-btn-primary">Log in</a>
+          {% endif %}
         </div>
       </div>
     </section>
   </main>
 
-  <!-- 5. University Footer (PUP Maroon Dark) -->
-  <footer id="contact" class="landing-footer">
-    <div class="footer-container">
-      <div class="footer-grid">
-        <!-- University Identity -->
-        <div class="footer-col footer-col-wide">
-          <div class="footer-brand">
-            <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Logo" class="footer-logo">
-            <div class="footer-brand-text">
-              <span class="footer-univ-name">Polytechnic University of the Philippines</span>
-              <span class="footer-app-name">SinTalaan Consultation Portal</span>
-            </div>
-          </div>
-          <p class="footer-desc">
-            The official time and appointment logging assistant for academic consultations, faculty scheduling, and student appointment coordination.
-          </p>
-        </div>
-
-        <!-- Academic Offices -->
-        <div class="footer-col">
-          <h3 class="footer-col-title">Academic Offices</h3>
-          <ul class="footer-links">
-            <li><a href="https://www.pup.edu.ph" target="_blank" rel="noopener noreferrer">PUP Main Campus, Sta. Mesa</a></li>
-            <li><a href="https://www.pup.edu.ph/academic/vpaa" target="_blank" rel="noopener noreferrer">Office of the Vice President for Academic Affairs</a></li>
-            <li><a href="https://www.pup.edu.ph/academic/colleges" target="_blank" rel="noopener noreferrer">Colleges & Departments</a></li>
-            <li><a href="https://www.pup.edu.ph/ict" target="_blank" rel="noopener noreferrer">ICT Center</a></li>
-          </ul>
-        </div>
-
-        <!-- Portal Access -->
-        <div class="footer-col">
-          <h3 class="footer-col-title">Portal Navigation</h3>
-          <ul class="footer-links">
-            <li><a href="{% url 'home' %}">Home Page</a></li>
-            {% if user.is_authenticated %}
-              <li><a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}">Portal Dashboard</a></li>
-              <li><a href="{% url 'logout' %}">Sign Out</a></li>
-            {% else %}
-              <li><a href="{% url 'login' %}">Student & Faculty Sign In</a></li>
-              <li><a href="{% url 'register' %}">Student Account Registration</a></li>
-            {% endif %}
-            <li><a href="#about">About the System</a></li>
-          </ul>
-        </div>
-
-        <!-- Contact Information -->
-        <div class="footer-col">
-          <h3 class="footer-col-title">Contact & Support</h3>
-          <address class="footer-contact">
-            <p>Anonas Street, Sta. Mesa, Manila, Philippines 1016</p>
-            <p>Direct Inquiries: (632) 5335-1PUP (5335-1787)</p>
-            <p>Technical Inquiries: support.sintalaan@pup.edu.ph</p>
-          </address>
-        </div>
+  <!-- 7. Deep Maroon 4-Column Footer -->
+  <footer class="landing-footer">
+    <div class="landing-footer-grid">
+      <div class="landing-footer-col-brand" data-reveal="fade" style="--reveal-delay: 0ms;">
+        <a href="#top" class="landing-footer-lockup">
+          <img src="{% static 'sinta/img/pup-logo.png' %}" alt="PUP Official Seal" class="landing-footer-seal">
+          <span class="landing-footer-brand-text">
+            <span class="landing-footer-brand-name">SINTALAAN</span>
+            <span class="landing-footer-brand-sub">by PUP</span>
+          </span>
+        </a>
+        <p class="landing-footer-desc">
+          Student-Faculty Consultation &amp; Academic Advising Hub for the Polytechnic University of the Philippines, Sta. Mesa, Manila.
+        </p>
       </div>
 
-      <div class="footer-bottom">
-        <p>&copy; {% now "Y" %} Polytechnic University of the Philippines. All rights reserved.</p>
-        <p class="footer-system-tag">SinTalaan Consultation Platform &bull; Production v2.0</p>
+      <div class="landing-footer-col" data-reveal="fade" style="--reveal-delay: 75ms;">
+        <h3 class="landing-footer-heading">Portal</h3>
+        <ul class="landing-footer-list">
+          <li><a href="#top">Home</a></li>
+          <li><a href="#about">Our story</a></li>
+          <li><a href="#campus-reach">Campus Reach</a></li>
+          <li><a href="{% url 'login' %}">Log in</a></li>
+        </ul>
+      </div>
+
+      <div class="landing-footer-col" data-reveal="fade" style="--reveal-delay: 150ms;">
+        <h3 class="landing-footer-heading">Support</h3>
+        <ul class="landing-footer-list">
+          <li><a href="{% url 'help_center' %}">Help Center</a></li>
+          <li><a href="{% url 'help_center' %}#rosters">Group Roster Guide</a></li>
+          <li><a href="{% url 'help_center' %}#documents">File Upload Policy</a></li>
+          <li><a href="{% url 'register' %}">Create Account</a></li>
+        </ul>
+      </div>
+
+      <div class="landing-footer-col" data-reveal="fade" style="--reveal-delay: 225ms;">
+        <h3 class="landing-footer-heading">University</h3>
+        <ul class="landing-footer-list landing-footer-list--static">
+          <li>PUP Sta. Mesa, Manila</li>
+          <li>Anonas St., Sampaloc</li>
+          <li>AY 2026&ndash;2027</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="landing-footer-bottom">
+      <div class="landing-footer-hairline" data-reveal="line" aria-hidden="true"></div>
+      <span>&copy; 2026 Sintalaan &bull; Polytechnic University of the Philippines</span>
+      <div class="landing-footer-bottom-links">
+        <a href="{% url 'help_center' %}">Help Center</a>
+        <a href="{% url 'login' %}">Sign In</a>
+        <span>AY 2026&ndash;2027</span>
       </div>
     </div>
   </footer>
 
-  <!-- Live Philippine Standard Time Clock Script (Asia/Manila) -->
   <script>
-    (function initPSTClock() {
-      const clockEl = document.getElementById('pst_clock');
-      if (!clockEl) return;
+    (function () {
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var navbar = document.querySelector('.landing-navbar');
+      var progressBar = document.getElementById('landingScrollProgress');
+      var navSectionLinks = Array.prototype.slice.call(
+        document.querySelectorAll('.landing-nav-links .landing-nav-link[data-nav-section]')
+      );
+      var trackedSections = [
+        { id: 'top', el: document.getElementById('top') },
+        { id: 'about', el: document.getElementById('about') },
+        { id: 'campus-reach', el: document.getElementById('campus-reach') }
+      ].filter(function (item) { return !!item.el; });
+      var scrollTicking = false;
+      var programmaticTargetId = null;
+      var programmaticTargetY = null;
+      var programmaticTimer = null;
 
-      const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Manila',
-        weekday: 'short',
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true
-      });
-
-      function updateClock() {
-        try {
-          const now = new Date();
-          clockEl.textContent = formatter.format(now);
-          clockEl.setAttribute('datetime', now.toISOString());
-        } catch (e) {
-          clockEl.textContent = new Date().toUTCString();
+      function setActiveNav(sectionId) {
+        for (var i = 0; i < navSectionLinks.length; i++) {
+          var link = navSectionLinks[i];
+          var isMatch = link.getAttribute('data-nav-section') === sectionId;
+          link.classList.toggle('is-active', isMatch);
+          if (isMatch) {
+            link.setAttribute('aria-current', 'page');
+          } else {
+            link.removeAttribute('aria-current');
+          }
         }
       }
 
-      updateClock();
-      setInterval(updateClock, 1000);
+      function computeSectionTargetY(sectionId) {
+        if (sectionId === 'top') return 0;
+        var target = document.getElementById(sectionId);
+        if (!target) return null;
+        var navHeight = navbar ? navbar.offsetHeight : 0;
+        var top = target.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - navHeight;
+        return Math.max(0, Math.round(top));
+      }
+
+      function resolveActiveSection(scrollY) {
+        if (!trackedSections.length) return 'top';
+        var navHeight = navbar ? navbar.offsetHeight : 0;
+        var triggerY = scrollY + navHeight + 56;
+        var activeId = 'top';
+        for (var i = 0; i < trackedSections.length; i++) {
+          var item = trackedSections[i];
+          if (item.id === 'top') continue;
+          var sectionTop = item.el.getBoundingClientRect().top + scrollY;
+          if (triggerY >= sectionTop) {
+            activeId = item.id;
+          }
+        }
+        if (scrollY < 24) {
+          activeId = 'top';
+        }
+        return activeId;
+      }
+
+      function updateScrollUI() {
+        scrollTicking = false;
+        var scrollY = window.scrollY || window.pageYOffset || 0;
+        if (navbar) {
+          navbar.classList.toggle('is-scrolled', scrollY > 16);
+        }
+        if (progressBar) {
+          var maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+          var progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+          progressBar.style.transform = 'scaleX(' + progress + ')';
+        }
+        if (programmaticTargetId !== null) {
+          if (Math.abs(scrollY - programmaticTargetY) <= 4) {
+            setActiveNav(programmaticTargetId);
+            programmaticTargetId = null;
+            programmaticTargetY = null;
+            if (programmaticTimer) {
+              window.clearTimeout(programmaticTimer);
+              programmaticTimer = null;
+            }
+          }
+        } else {
+          setActiveNav(resolveActiveSection(scrollY));
+        }
+      }
+
+      function scrollToHash(hash, shouldPushHistory) {
+        if (!hash || hash.charAt(0) !== '#') return false;
+        var sectionId = hash.slice(1);
+        var targetY = computeSectionTargetY(sectionId);
+        if (targetY === null) return false;
+
+        if (shouldPushHistory && window.history && window.history.pushState) {
+          window.history.pushState(null, '', hash);
+        }
+
+        if (sectionId === 'top' || sectionId === 'about' || sectionId === 'campus-reach') {
+          setActiveNav(sectionId);
+          programmaticTargetId = sectionId;
+          programmaticTargetY = targetY;
+          if (programmaticTimer) window.clearTimeout(programmaticTimer);
+          programmaticTimer = window.setTimeout(function () {
+            programmaticTargetId = null;
+            programmaticTargetY = null;
+            updateScrollUI();
+          }, reducedMotion ? 50 : 750);
+        }
+
+        window.scrollTo({
+          top: targetY,
+          behavior: reducedMotion ? 'auto' : 'smooth'
+        });
+        return true;
+      }
+
+      var anchorLinks = document.querySelectorAll('a[href^="#"]');
+      for (var a = 0; a < anchorLinks.length; a++) {
+        anchorLinks[a].addEventListener('click', function (e) {
+          var href = this.getAttribute('href');
+          if (!href || href.length < 2) return;
+          var targetId = href.slice(1);
+          if (!document.getElementById(targetId)) return;
+          e.preventDefault();
+          scrollToHash(href, true);
+        });
+      }
+
+      window.addEventListener('hashchange', function () {
+        if (window.location.hash) {
+          scrollToHash(window.location.hash, false);
+        } else {
+          scrollToHash('#top', false);
+        }
+      });
+
+      function handleInitialHashArrival() {
+        var hash = window.location.hash;
+        if (!hash || (hash !== '#top' && hash !== '#about' && hash !== '#campus-reach')) {
+          updateScrollUI();
+          return;
+        }
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () {
+            scrollToHash(hash, false);
+          });
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', handleInitialHashArrival);
+      } else {
+        handleInitialHashArrival();
+      }
+
+      window.addEventListener('scroll', function () {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          window.requestAnimationFrame(updateScrollUI);
+        }
+      }, { passive: true });
+      window.addEventListener('resize', updateScrollUI, { passive: true });
+      updateScrollUI();
+
+      var heroReveals = document.querySelectorAll('[data-hero-reveal]');
+      var scrollReveals = document.querySelectorAll('[data-reveal]:not([data-hero-reveal])');
+      var countNodes = document.querySelectorAll('[data-count-target]');
+      var counted = false;
+
+      function runCountUp() {
+        if (counted || reducedMotion || !countNodes.length) return;
+        counted = true;
+        var duration = 700;
+        var startTime = null;
+        var items = Array.prototype.map.call(countNodes, function (el) {
+          var raw = parseInt(el.getAttribute('data-count-target'), 10);
+          return { el: el, target: isNaN(raw) ? 0 : raw };
+        });
+
+        function step(now) {
+          if (startTime === null) startTime = now;
+          var elapsed = now - startTime;
+          var t = Math.min(1, elapsed / duration);
+          var eased = 1 - Math.pow(1 - t, 3);
+          for (var i = 0; i < items.length; i++) {
+            items[i].el.textContent = String(Math.round(items[i].target * eased));
+          }
+          if (t < 1) {
+            window.requestAnimationFrame(step);
+          } else {
+            for (var j = 0; j < items.length; j++) {
+              items[j].el.textContent = String(items[j].target);
+            }
+          }
+        }
+
+        window.requestAnimationFrame(step);
+      }
+
+      function revealHero() {
+        for (var i = 0; i < heroReveals.length; i++) {
+          heroReveals[i].classList.add('is-visible');
+        }
+      }
+
+      if (reducedMotion) {
+        revealHero();
+        for (var r = 0; r < scrollReveals.length; r++) {
+          scrollReveals[r].classList.add('is-visible');
+        }
+      } else {
+        function scheduleHeroReveal() {
+          window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(revealHero);
+          });
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', scheduleHeroReveal);
+        } else {
+          scheduleHeroReveal();
+        }
+
+        if ('IntersectionObserver' in window) {
+          var metricsGrid = document.getElementById('landingMetricsGrid');
+          var observer = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+              var entry = entries[i];
+              if (!entry.isIntersecting) continue;
+              if (entry.target === metricsGrid) {
+                runCountUp();
+              } else {
+                entry.target.classList.add('is-visible');
+              }
+              observer.unobserve(entry.target);
+            }
+          }, {
+            threshold: 0.14,
+            rootMargin: '0px 0px -36px 0px'
+          });
+
+          for (var s = 0; s < scrollReveals.length; s++) {
+            observer.observe(scrollReveals[s]);
+          }
+          if (metricsGrid) {
+            observer.observe(metricsGrid);
+          }
+        } else {
+          for (var f = 0; f < scrollReveals.length; f++) {
+            scrollReveals[f].classList.add('is-visible');
+          }
+        }
+      }
     })();
   </script>
+
 </body>
 </html>

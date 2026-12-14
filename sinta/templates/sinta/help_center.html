@@ -1,0 +1,661 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Help Center — SINTALAAN by PUP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+  <script>document.documentElement.classList.add('landing-anim-ready');</script>
+</head>
+<body class="landing-body help-body">
+
+  <!-- 1. Sticky Top Navigation Bar -->
+  <header class="landing-navbar help-navbar">
+    <div class="landing-navbar-inner help-navbar-inner">
+      <a href="{% url 'home' %}" class="landing-brand" aria-label="SINTALAAN by PUP Home">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="landing-brand-seal">
+        <span class="landing-brand-lockup">
+          <span class="landing-brand-name">SINTALAAN</span>
+          <span class="landing-brand-sub">by PUP</span>
+        </span>
+      </a>
+
+      <nav class="landing-nav-links" aria-label="Primary Navigation">
+        <a href="{% url 'home' %}" class="landing-nav-link">Home</a>
+        <a href="{% url 'home' %}#about" class="landing-nav-link">About</a>
+        <a href="{% url 'home' %}#campus-reach" class="landing-nav-link">Campus Reach</a>
+        <a href="{% url 'help_center' %}" class="landing-nav-link is-active" aria-current="page">Help Center</a>
+      </nav>
+
+      <div class="landing-nav-actions help-nav-actions">
+        <label class="help-nav-search" for="help-nav-search-input">
+          <svg class="help-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="help-nav-search-input" class="help-nav-search-input" type="search" placeholder="Search guides..." aria-label="Quick search help guides">
+        </label>
+        <a href="{% url 'login' %}" class="landing-btn-outline help-nav-login">Log in</a>
+        <a href="{% url 'register' %}" class="landing-btn-primary">Get started</a>
+      </div>
+    </div>
+    <div class="landing-scroll-progress" id="landingScrollProgress" aria-hidden="true"></div>
+  </header>
+
+  <main>
+    <!-- 2. Hero & Live Search Band -->
+    <section class="help-hero">
+      <div class="help-hero-inner">
+        <span class="help-hero-pill" data-reveal="fade" data-hero-reveal style="--reveal-delay: 0ms;">Help center</span>
+        <h1 class="help-hero-title" data-reveal="mask" data-hero-reveal style="--reveal-delay: 75ms;">
+          <span class="reveal-mask-inner">How can we help?</span>
+        </h1>
+        <p class="help-hero-subtitle" data-reveal="fade" data-hero-reveal style="--reveal-delay: 140ms;">
+          Search our guides or browse the topics below.
+        </p>
+
+        <div class="help-search-box" data-reveal="fade" data-hero-reveal style="--reveal-delay: 200ms;">
+          <svg class="help-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="help-search-input" class="help-search-input" type="text" placeholder="Search guides, booking, rosters, uploads..." aria-label="Search Help Center guides and FAQs" autocomplete="off">
+          <button id="help-search-clear" class="help-search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
+          <kbd class="help-search-kbd" aria-hidden="true">&#8984;K</kbd>
+        </div>
+
+        <div class="help-popular-row" data-reveal="fade" data-hero-reveal style="--reveal-delay: 260ms;">
+          <span class="help-popular-label">Popular:</span>
+          <button type="button" class="help-popular-btn" data-filter-query="Booking slots">Booking slots</button>
+          <button type="button" class="help-popular-btn" data-filter-query="Group roster">Group roster</button>
+          <button type="button" class="help-popular-btn" data-filter-query="Email &amp; Yahoo">Email &amp; Yahoo</button>
+          <button type="button" class="help-popular-btn" data-filter-query="File uploads">File uploads</button>
+        </div>
+      </div>
+      <div class="landing-section-hairline" data-reveal="line" aria-hidden="true"></div>
+    </section>
+
+    <!-- 3. "Browse by topic" 6-Card Grid -->
+    <section class="help-topics-section" aria-labelledby="topics-heading">
+      <div class="help-section-header">
+        <span class="landing-blush-pill" data-reveal="fade" style="--reveal-delay: 0ms;">Topics</span>
+        <h2 id="topics-heading" class="help-section-heading" data-reveal="mask" style="--reveal-delay: 75ms;">
+          <span class="reveal-mask-inner">Browse by topic</span>
+        </h2>
+        <p class="help-section-subtitle" data-reveal="fade" style="--reveal-delay: 140ms;">
+          Find answers organized by what you are trying to do.
+        </p>
+      </div>
+
+      <div class="help-topics-grid" id="help-topics-grid">
+        <article id="accounts" class="help-topic-card" data-reveal="fade" style="--reveal-delay: 0ms;" data-guide-id="accounts" data-keywords="accounts sign-in login register gmail yahoo email role verification password">
+          <div class="help-topic-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <h3 class="help-topic-title">Accounts &amp; Sign-In</h3>
+          <p class="help-topic-desc">Sign in or register using Gmail, Yahoo, or any valid email address with role verification.</p>
+          <button type="button" class="help-guide-btn" data-open-guide="accounts">View guide &rarr;</button>
+        </article>
+
+        <article id="booking" class="help-topic-card" data-reveal="fade" style="--reveal-delay: 75ms;" data-guide-id="booking" data-keywords="booking multi-slots slots 30-minute faculty college schedule reserve appointment dates">
+          <div class="help-topic-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <h3 class="help-topic-title">Booking &amp; Multi-Slots</h3>
+          <p class="help-topic-desc">Filter faculty by college and reserve one or multiple 30-minute windows across dates.</p>
+          <button type="button" class="help-guide-btn" data-open-guide="booking">View guide &rarr;</button>
+        </article>
+
+        <article id="rosters" class="help-topic-card" data-reveal="fade" style="--reveal-delay: 150ms;" data-guide-id="rosters" data-keywords="group thesis rosters roster add member step 3 members student number">
+          <div class="help-topic-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </div>
+          <h3 class="help-topic-title">Group &amp; Thesis Rosters</h3>
+          <p class="help-topic-desc">Click + Add Member in Step 3 to add more than 5 group or thesis team members.</p>
+          <button type="button" class="help-guide-btn" data-open-guide="rosters">View guide &rarr;</button>
+        </article>
+
+        <article id="reschedules" class="help-topic-card" data-reveal="fade" style="--reveal-delay: 225ms;" data-guide-id="reschedules" data-keywords="reschedules chat pre-session messages meeting links counter-suggestion online in-person">
+          <div class="help-topic-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <h3 class="help-topic-title">Reschedules &amp; Chat</h3>
+          <p class="help-topic-desc">Coordinate schedule changes, meeting links, and pre-session chat messages.</p>
+          <button type="button" class="help-guide-btn" data-open-guide="reschedules">View guide &rarr;</button>
+        </article>
+
+        <article id="faculty" class="help-topic-card" data-reveal="fade" style="--reveal-delay: 300ms;" data-guide-id="faculty" data-keywords="faculty availability professor slots day approve decline block unblock windows">
+          <div class="help-topic-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </div>
+          <h3 class="help-topic-title">Faculty Availability</h3>
+          <p class="help-topic-desc">Organize slots by day, review student requests, and block or unblock windows.</p>
+          <button type="button" class="help-guide-btn" data-open-guide="faculty">View guide &rarr;</button>
+        </article>
+
+        <article id="documents" class="help-topic-card" data-reveal="fade" style="--reveal-delay: 375ms;" data-guide-id="documents" data-keywords="documents file uploads upload pdf doc docx png jpg 15 mb drafts endorsements">
+          <div class="help-topic-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </div>
+          <h3 class="help-topic-title">Documents &amp; Uploads</h3>
+          <p class="help-topic-desc">Attach PDF, DOC, DOCX, PNG, or JPG drafts up to 15 MB and track endorsements.</p>
+          <button type="button" class="help-guide-btn" data-open-guide="documents">View guide &rarr;</button>
+        </article>
+      </div>
+
+      <p id="help-topics-empty" class="help-empty-note" hidden>No topic guides matched your search.</p>
+      <div class="landing-section-hairline" data-reveal="line" aria-hidden="true"></div>
+    </section>
+
+    <!-- 4. "Most asked questions" Band -->
+    <section class="help-faq-section" aria-labelledby="faq-heading">
+      <div class="help-section-header">
+        <span class="landing-blush-pill" data-reveal="fade" style="--reveal-delay: 0ms;">Popular</span>
+        <h2 id="faq-heading" class="help-section-heading" data-reveal="mask" style="--reveal-delay: 75ms;">
+          <span class="reveal-mask-inner">Most asked questions</span>
+        </h2>
+        <p class="help-section-subtitle" data-reveal="fade" style="--reveal-delay: 140ms;">
+          Quick answers to what students and faculty ask us most.
+        </p>
+        <p id="help-results-status" class="help-results-status" aria-live="polite" hidden></p>
+      </div>
+
+      <div class="help-faq-grid" id="help-faq-grid">
+        <article class="help-faq-item" data-reveal="fade" style="--reveal-delay: 0ms;" data-keywords="sign in register gmail yahoo institutional email role verification">
+          <h3 class="help-faq-question">Can I sign in or register using Gmail or Yahoo accounts?</h3>
+          <p class="help-faq-answer">Yes. Sintalaan supports standard email accounts including Gmail (@gmail.com), Yahoo (@yahoo.com), and institutional email addresses. Your portal role is verified automatically on the server upon sign-in.</p>
+        </article>
+
+        <article class="help-faq-item" data-reveal="fade" style="--reveal-delay: 75ms;" data-keywords="book multiple 30-minute consultation slots booking calendar dates">
+          <h3 class="help-faq-question">How do I book multiple 30-minute consultation slots?</h3>
+          <p class="help-faq-answer">Open the booking directory, choose your faculty advisor, and select an available date on the calendar. Pick one or consecutive 30-minute windows that match your agenda, enter your purpose, and submit your request.</p>
+        </article>
+
+        <article class="help-faq-item" data-reveal="fade" style="--reveal-delay: 150ms;" data-keywords="add more than 5 members thesis group roster step 3">
+          <h3 class="help-faq-question">How do I add more than 5 members to a thesis or group roster?</h3>
+          <p class="help-faq-answer">During Step 3 of booking, click the + Add Member button to append additional student names and numbers without a 5-member cap. Every listed member appears on the appointment record for your advisor.</p>
+        </article>
+
+        <article class="help-faq-item" data-reveal="fade" style="--reveal-delay: 225ms;" data-keywords="file formats sizes supported draft uploads pdf doc docx png jpg 15 mb">
+          <h3 class="help-faq-question">What file formats and sizes are supported for draft uploads?</h3>
+          <p class="help-faq-answer">You can attach PDF, DOC, DOCX, PNG, or JPG files up to 15 MB per upload. Attach thesis chapters, clearance forms, or screenshots ahead of your session so your advisor can review them before meeting.</p>
+        </article>
+
+        <article class="help-faq-item" data-reveal="fade" style="--reveal-delay: 300ms;" data-keywords="consultations held in-person online mode room location meeting link">
+          <h3 class="help-faq-question">Can consultations be held both in-person and online?</h3>
+          <p class="help-faq-answer">Yes. Faculty advisors configure whether an availability window is In-Person (with a campus room or office location) or Online (with a video meeting link), and the confirmed mode displays directly on your appointment card.</p>
+        </article>
+
+        <article class="help-faq-item" data-reveal="fade" style="--reveal-delay: 375ms;" data-keywords="reschedules pre-session messages work counter-suggestion chat accept decline">
+          <h3 class="help-faq-question">How do reschedules and pre-session messages work?</h3>
+          <p class="help-faq-answer">When a faculty member proposes an alternative schedule, the consultation enters Suggested status so you can accept or decline in one click. You can also exchange pre-session messages from the appointment detail page.</p>
+        </article>
+      </div>
+
+      <div id="help-faq-empty" class="help-empty-state" hidden>
+        <p class="help-empty-note">No matching FAQ answers found for your query.</p>
+        <button type="button" id="help-reset-btn" class="help-reset-btn">Clear filter</button>
+      </div>
+
+      <p class="help-support-line" data-reveal="fade" style="--reveal-delay: 150ms;">
+        Still need assistance? <a href="{% url 'login' %}" class="help-support-link">Sign in to your portal</a> to message your advisor or contact your College Coordinator.
+      </p>
+      <div class="landing-section-hairline" data-reveal="line" aria-hidden="true"></div>
+    </section>
+  </main>
+
+  <!-- 5. Compact Maroon Footer -->
+  <footer class="help-footer">
+    <div class="help-footer-inner">
+      <span>&copy; 2026 Sintalaan &bull; Polytechnic University of the Philippines</span>
+      <div class="help-footer-links">
+        <a href="{% url 'home' %}">Home</a>
+        <a href="{% url 'login' %}">Log in</a>
+        <a href="{% url 'register' %}">Get started</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Guide Reader Modal -->
+  <div id="help-guide-modal" class="help-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" hidden>
+    <div class="help-modal-card" role="document">
+      <div class="help-modal-header">
+        <div>
+          <span id="helpModalEyebrow" class="help-modal-eyebrow">GUIDE</span>
+          <h2 id="helpModalTitle" class="help-modal-title"></h2>
+        </div>
+        <button type="button" id="helpModalClose" class="help-modal-close" aria-label="Close guide">&times;</button>
+      </div>
+      <p id="helpModalSummary" class="help-modal-summary"></p>
+      <ol id="helpModalSteps" class="help-modal-steps"></ol>
+      <div class="help-modal-footer">
+        <a id="helpModalCta" href="{% url 'login' %}" class="landing-btn-primary">Sign in to continue</a>
+        <button type="button" id="helpModalDone" class="landing-btn-outline">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var navbar = document.querySelector('.landing-navbar');
+      var progressBar = document.getElementById('landingScrollProgress');
+      var scrollTicking = false;
+
+      function updateScrollUI() {
+        scrollTicking = false;
+        var scrollY = window.scrollY || window.pageYOffset || 0;
+        if (navbar) {
+          navbar.classList.toggle('is-scrolled', scrollY > 16);
+        }
+        if (progressBar) {
+          var maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+          var progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+          progressBar.style.transform = 'scaleX(' + progress + ')';
+        }
+      }
+
+      window.addEventListener('scroll', function () {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          window.requestAnimationFrame(updateScrollUI);
+        }
+      }, { passive: true });
+      window.addEventListener('resize', updateScrollUI, { passive: true });
+      updateScrollUI();
+
+      var heroReveals = document.querySelectorAll('[data-hero-reveal]');
+      var scrollReveals = document.querySelectorAll('[data-reveal]:not([data-hero-reveal])');
+      var observer = null;
+
+      function revealHero() {
+        for (var i = 0; i < heroReveals.length; i++) {
+          heroReveals[i].classList.add('is-visible');
+        }
+      }
+
+      function forceVisible(el) {
+        if (!el) return;
+        el.classList.add('is-visible');
+        if (observer) {
+          observer.unobserve(el);
+        }
+      }
+
+      if (reducedMotion) {
+        revealHero();
+        for (var r = 0; r < scrollReveals.length; r++) {
+          scrollReveals[r].classList.add('is-visible');
+        }
+      } else {
+        function scheduleHeroReveal() {
+          window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(revealHero);
+          });
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', scheduleHeroReveal);
+        } else {
+          scheduleHeroReveal();
+        }
+
+        if ('IntersectionObserver' in window) {
+          observer = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+              var entry = entries[i];
+              if (!entry.isIntersecting) continue;
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          }, {
+            threshold: 0.14,
+            rootMargin: '0px 0px -36px 0px'
+          });
+
+          for (var s = 0; s < scrollReveals.length; s++) {
+            observer.observe(scrollReveals[s]);
+          }
+        } else {
+          for (var f = 0; f < scrollReveals.length; f++) {
+            scrollReveals[f].classList.add('is-visible');
+          }
+        }
+      }
+
+      /* Live Search, Navbar Sync & Cmd/Ctrl+K */
+      var heroInput = document.getElementById('help-search-input');
+      var navInput = document.getElementById('help-nav-search-input');
+      var clearBtn = document.getElementById('help-search-clear');
+      var resetBtn = document.getElementById('help-reset-btn');
+      var statusEl = document.getElementById('help-results-status');
+      var topicCards = Array.prototype.slice.call(document.querySelectorAll('.help-topic-card'));
+      var faqItems = Array.prototype.slice.call(document.querySelectorAll('.help-faq-item'));
+      var topicsEmpty = document.getElementById('help-topics-empty');
+      var faqEmpty = document.getElementById('help-faq-empty');
+      var popularBtns = Array.prototype.slice.call(document.querySelectorAll('.help-popular-btn'));
+
+      function tokenize(text) {
+        return text
+          .toLowerCase()
+          .replace(/&/g, ' ')
+          .split(/\s+/)
+          .filter(function (part) { return part.length > 0; });
+      }
+
+      function itemMatches(el, rawQuery, tokens) {
+        if (!rawQuery) return true;
+        var haystack = (el.textContent + ' ' + (el.getAttribute('data-keywords') || '')).toLowerCase();
+        if (haystack.indexOf(rawQuery.toLowerCase()) !== -1) return true;
+        if (!tokens.length) return true;
+        for (var i = 0; i < tokens.length; i++) {
+          if (haystack.indexOf(tokens[i]) === -1) return false;
+        }
+        return true;
+      }
+
+      function applySearch(query, source) {
+        var trimmed = (query || '').trim();
+        var tokens = tokenize(trimmed);
+
+        if (source !== 'hero' && heroInput && heroInput.value !== query) {
+          heroInput.value = query;
+        }
+        if (source !== 'nav' && navInput && navInput.value !== query) {
+          navInput.value = query;
+        }
+        if (clearBtn) {
+          clearBtn.hidden = trimmed.length === 0;
+        }
+
+        var visibleTopics = 0;
+        for (var i = 0; i < topicCards.length; i++) {
+          var card = topicCards[i];
+          var matchedCard = itemMatches(card, trimmed, tokens);
+          card.hidden = !matchedCard;
+          if (matchedCard) {
+            visibleTopics++;
+            forceVisible(card);
+          }
+        }
+
+        var visibleFaqs = 0;
+        for (var j = 0; j < faqItems.length; j++) {
+          var faq = faqItems[j];
+          var matchedFaq = itemMatches(faq, trimmed, tokens);
+          faq.hidden = !matchedFaq;
+          if (matchedFaq) {
+            visibleFaqs++;
+            forceVisible(faq);
+          }
+        }
+
+        if (topicsEmpty) {
+          topicsEmpty.hidden = visibleTopics > 0;
+        }
+        if (faqEmpty) {
+          faqEmpty.hidden = visibleFaqs > 0;
+        }
+
+        if (statusEl) {
+          if (trimmed.length > 0) {
+            var total = visibleTopics + visibleFaqs;
+            statusEl.textContent = 'Showing ' + total + ' ' + (total === 1 ? 'result' : 'results') + ' for "' + trimmed + '"';
+            statusEl.hidden = false;
+            forceVisible(statusEl);
+          } else {
+            statusEl.textContent = '';
+            statusEl.hidden = true;
+          }
+        }
+
+        for (var p = 0; p < popularBtns.length; p++) {
+          var btnQuery = (popularBtns[p].getAttribute('data-filter-query') || '').trim().toLowerCase();
+          popularBtns[p].classList.toggle('is-selected', trimmed.length > 0 && btnQuery === trimmed.toLowerCase());
+        }
+
+        updateScrollUI();
+      }
+
+      if (heroInput) {
+        heroInput.addEventListener('input', function () {
+          applySearch(heroInput.value, 'hero');
+        });
+      }
+
+      if (navInput) {
+        navInput.addEventListener('input', function () {
+          applySearch(navInput.value, 'nav');
+        });
+      }
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+          applySearch('', 'clear');
+          if (heroInput) heroInput.focus();
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          applySearch('', 'reset');
+          if (heroInput) heroInput.focus();
+        });
+      }
+
+      for (var p = 0; p < popularBtns.length; p++) {
+        popularBtns[p].addEventListener('click', function () {
+          var q = this.getAttribute('data-filter-query') || '';
+          applySearch(q, 'popular');
+          var targetSection = document.getElementById('help-topics-grid');
+          if (targetSection) {
+            targetSection.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+          }
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (heroInput) {
+            heroInput.focus();
+            heroInput.select();
+          }
+        }
+      });
+
+      /* Guide Reader Modal */
+      var guides = {
+        accounts: {
+          eyebrow: 'TOPIC 01 • ACCOUNTS & SIGN-IN',
+          title: 'Accounts & Sign-In',
+          summary: 'Create your student account with email OTP verification and sign in cleanly with automatic server-side role detection.',
+          steps: [
+            'Open the Register page and enter your PUP Student Number, username, full name, section, and email (Gmail, Yahoo, or institutional email).',
+            'Verify your account using the 6-digit confirmation code sent to your inbox within 10 minutes.',
+            'On the Log in page, select your role tab (Student or Faculty) and sign in with your Student/Faculty ID, email, or username.',
+            'If your account belongs to a different portal role, Sintalaan notifies you to switch to the matching tab before signing in.'
+          ],
+          ctaText: 'Go to Log in',
+          ctaHref: "{% url 'login' %}"
+        },
+        booking: {
+          eyebrow: 'TOPIC 02 • BOOKING & MULTI-SLOTS',
+          title: 'Booking & Multi-Slots',
+          summary: 'Locate your advisor and reserve one or multiple 30-minute consultation windows without overlap.',
+          steps: [
+            'Navigate to Book Consultation from the Student Portal and filter active faculty by college or department.',
+            'Inspect the advisor calendar to view open availability blocks alongside anonymous busy slots.',
+            'Select a date and specify your start and end times in 30-minute increments across single or extended sessions.',
+            'Enter a clear consultation purpose and submit. Pending requests lock the window to prevent double-booking.'
+          ],
+          ctaText: 'Sign in to book',
+          ctaHref: "{% url 'login' %}"
+        },
+        rosters: {
+          eyebrow: 'TOPIC 03 • GROUP & THESIS ROSTERS',
+          title: 'Group & Thesis Rosters',
+          summary: 'Coordinate capstone, thesis, or group advising sessions with an unlimited participant roster.',
+          steps: [
+            'Start a consultation booking with your research or thesis advisor and proceed to Step 3.',
+            'Click + Add Member to insert each groupmate beyond the initial 5-member layout.',
+            'Include full names and student numbers so your faculty advisor can verify attendance and endorsements.',
+            'Submit once all team members are listed; everyone on the roster is logged on the consultation record.'
+          ],
+          ctaText: 'Sign in to manage booking',
+          ctaHref: "{% url 'login' %}"
+        },
+        reschedules: {
+          eyebrow: 'TOPIC 04 • RESCHEDULES & CHAT',
+          title: 'Reschedules & Chat',
+          summary: 'Respond to faculty counter-suggestions and coordinate meeting details before your session begins.',
+          steps: [
+            'When an advisor suggests a new time window, the booking status updates to Suggested on your dashboard.',
+            'Review the proposed date, start/end time, and location or meeting link, then click Accept or Decline.',
+            'Open Appointment Details at any time to check live session state (Upcoming, Ongoing, or Finished) and mode.',
+            'Use pre-session notes and messages to confirm agenda priorities or share meeting links ahead of time.'
+          ],
+          ctaText: 'View portal dashboard',
+          ctaHref: "{% url 'login' %}"
+        },
+        faculty: {
+          eyebrow: 'TOPIC 05 • FACULTY AVAILABILITY',
+          title: 'Faculty Availability',
+          summary: 'Publish organized office hours, manage student booking requests, and protect busy blocks.',
+          steps: [
+            'Open the Availability tab in the Faculty Portal and post open windows by date, start/end time, and room or meeting link.',
+            'Use the Faculty Calendar view to inspect approved, pending, and suggested consultations across the week.',
+            'Review incoming student requests on your dashboard to Approve, Decline, or Suggest an alternative time.',
+            'Remove unbooked availability slots whenever schedules change; slots with active requests remain protected.'
+          ],
+          ctaText: 'Faculty sign in',
+          ctaHref: "{% url 'login' %}"
+        },
+        documents: {
+          eyebrow: 'TOPIC 06 • DOCUMENTS & UPLOADS',
+          title: 'Documents & Uploads',
+          summary: 'Submit draft manuscripts, clearance forms, and supporting visuals safely within portal limits.',
+          steps: [
+            'Prepare your consultation attachments in PDF, DOC, DOCX, PNG, or JPG format.',
+            'Ensure each uploaded file is 15 MB or smaller so faculty advisors can preview downloads smoothly.',
+            'Attach your draft before the scheduled window so your advisor can review sections prior to the meeting.',
+            'Track approval status and endorsement notes directly inside your appointment detail record.'
+          ],
+          ctaText: 'Sign in to upload',
+          ctaHref: "{% url 'login' %}"
+        }
+      };
+
+      var modal = document.getElementById('help-guide-modal');
+      var modalEyebrow = document.getElementById('helpModalEyebrow');
+      var modalTitle = document.getElementById('helpModalTitle');
+      var modalSummary = document.getElementById('helpModalSummary');
+      var modalSteps = document.getElementById('helpModalSteps');
+      var modalCta = document.getElementById('helpModalCta');
+      var modalCloseBtn = document.getElementById('helpModalClose');
+      var modalDoneBtn = document.getElementById('helpModalDone');
+      var lastFocusedTrigger = null;
+
+      function openGuide(guideId, triggerEl) {
+        var guide = guides[guideId];
+        if (!guide || !modal) return;
+        lastFocusedTrigger = triggerEl || document.activeElement;
+
+        modalEyebrow.textContent = guide.eyebrow;
+        modalTitle.textContent = guide.title;
+        modalSummary.textContent = guide.summary;
+        modalSteps.innerHTML = '';
+        for (var i = 0; i < guide.steps.length; i++) {
+          var li = document.createElement('li');
+          li.textContent = guide.steps[i];
+          modalSteps.appendChild(li);
+        }
+        if (modalCta) {
+          modalCta.textContent = guide.ctaText;
+          modalCta.setAttribute('href', guide.ctaHref);
+        }
+
+        for (var c = 0; c < topicCards.length; c++) {
+          forceVisible(topicCards[c]);
+        }
+
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        if (modalCloseBtn) modalCloseBtn.focus();
+      }
+
+      function closeGuide() {
+        if (!modal || modal.hidden) return;
+        modal.hidden = true;
+        document.body.style.overflow = '';
+        if (window.location.hash && guides[window.location.hash.slice(1)]) {
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }
+        if (lastFocusedTrigger && typeof lastFocusedTrigger.focus === 'function') {
+          lastFocusedTrigger.focus();
+        }
+      }
+
+      var guideBtns = document.querySelectorAll('[data-open-guide]');
+      for (var g = 0; g < guideBtns.length; g++) {
+        guideBtns[g].addEventListener('click', function () {
+          openGuide(this.getAttribute('data-open-guide'), this);
+        });
+      }
+
+      if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeGuide);
+      if (modalDoneBtn) modalDoneBtn.addEventListener('click', closeGuide);
+      if (modal) {
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) closeGuide();
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal && !modal.hidden) {
+          closeGuide();
+        }
+      });
+
+      function checkHashGuide() {
+        var hashId = (window.location.hash || '').replace('#', '').trim();
+        if (hashId && guides[hashId]) {
+          openGuide(hashId, document.querySelector('[data-open-guide="' + hashId + '"]'));
+        }
+      }
+
+      window.addEventListener('hashchange', checkHashGuide);
+      checkHashGuide();
+    })();
+  </script>
+</body>
+</html>

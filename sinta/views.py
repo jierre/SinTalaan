@@ -1,22 +1,27 @@
+import calendar
 import json
 import math
+import os
 import secrets
 import urllib.error
-from datetime import datetime, timedelta
+from collections import Counter
+from datetime import date, datetime, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction, IntegrityError
-from django.db.models import Q
-from django.http import HttpResponseForbidden
+from django.db.models import Q, Count
+from django.http import HttpResponseForbidden, JsonResponse, FileResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from .emails import send_brevo_otp_email
-from .models import User, AvailabilitySlot, Appointment, Department, PendingRegistration
+from .emails import send_brevo_otp_email, send_brevo_password_reset_email, send_faculty_onboarding_email
+from .models import User, AvailabilitySlot, Appointment, Department, PendingRegistration, PasswordResetOTP, ConsultationMessage, DocumentRequest
 
 
 def get_safe_redirect(request, default_name):
@@ -52,6 +57,10 @@ def home_view(request):
     return render(request, 'sinta/home.html', {
         'portal_url': portal_url,
     })
+
+
+def help_center_view(request):
+    return render(request, 'sinta/help_center.html')
 
 
 def login_view(request):
@@ -324,6 +333,219 @@ def logout_view(request):
     return redirect('login')
 
 
+def _mask_email(email):
+    email = (email or '').strip()
+    if '@' not in email:
+        return (email[:2] + '***') if len(email) > 2 else '***'
+    local, domain = email.split('@', 1)
+    if len(local) <= 1:
+        masked_local = '*'
+    elif len(local) == 2:
+        masked_local = f'{local[0]}*'
+    else:
+        masked_local = f'{local[0]}***'
+    return f'{masked_local}@{domain}'
+
+
+def _clear_pw_reset_session(request):
+    for key in ('pw_reset_masked_email', 'pw_reset_user_id', 'pw_reset_verified_uid', 'pw_reset_last_sent_ts'):
+        request.session.pop(key, None)
+
+
+def forgot_password_view(request):
+    now = timezone.now()
+    PasswordResetOTP.objects.filter(expires_at__lt=now).delete()
+
+    if request.method == 'POST':
+        identifier = (request.POST.get('identifier') or '').strip()
+        if not identifier:
+            messages.error(request, 'Please enter your registered email address or PUP student number.')
+            return render(request, 'sinta/forgot_password.html', {'identifier': identifier})
+
+        _clear_pw_reset_session(request)
+
+        user = User.objects.filter(
+            Q(email__iexact=identifier) | Q(university_id__iexact=identifier),
+            is_active=True,
+        ).first()
+
+        masked_target = _mask_email(user.email) if (user and user.email) else _mask_email(identifier)
+
+        if user and user.email:
+            existing = PasswordResetOTP.objects.filter(user=user).first()
+            in_cooldown = existing is not None and (now - existing.last_sent_at).total_seconds() < 60
+            if not in_cooldown:
+                code = f"{secrets.randbelow(1_000_000):06d}"
+                otp_hash = PasswordResetOTP.hash_otp(user.id, code)
+                expires_at = now + timedelta(minutes=10)
+                PasswordResetOTP.objects.update_or_create(
+                    user=user,
+                    defaults={
+                        'otp_hash': otp_hash,
+                        'attempts': 0,
+                        'is_verified': False,
+                        'expires_at': expires_at,
+                        'last_sent_at': now,
+                    },
+                )
+                try:
+                    send_brevo_password_reset_email(user.email, user.first_name, code)
+                except (urllib.error.HTTPError, urllib.error.URLError):
+                    messages.error(request, 'Unable to send verification code right now. Please try again.')
+                    return render(request, 'sinta/forgot_password.html', {'identifier': identifier})
+            request.session['pw_reset_user_id'] = user.id
+
+        request.session['pw_reset_masked_email'] = masked_target
+        request.session['pw_reset_last_sent_ts'] = now.timestamp()
+        return redirect('reset_password_verify')
+
+    return render(request, 'sinta/forgot_password.html')
+
+
+def reset_password_verify_view(request):
+    masked_email = request.session.get('pw_reset_masked_email')
+    if not masked_email:
+        return redirect('forgot_password')
+
+    user_id = request.session.get('pw_reset_user_id')
+    otp_record = PasswordResetOTP.objects.select_related('user').filter(user_id=user_id).first() if user_id else None
+
+    def build_context():
+        now_ts = timezone.now().timestamp()
+        if otp_record:
+            elapsed = (timezone.now() - otp_record.last_sent_at).total_seconds()
+        else:
+            last_sent_ts = float(request.session.get('pw_reset_last_sent_ts') or 0)
+            elapsed = max(0.0, now_ts - last_sent_ts) if last_sent_ts else 60.0
+        cooldown = max(0, math.ceil(60 - elapsed))
+        return {
+            'pw_reset_masked_email': masked_email,
+            'cooldown_seconds': cooldown,
+        }
+
+    if request.method == 'POST':
+        action = (request.POST.get('action') or 'verify').strip()
+
+        if action == 'resend':
+            ctx = build_context()
+            if ctx['cooldown_seconds'] > 0:
+                messages.error(request, f"Please wait {ctx['cooldown_seconds']} seconds before requesting another code.")
+                return render(request, 'sinta/reset_password_verify.html', ctx)
+
+            now = timezone.now()
+            user = User.objects.filter(id=user_id, is_active=True).first() if user_id else None
+            if user and user.email:
+                code = f"{secrets.randbelow(1_000_000):06d}"
+                otp_hash = PasswordResetOTP.hash_otp(user.id, code)
+                expires_at = now + timedelta(minutes=10)
+                PasswordResetOTP.objects.update_or_create(
+                    user=user,
+                    defaults={
+                        'otp_hash': otp_hash,
+                        'attempts': 0,
+                        'is_verified': False,
+                        'expires_at': expires_at,
+                        'last_sent_at': now,
+                    },
+                )
+                try:
+                    send_brevo_password_reset_email(user.email, user.first_name, code)
+                except (urllib.error.HTTPError, urllib.error.URLError):
+                    messages.error(request, 'Unable to send verification code right now. Please try again.')
+                    return render(request, 'sinta/reset_password_verify.html', ctx)
+
+            request.session['pw_reset_last_sent_ts'] = now.timestamp()
+            messages.success(request, f'A new verification code has been sent to {masked_email}.')
+            return redirect('reset_password_verify')
+
+        if action == 'verify':
+            if not otp_record:
+                messages.error(request, 'Invalid or expired verification code. Please check your code or start over.')
+                return render(request, 'sinta/reset_password_verify.html', build_context())
+
+            if otp_record.is_expired():
+                otp_record.delete()
+                _clear_pw_reset_session(request)
+                messages.error(request, 'Your verification code has expired. Please request a new one.')
+                return redirect('forgot_password')
+
+            if otp_record.attempts >= 5:
+                otp_record.delete()
+                _clear_pw_reset_session(request)
+                messages.error(request, 'Too many invalid verification attempts. Please request a new code.')
+                return redirect('forgot_password')
+
+            code = (request.POST.get('code') or '').strip()
+            if not code or not otp_record.verify_otp(code):
+                otp_record.attempts += 1
+                if otp_record.attempts >= 5:
+                    otp_record.delete()
+                    _clear_pw_reset_session(request)
+                    messages.error(request, 'Too many invalid verification attempts. Please request a new code.')
+                    return redirect('forgot_password')
+                otp_record.save(update_fields=['attempts'])
+                remaining_attempts = 5 - otp_record.attempts
+                messages.error(request, f'Invalid verification code. {remaining_attempts} attempt(s) remaining.')
+                return render(request, 'sinta/reset_password_verify.html', build_context())
+
+            otp_record.is_verified = True
+            otp_record.save(update_fields=['is_verified'])
+            request.session['pw_reset_verified_uid'] = otp_record.user_id
+            return redirect('reset_password_confirm')
+
+    return render(request, 'sinta/reset_password_verify.html', build_context())
+
+
+def reset_password_confirm_view(request):
+    verified_uid = request.session.get('pw_reset_verified_uid')
+    if not verified_uid:
+        _clear_pw_reset_session(request)
+        return redirect('forgot_password')
+
+    otp_record = (
+        PasswordResetOTP.objects.select_related('user')
+        .filter(user_id=verified_uid, is_verified=True)
+        .first()
+    )
+    if not otp_record or otp_record.is_expired() or not otp_record.user.is_active:
+        if otp_record:
+            otp_record.delete()
+        _clear_pw_reset_session(request)
+        messages.error(request, 'Your password reset session has expired. Please start again.')
+        return redirect('forgot_password')
+
+    if request.method == 'POST':
+        new_password = request.POST.get('new_password', '')
+        confirm_password = request.POST.get('confirm_password', '')
+
+        if not new_password or not confirm_password:
+            messages.error(request, 'Please enter and confirm your new password.')
+            return render(request, 'sinta/reset_password_confirm.html')
+
+        if new_password != confirm_password:
+            messages.error(request, 'Passwords do not match.')
+            return render(request, 'sinta/reset_password_confirm.html')
+
+        try:
+            validate_password(new_password, user=otp_record.user)
+        except ValidationError as exc:
+            for err in exc.messages:
+                messages.error(request, err)
+            return render(request, 'sinta/reset_password_confirm.html')
+
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(id=otp_record.user_id)
+            user.set_password(new_password)
+            user.save(update_fields=['password'])
+            otp_record.delete()
+
+        _clear_pw_reset_session(request)
+        messages.success(request, 'Password updated. Please sign in with your new password.')
+        return redirect('login')
+
+    return render(request, 'sinta/reset_password_confirm.html')
+
+
 # --- STUDENT PORTAL ---
 
 @login_required
@@ -333,7 +555,7 @@ def student_dashboard(request):
 
     all_appointments = (
         Appointment.objects.filter(student=request.user)
-        .select_related('professor', 'slot')
+        .select_related('professor', 'professor__department', 'slot')
         .order_by('date', 'start_time')
     )
 
@@ -341,6 +563,7 @@ def student_dashboard(request):
     history_appointments = []
 
     for appt in all_appointments:
+        appt.meeting_location = appt.display_location or 'Venue to be announced'
         if appt.status in [Appointment.Status.DECLINED, Appointment.Status.CANCELLED]:
             history_appointments.append(appt)
         elif appt.live_session_state == 'Finished':
@@ -352,6 +575,10 @@ def student_dashboard(request):
     history_appointments.reverse()
 
     active_count = len(active_appointments)
+    upcoming_count = sum(
+        1 for a in active_appointments
+        if a.status == Appointment.Status.APPROVED or a.live_session_state == 'Ongoing'
+    )
     pending_count = sum(
         1 for a in active_appointments
         if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
@@ -365,20 +592,629 @@ def student_dashboard(request):
         (a for a in active_appointments if a.status == Appointment.Status.APPROVED or a.live_session_state == 'Ongoing'),
         None
     )
+    next_appointment = next_confirmed or (active_appointments[0] if active_appointments else None)
 
     active_dates_set = {a.date.strftime('%Y-%m-%d') for a in active_appointments}
     active_dates_json = json.dumps(sorted(list(active_dates_set)))
+
+    ready_docs_count = DocumentRequest.objects.filter(
+        student=request.user,
+        status=DocumentRequest.Status.SIGNED,
+    ).count()
 
     return render(request, 'sinta/student_dashboard.html', {
         'active_appointments': active_appointments,
         'upcoming_appointments': active_appointments,
         'history_appointments': history_appointments,
         'active_count': active_count,
+        'upcoming_count': upcoming_count,
         'pending_count': pending_count,
         'completed_count': completed_count,
+        'ready_docs_count': ready_docs_count,
         'next_confirmed': next_confirmed,
+        'next_appointment': next_appointment,
         'active_dates_json': active_dates_json,
     })
+
+
+DOCUMENT_TYPE_CHOICES = [
+    'Thesis / Capstone Endorsement',
+    'OJT / Internship Endorsement Letter',
+    'Departmental Clearance',
+    'Completion / Grade Verification Form',
+    'Good Moral / Recommendation Letter',
+    'Other',
+]
+
+
+@login_required
+def document_requests(request):
+    if request.user.role != User.Role.STUDENT:
+        return HttpResponseForbidden("Access denied: Students only.")
+
+    if request.method == 'POST':
+        doc_type = (request.POST.get('document_type') or '').strip()
+        custom_title = (request.POST.get('custom_title') or '').strip()
+        signatory_id = (request.POST.get('signatory_id') or '').strip()
+
+        if doc_type not in DOCUMENT_TYPE_CHOICES or not signatory_id:
+            messages.error(request, 'Select both a document type and a faculty signatory.')
+            return redirect('document_requests')
+
+        if doc_type == 'Other' and not custom_title:
+            messages.error(request, 'Enter a custom document title when selecting Other.')
+            return redirect('document_requests')
+
+        signatory = User.objects.filter(id=signatory_id, role=User.Role.PROFESSOR).first()
+        if not signatory:
+            messages.error(request, 'Selected faculty signatory was not found.')
+            return redirect('document_requests')
+
+        doc_req = DocumentRequest.objects.create(
+            student=request.user,
+            signatory=signatory,
+            document_type=doc_type,
+            custom_title=custom_title if doc_type == 'Other' else '',
+        )
+        messages.success(
+            request,
+            f"Document request {doc_req.tracking_code} submitted to Prof. {signatory.display_identity}."
+        )
+        return redirect('document_requests')
+
+    doc_requests = list(
+        DocumentRequest.objects.filter(student=request.user)
+        .select_related('signatory', 'signatory__department')
+    )
+    professors = (
+        User.objects.filter(role=User.Role.PROFESSOR)
+        .select_related('department')
+        .order_by('last_name', 'first_name', 'username')
+    )
+
+    student_appts = list(
+        Appointment.objects.filter(student=request.user)
+        .select_related('professor', 'professor__department', 'slot')
+        .order_by('date', 'start_time')
+    )
+    active_appts = [
+        a for a in student_appts
+        if a.status not in [Appointment.Status.DECLINED, Appointment.Status.CANCELLED]
+        and a.live_session_state != 'Finished'
+    ]
+    pending_count = sum(
+        1 for a in active_appts
+        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
+    )
+    next_confirmed = next(
+        (a for a in active_appts if a.status == Appointment.Status.APPROVED or a.live_session_state == 'Ongoing'),
+        None
+    )
+
+    return render(request, 'sinta/document_requests.html', {
+        'doc_requests': doc_requests,
+        'requests_count': len(doc_requests),
+        'professors': professors,
+        'document_types': DOCUMENT_TYPE_CHOICES,
+        'pending_count': pending_count,
+        'next_confirmed': next_confirmed,
+    })
+
+
+@login_required
+def document_request_download(request, doc_id):
+    doc_req = get_object_or_404(
+        DocumentRequest.objects.select_related('student', 'signatory', 'signatory__department'),
+        id=doc_id,
+    )
+    if request.user.id not in (doc_req.student_id, doc_req.signatory_id):
+        return HttpResponseForbidden("Access denied.")
+    if doc_req.status != DocumentRequest.Status.SIGNED:
+        messages.error(request, 'This document request is not yet signed.')
+        return redirect('document_requests')
+    if doc_req.signed_file:
+        filename = doc_req.signed_file.name.rsplit('/', 1)[-1]
+        return FileResponse(doc_req.signed_file.open('rb'), as_attachment=True, filename=filename)
+    return render(request, 'sinta/document_request_slip.html', {'doc_req': doc_req})
+
+
+@login_required
+def cancel_document_request(request, doc_id):
+    if request.user.role != User.Role.STUDENT or request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+    doc_req = get_object_or_404(DocumentRequest, id=doc_id, student=request.user)
+    if doc_req.status != DocumentRequest.Status.UNDER_REVIEW:
+        messages.error(request, 'Only requests under review can be cancelled.')
+        return redirect('document_requests')
+    doc_req.status = DocumentRequest.Status.CANCELLED
+    doc_req.save(update_fields=['status', 'updated_at'])
+    messages.success(request, f"Document request {doc_req.tracking_code} cancelled.")
+    return redirect('document_requests')
+
+
+def _extract_topic_and_roster(appt, default_student):
+    """Extract clean consultation topic and attendance roster chips from Appointment.purpose."""
+    raw = (appt.purpose or '').strip()
+    topic = raw
+    roster_items = []
+
+    if '\n\nGroup Roster:' in raw:
+        parts = raw.split('\n\n')
+        topic = parts[0].strip()
+        for part in parts[1:]:
+            if part.startswith('Group Roster:'):
+                roster_raw = part[len('Group Roster:'):].strip()
+                roster_items = [item.strip() for item in roster_raw.split(',') if item.strip()]
+    elif '\n\nPreparation Notes:' in raw or '\n\nAttachment:' in raw:
+        topic = raw.split('\n\n')[0].strip()
+
+    if not roster_items:
+        last_name = default_student.last_name or default_student.get_full_name() or default_student.username
+        uid = default_student.university_id or default_student.section or ''
+        roster_items = [f"{last_name} ({uid})" if uid else last_name]
+
+    return topic or 'Academic Consultation', roster_items
+
+
+@login_required
+def my_appointments(request):
+    if request.user.role != User.Role.STUDENT:
+        return HttpResponseForbidden("Access denied: Students only.")
+
+    if request.method == 'POST':
+        action = (request.POST.get('action') or '').strip()
+        if action == 'reschedule':
+            appt_id = request.POST.get('appointment_id')
+            date_str = (request.POST.get('date') or '').strip()
+            start_str = (request.POST.get('start_time') or '').strip()
+            end_str = (request.POST.get('end_time') or '').strip()
+
+            req_start = parse_time_str(start_str)
+            req_end = parse_time_str(end_str)
+            try:
+                req_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+            except ValueError:
+                req_date = None
+
+            if not appt_id or not req_date or not req_start or not req_end:
+                messages.error(request, 'Please provide a valid date, start time, and end time.')
+                return redirect('my_appointments')
+
+            if req_start >= req_end:
+                messages.error(request, 'Requested start time must be before end time.')
+                return redirect('my_appointments')
+
+            today = timezone.localdate()
+            now = timezone.localtime()
+            if req_date < today or (req_date == today and req_start <= now.time()):
+                messages.error(request, 'Please choose a future date and time window.')
+                return redirect('my_appointments')
+
+            with transaction.atomic():
+                appointment = get_object_or_404(
+                    Appointment.objects.select_for_update(),
+                    id=appt_id,
+                    student=request.user,
+                )
+                if appointment.status not in [Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED]:
+                    messages.error(request, 'Only active appointments can be rescheduled.')
+                    return redirect('my_appointments')
+
+                User.objects.select_for_update().get(id=appointment.professor_id, role=User.Role.PROFESSOR)
+                has_overlap = Appointment.objects.filter(
+                    professor=appointment.professor,
+                    date=req_date,
+                    status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
+                    start_time__lt=req_end,
+                    end_time__gt=req_start,
+                ).exclude(id=appointment.id).exists()
+
+                if has_overlap:
+                    messages.error(request, 'Selected reschedule window conflicts with another booking.')
+                    return redirect('my_appointments')
+
+                matching_slot = AvailabilitySlot.objects.filter(
+                    professor=appointment.professor,
+                    date=req_date,
+                    start_time__lte=req_start,
+                    end_time__gte=req_end,
+                ).first()
+
+                appointment.date = req_date
+                appointment.start_time = req_start
+                appointment.end_time = req_end
+                appointment.slot = matching_slot
+                appointment.status = Appointment.Status.PENDING
+                if matching_slot and matching_slot.location:
+                    appointment.location = matching_slot.location
+                appointment.save()
+
+                messages.success(
+                    request,
+                    f"Reschedule request submitted for Prof. {appointment.professor.display_identity} ({req_date.strftime('%b %d, %Y')})."
+                )
+            return redirect('my_appointments')
+
+    all_appointments = list(
+        Appointment.objects.filter(student=request.user)
+        .select_related('professor', 'professor__department', 'slot')
+        .order_by('date', 'start_time')
+    )
+
+    active_appointments = []
+    archived_appointments = []
+    cancelled_appointments = []
+
+    for appt in all_appointments:
+        topic, roster_items = _extract_topic_and_roster(appt, request.user)
+        loc = appt.display_location or 'Venue to be announced'
+        loc_lower = loc.lower()
+        is_online = any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual'))
+
+        appt.ref_code = f"APT-{appt.id:05d}"
+        appt.topic = topic
+        appt.professor_name = f"Prof. {appt.professor.display_identity}"
+        appt.meeting_location = loc
+        appt.modality = 'Online' if is_online else 'In-Person'
+        appt.roster_items = roster_items
+        appt.roster_count = len(roster_items)
+
+        if appt.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
+            appt.filter_status = 'cancelled'
+            cancelled_appointments.append(appt)
+        elif appt.live_session_state == 'Finished':
+            appt.filter_status = 'completed'
+            archived_appointments.append(appt)
+        elif appt.status == Appointment.Status.APPROVED:
+            appt.filter_status = 'confirmed'
+            active_appointments.append(appt)
+        else:
+            appt.filter_status = 'pending'
+            active_appointments.append(appt)
+
+    archived_appointments.reverse()
+    cancelled_appointments.reverse()
+
+    active_count = len(active_appointments)
+    archived_count = len(archived_appointments)
+    cancelled_count = len(cancelled_appointments)
+    total_count = active_count + archived_count + cancelled_count
+    pending_count = sum(
+        1 for a in active_appointments
+        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
+    )
+
+    return render(request, 'sinta/my_appointments.html', {
+        'active_appointments': active_appointments,
+        'archived_appointments': archived_appointments,
+        'cancelled_appointments': cancelled_appointments,
+        'active_count': active_count,
+        'archived_count': archived_count,
+        'cancelled_count': cancelled_count,
+        'total_count': total_count,
+        'pending_count': pending_count,
+        'today': timezone.localdate(),
+    })
+
+
+ALLOWED_CHAT_EXTENSIONS = {'.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg'}
+MAX_CHAT_ATTACHMENT_BYTES = 15 * 1024 * 1024
+
+
+def _serialize_chat_message(msg, current_user):
+    """Serialize a ConsultationMessage into a JSON-safe dictionary for chat rendering and polling."""
+    local_ts = timezone.localtime(msg.created_at)
+    is_mine = (msg.sender_id == current_user.id)
+    return {
+        'id': msg.id,
+        'body': msg.body,
+        'is_mine': is_mine,
+        'is_outgoing': is_mine,
+        'sender_name': msg.sender.display_identity,
+        'timestamp': local_ts.strftime('%b %d, %Y, %I:%M %p').replace(' 0', ' '),
+        'attachment_name': msg.attachment_name or '',
+        'attachment_url': reverse('consultation_chat_attachment', args=[msg.id]) if msg.attachment else '',
+    }
+
+
+def _parse_ref_id(raw_ref):
+    val = str(raw_ref or '').strip().upper()
+    if val.startswith('APT-'):
+        val = val[4:]
+    if val.isdigit():
+        return int(val)
+    return None
+
+
+def get_authorized_appointment(user, ref_id):
+    """Fetch appointment by ref_id and authorize professor, student, or roster participant."""
+    appt_id = _parse_ref_id(ref_id)
+    if not appt_id:
+        return None, HttpResponseForbidden("Invalid appointment reference.")
+    appt = get_object_or_404(Appointment.objects.select_related('student', 'professor'), id=appt_id)
+    if user.id in (appt.professor_id, appt.student_id):
+        return appt, None
+    # Check attendance roster in purpose if present
+    purpose_text = appt.purpose or ''
+    uid = (getattr(user, 'university_id', '') or '').strip()
+    full_name = (user.get_full_name() or '').strip()
+    if 'Group Roster:' in purpose_text:
+        if (uid and uid in purpose_text) or (full_name and full_name in purpose_text):
+            return appt, None
+    return None, HttpResponseForbidden("You do not have permission to access this conversation.")
+
+
+def _validate_chat_payload(body, uploaded):
+    if not body and not uploaded:
+        return 'Message text or file attachment is required.'
+    if uploaded:
+        ext = os.path.splitext(uploaded.name or '')[1].lower()
+        if ext not in ALLOWED_CHAT_EXTENSIONS:
+            return 'Unsupported file type. Allowed: PDF, DOC, DOCX, PNG, JPG.'
+        if uploaded.size > MAX_CHAT_ATTACHMENT_BYTES:
+            return 'Attachment exceeds the 15 MB limit.'
+    return None
+
+
+@login_required
+def consultation_chat(request, appointment_id=None):
+    if request.user.role != User.Role.STUDENT:
+        return HttpResponseForbidden("Access denied: Students only.")
+
+    threads = list(
+        Appointment.objects.filter(student=request.user)
+        .select_related('professor', 'professor__department', 'slot')
+        .order_by('-date', '-start_time', '-id')
+    )
+
+    pending_count = 0
+    for t in threads:
+        topic, roster_items = _extract_topic_and_roster(t, request.user)
+        loc = t.display_location or 'Venue to be announced'
+        loc_lower = loc.lower()
+        is_online = any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual'))
+
+        t.ref_code = f"APT-{t.id:05d}"
+        t.topic = topic
+        t.professor_name = f"Prof. {t.professor.display_identity}"
+        t.meeting_location = loc
+        t.modality = 'Online' if is_online else 'In-Person'
+        t.roster_items = roster_items
+
+        if t.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED] and t.live_session_state != 'Finished':
+            pending_count += 1
+
+        if t.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
+            t.chat_status = t.get_status_display()
+            t.chat_status_kind = 'muted'
+        elif t.live_session_state == 'Finished':
+            t.chat_status = 'Completed'
+            t.chat_status_kind = 'confirmed'
+        elif t.status == Appointment.Status.APPROVED:
+            t.chat_status = 'Ongoing' if t.live_session_state == 'Ongoing' else 'Confirmed'
+            t.chat_status_kind = 'confirmed'
+        elif t.status == Appointment.Status.SUGGESTED:
+            t.chat_status = 'Suggested'
+            t.chat_status_kind = 'pending'
+        else:
+            t.chat_status = 'Pending'
+            t.chat_status_kind = 'pending'
+
+    unread_map = dict(
+        ConsultationMessage.objects.filter(
+            appointment_id__in=[t.id for t in threads],
+            is_read=False,
+        )
+        .exclude(sender=request.user)
+        .values_list('appointment_id')
+        .annotate(c=Count('id'))
+    )
+    for t in threads:
+        t.unread_count = unread_map.get(t.id, 0)
+
+    requested_id = appointment_id or request.GET.get('thread')
+    active_thread = None
+    target_id = _parse_ref_id(requested_id)
+    if target_id:
+        active_thread = next((t for t in threads if t.id == target_id), None)
+    if active_thread is None and threads:
+        active_thread = threads[0]
+
+    if request.method == 'POST' and active_thread is not None:
+        body = (request.POST.get('body') or '').strip()
+        uploaded = request.FILES.get('attachment')
+        err = _validate_chat_payload(body, uploaded)
+        if err:
+            messages.error(request, err)
+            return redirect('consultation_chat_thread', appointment_id=active_thread.id)
+
+        ConsultationMessage.objects.create(
+            appointment=active_thread,
+            sender=request.user,
+            body=body,
+            attachment=uploaded,
+            attachment_name=uploaded.name if uploaded else '',
+        )
+        return redirect('consultation_chat_thread', appointment_id=active_thread.id)
+
+    chat_messages = []
+    last_message_id = 0
+    if active_thread is not None:
+        active_thread.chat_messages.exclude(sender=request.user).filter(is_read=False).update(is_read=True)
+        active_thread.unread_count = 0
+        raw_msgs = active_thread.chat_messages.select_related('sender').order_by('created_at', 'id')
+        chat_messages = [_serialize_chat_message(m, request.user) for m in raw_msgs]
+        if chat_messages:
+            last_message_id = chat_messages[-1]['id']
+
+    total_count = len(threads)
+    return render(request, 'sinta/consultation_chat.html', {
+        'threads': threads,
+        'active_thread': active_thread,
+        'chat_messages': chat_messages,
+        'last_message_id': last_message_id,
+        'filtered_count': total_count,
+        'total_count': total_count,
+        'pending_count': pending_count,
+    })
+
+
+@login_required
+def chat_poll_messages(request, ref_id):
+    appt, denied = get_authorized_appointment(request.user, ref_id)
+    if denied:
+        return denied
+    after_raw = request.GET.get('after_id') or request.GET.get('after') or '0'
+    try:
+        after_id = int(after_raw)
+    except (TypeError, ValueError):
+        after_id = 0
+
+    msgs = list(
+        ConsultationMessage.objects.filter(appointment=appt, id__gt=after_id)
+        .select_related('sender')
+        .order_by('id')
+    )
+    appt.chat_messages.exclude(sender=request.user).filter(is_read=False).update(is_read=True)
+    return JsonResponse({
+        'messages': [_serialize_chat_message(m, request.user) for m in msgs]
+    })
+
+
+@login_required
+def chat_send_message(request, ref_id):
+    if request.method != 'POST':
+        return HttpResponseForbidden("POST required.")
+    appt, denied = get_authorized_appointment(request.user, ref_id)
+    if denied:
+        return denied
+
+    body = (request.POST.get('body') or '').strip()
+    uploaded = request.FILES.get('attachment')
+    err = _validate_chat_payload(body, uploaded)
+    if err:
+        return JsonResponse({'error': err}, status=400)
+
+    msg = ConsultationMessage.objects.create(
+        appointment=appt,
+        sender=request.user,
+        body=body,
+        attachment=uploaded,
+        attachment_name=uploaded.name if uploaded else '',
+    )
+    return JsonResponse({'message': _serialize_chat_message(msg, request.user)}, status=201)
+
+
+@login_required
+def consultation_chat_messages(request, appointment_id):
+    appointment = get_object_or_404(
+        Appointment.objects.filter(Q(student=request.user) | Q(professor=request.user)),
+        id=appointment_id,
+    )
+
+    if request.method == 'POST':
+        body = (request.POST.get('body') or '').strip()
+        uploaded = request.FILES.get('attachment')
+        if uploaded and uploaded.size > 15 * 1024 * 1024:
+            return JsonResponse({'error': 'Attachment exceeds the 15 MB limit.'}, status=400)
+        if not body and not uploaded:
+            return JsonResponse({'error': 'Message text or file attachment is required.'}, status=400)
+
+        msg = ConsultationMessage.objects.create(
+            appointment=appointment,
+            sender=request.user,
+            body=body,
+            attachment=uploaded,
+            attachment_name=uploaded.name if uploaded else '',
+        )
+        return JsonResponse({'message': _serialize_chat_message(msg, request.user)}, status=201)
+
+    after_raw = request.GET.get('after', '0')
+    try:
+        after_id = int(after_raw)
+    except (TypeError, ValueError):
+        after_id = 0
+
+    msgs = (
+        appointment.chat_messages.select_related('sender')
+        .filter(id__gt=after_id)
+        .order_by('created_at', 'id')
+    )
+    return JsonResponse({
+        'messages': [_serialize_chat_message(m, request.user) for m in msgs]
+    })
+
+
+@login_required
+def consultation_chat_attachment(request, message_id):
+    msg = get_object_or_404(
+        ConsultationMessage.objects.select_related('appointment').filter(
+            Q(appointment__student=request.user) | Q(appointment__professor=request.user)
+        ),
+        id=message_id,
+    )
+    if not msg.attachment:
+        return HttpResponseForbidden("No attachment available.")
+    return FileResponse(
+        msg.attachment.open('rb'),
+        as_attachment=True,
+        filename=msg.attachment_name or 'attachment',
+    )
+
+
+def _format_full_purpose(base_purpose, roster_names, roster_ids, prep_notes, uploaded_file):
+    """Append optional roster, preparation notes, and attachment metadata to purpose when provided."""
+    sections = [base_purpose]
+    roster_entries = []
+    for idx, raw_name in enumerate(roster_names):
+        name = (raw_name or '').strip()
+        student_id = (roster_ids[idx] if idx < len(roster_ids) else '').strip()
+        if name or student_id:
+            roster_entries.append(f"{name} ({student_id})" if name and student_id else (name or student_id))
+    if roster_entries:
+        sections.append("Group Roster: " + ", ".join(roster_entries))
+    if prep_notes:
+        sections.append(f"Preparation Notes: {prep_notes}")
+    if uploaded_file:
+        sections.append(f"Attachment: {uploaded_file.name}")
+    return "\n\n".join(sections)
+
+
+def _split_slot_windows(slot, busy_ranges, today, now_time):
+    """Split an AvailabilitySlot into 30-minute selectable windows with privacy-safe occupancy flags."""
+    windows = []
+    start_dt = datetime.combine(slot.date, slot.start_time)
+    end_dt = datetime.combine(slot.date, slot.end_time)
+    step = timedelta(minutes=30)
+    cursor = start_dt
+
+    while cursor < end_dt:
+        next_cursor = min(cursor + step, end_dt)
+        win_start = cursor.time()
+        win_end = next_cursor.time()
+        cursor = next_cursor
+
+        if slot.date == today and win_end <= now_time:
+            continue
+
+        is_occupied = any(b_start < win_end and b_end > win_start for b_start, b_end in busy_ranges)
+        loc = (slot.location or '').strip()
+        loc_lower = loc.lower()
+        is_online = any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual'))
+        windows.append({
+            'id': f"{slot.id}-{win_start.strftime('%H%M')}",
+            'slot_id': slot.id,
+            'date': slot.date.strftime('%Y-%m-%d'),
+            'date_label': slot.date.strftime('%a, %b %d, %Y'),
+            'start': win_start.strftime('%H:%M'),
+            'end': win_end.strftime('%H:%M'),
+            'start_label': win_start.strftime('%I:%M %p').lstrip('0'),
+            'end_label': win_end.strftime('%I:%M %p').lstrip('0'),
+            'location': loc or 'Faculty Consultation Room',
+            'modality': 'Online' if is_online else 'In-Person',
+            'occupied': is_occupied,
+        })
+    return windows
 
 
 @login_required
@@ -392,89 +1228,138 @@ def student_book(request):
         start_time_str = request.POST.get('start_time', '').strip()
         end_time_str = request.POST.get('end_time', '').strip()
         purpose = request.POST.get('purpose', '').strip()
+        selected_slots_raw = request.POST.get('selected_slots_json', '').strip()
 
-        if not professor_id or not date_str or not start_time_str or not end_time_str or not purpose:
+        roster_names = request.POST.getlist('roster_name')
+        roster_ids = request.POST.getlist('roster_id')
+        prep_notes = request.POST.get('prep_notes', '').strip()
+        uploaded_file = request.FILES.get('supporting_document')
+
+        if uploaded_file and uploaded_file.size > 15 * 1024 * 1024:
+            messages.error(request, 'Supporting document exceeds the 15 MB limit.')
+            return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
+
+        requested_windows = []
+        if selected_slots_raw:
+            try:
+                parsed = json.loads(selected_slots_raw)
+                if isinstance(parsed, list):
+                    for item in parsed:
+                        if isinstance(item, dict):
+                            requested_windows.append((
+                                (item.get('date') or '').strip(),
+                                (item.get('start_time') or '').strip(),
+                                (item.get('end_time') or '').strip(),
+                            ))
+            except (ValueError, TypeError):
+                messages.error(request, 'Invalid selected slot payload.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
+
+        if not requested_windows:
+            if not professor_id or not date_str or not start_time_str or not end_time_str or not purpose:
+                messages.error(request, 'Please complete all required fields.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
+            requested_windows = [(date_str, start_time_str, end_time_str)]
+        elif not professor_id or not purpose:
             messages.error(request, 'Please complete all required fields.')
             return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
 
-        try:
-            req_date = datetime.strptime(date_str, '%Y-%m-%d').date()
-        except ValueError:
-            messages.error(request, 'Invalid date format.')
-            return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
-
-        req_start = parse_time_str(start_time_str)
-        req_end = parse_time_str(end_time_str)
-
-        if not req_start or not req_end:
-            messages.error(request, 'Invalid time format entered.')
-            return redirect(f"{redirect('student_book').url}?professor={professor_id}")
-
-        if req_start >= req_end:
-            messages.error(request, 'Requested start time must be before end time.')
-            return redirect(f"{redirect('student_book').url}?professor={professor_id}")
-
         today = timezone.localdate()
-        if req_date < today:
-            messages.error(request, 'Cannot request an appointment for a past date.')
-            return redirect(f"{redirect('student_book').url}?professor={professor_id}")
-
         now = timezone.localtime()
-        if req_date == today and req_start <= now.time():
-            messages.error(request, 'Cannot request an appointment for a time that has already passed today.')
-            return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+        validated_windows = []
+
+        for w_date_str, w_start_str, w_end_str in requested_windows:
+            try:
+                req_date = datetime.strptime(w_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                messages.error(request, 'Invalid date format.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
+
+            req_start = parse_time_str(w_start_str)
+            req_end = parse_time_str(w_end_str)
+
+            if not req_start or not req_end:
+                messages.error(request, 'Invalid time format entered.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+            if req_start >= req_end:
+                messages.error(request, 'Requested start time must be before end time.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+            if req_date < today:
+                messages.error(request, 'Cannot request an appointment for a past date.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+            if req_date == today and req_start <= now.time():
+                messages.error(request, 'Cannot request an appointment for a time that has already passed today.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+            validated_windows.append((req_date, req_start, req_end))
+
+        full_purpose = _format_full_purpose(purpose, roster_names, roster_ids, prep_notes, uploaded_file)
 
         try:
             with transaction.atomic():
                 # Lock target professor row to serialize concurrent booking checks
                 professor = User.objects.select_for_update().get(id=professor_id, role=User.Role.PROFESSOR)
 
-                # Overlap formula: req_start < existing.end_time and req_end > existing.start_time
-                has_overlap = Appointment.objects.filter(
-                    professor=professor,
-                    date=req_date,
-                    status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
-                    start_time__lt=req_end,
-                    end_time__gt=req_start,
-                ).exists()
+                for req_date, req_start, req_end in validated_windows:
+                    # Overlap formula: req_start < existing.end_time and req_end > existing.start_time
+                    has_overlap = Appointment.objects.filter(
+                        professor=professor,
+                        date=req_date,
+                        status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
+                        start_time__lt=req_end,
+                        end_time__gt=req_start,
+                    ).exists()
 
-                if has_overlap:
-                    messages.error(
-                        request,
-                        'Sorry, this requested time range conflicts with an existing pending, approved, or suggested booking for this professor.'
+                    if has_overlap:
+                        messages.error(
+                            request,
+                            'Sorry, this requested time range conflicts with an existing pending, approved, or suggested booking for this professor.'
+                        )
+                        return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+                created_appointments = []
+                for req_date, req_start, req_end in validated_windows:
+                    # Automatically check if a matching AvailabilitySlot fully encloses requested range
+                    matching_slot = AvailabilitySlot.objects.filter(
+                        professor=professor,
+                        date=req_date,
+                        start_time__lte=req_start,
+                        end_time__gte=req_end,
+                    ).first()
+
+                    initial_location = matching_slot.location if (matching_slot and matching_slot.location) else ''
+
+                    appointment = Appointment.objects.create(
+                        student=request.user,
+                        professor=professor,
+                        date=req_date,
+                        slot=matching_slot,
+                        start_time=req_start,
+                        end_time=req_end,
+                        location=initial_location,
+                        purpose=full_purpose,
+                        status=Appointment.Status.PENDING,
                     )
-                    return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+                    created_appointments.append(appointment)
 
-                # Automatically check if a matching AvailabilitySlot fully encloses requested range
-                matching_slot = AvailabilitySlot.objects.filter(
-                    professor=professor,
-                    date=req_date,
-                    start_time__lte=req_start,
-                    end_time__gte=req_end,
-                ).first()
-
-                initial_location = matching_slot.location if (matching_slot and matching_slot.location) else ''
-
-                appointment = Appointment.objects.create(
-                    student=request.user,
-                    professor=professor,
-                    date=req_date,
-                    slot=matching_slot,
-                    start_time=req_start,
-                    end_time=req_end,
-                    location=initial_location,
-                    purpose=purpose,
-                    status=Appointment.Status.PENDING,
-                )
-
-                date_str = req_date.strftime('%b %d, %Y')
-                start_str = req_start.strftime('%I:%M %p')
-                end_str = req_end.strftime('%I:%M %p')
-                loc_part = f", {appointment.location}" if appointment.location else ""
-                messages.success(
-                    request,
-                    f"Appointment request sent to Prof. {professor.display_identity} ({date_str}, {start_str} – {end_str}{loc_part})."
-                )
+                if len(created_appointments) == 1:
+                    appt = created_appointments[0]
+                    date_fmt = appt.date.strftime('%b %d, %Y')
+                    start_fmt = appt.start_time.strftime('%I:%M %p')
+                    end_fmt = appt.end_time.strftime('%I:%M %p')
+                    loc_part = f", {appt.location}" if appt.location else ""
+                    messages.success(
+                        request,
+                        f"Appointment request sent to Prof. {professor.display_identity} ({date_fmt}, {start_fmt} – {end_fmt}{loc_part})."
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"{len(created_appointments)} appointment requests sent to Prof. {professor.display_identity}."
+                    )
 
                 return redirect('student_dashboard')
 
@@ -498,19 +1383,73 @@ def student_book(request):
     now_time = now.time()
 
     # Query earliest future availability slot for each active professor
-    future_slots = (
-        AvailabilitySlot.objects.filter(professor__in=professors)
+    future_slots = list(
+        AvailabilitySlot.objects.filter(professor__in=professors, is_blocked=False)
         .filter(Q(date__gt=today) | Q(date=today, end_time__gt=now_time))
         .order_by('date', 'start_time')
     )
 
+    active_busy = Appointment.objects.filter(
+        professor__in=professors,
+        date__gte=today,
+        status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
+    ).values('professor_id', 'date', 'start_time', 'end_time')
+
+    busy_by_prof_date = {}
+    for row in active_busy:
+        busy_by_prof_date.setdefault((row['professor_id'], row['date']), []).append(
+            (row['start_time'], row['end_time'])
+        )
+
+    slots_by_prof = {}
     next_slot_map = {}
     for slot in future_slots:
+        slots_by_prof.setdefault(slot.professor_id, []).append(slot)
         if slot.professor_id not in next_slot_map:
             next_slot_map[slot.professor_id] = slot
 
+    professors_schedule = {}
     for prof in professors:
         prof.next_available = next_slot_map.get(prof.id)
+        full_name = prof.get_full_name() or prof.username
+        if prof.first_name and prof.last_name:
+            initials = f"{prof.first_name[:1]}{prof.last_name[:1]}".upper()
+        else:
+            initials = full_name[:2].upper()
+        dept_name = prof.department.name if prof.department else 'Faculty'
+        prof.initials = initials
+        prof.college_label = dept_name
+        prof.specialization_label = f"{dept_name} Academic & Thesis Advising"
+        prof.location_label = (
+            prof.next_available.location
+            if (prof.next_available and prof.next_available.location)
+            else 'Faculty Consultation Room'
+        )
+
+        prof_windows = []
+        open_dates_map = {}
+        for slot in slots_by_prof.get(prof.id, []):
+            busy_ranges = busy_by_prof_date.get((prof.id, slot.date), [])
+            slot_wins = _split_slot_windows(slot, busy_ranges, today, now_time)
+            for w in slot_wins:
+                prof_windows.append(w)
+                if not w['occupied'] and w['date'] not in open_dates_map:
+                    open_dates_map[w['date']] = slot.date.strftime('%a, %b %d')
+
+        prof.open_slots_count = sum(1 for w in prof_windows if not w['occupied'])
+        prof.open_dates = [
+            {'iso': iso, 'label': label}
+            for iso, label in list(open_dates_map.items())[:4]
+        ]
+        professors_schedule[str(prof.id)] = {
+            'id': prof.id,
+            'name': f"Prof. {full_name}",
+            'initials': initials,
+            'department': dept_name,
+            'location': prof.location_label,
+            'windows': prof_windows,
+            'openDates': [{'iso': iso, 'label': label} for iso, label in open_dates_map.items()],
+        }
 
     selected_prof_id = request.GET.get('professor')
     selected_professor = None
@@ -523,22 +1462,26 @@ def student_book(request):
                 User.objects.select_related('department')
                 .get(id=selected_prof_id, role=User.Role.PROFESSOR, is_active=True)
             )
-            slots = AvailabilitySlot.objects.filter(professor=selected_professor).order_by('date', 'start_time')
+            slots = AvailabilitySlot.objects.filter(professor=selected_professor, is_blocked=False).order_by('date', 'start_time')
             # Reserved times strictly for privacy: student names/sections/purposes omitted in payload
             busy_appointments = Appointment.objects.filter(
                 professor=selected_professor,
                 status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
             ).order_by('date', 'start_time')
-        except User.DoesNotExist:
+        except (User.DoesNotExist, ValueError):
             messages.error(request, 'Selected professor not found.')
 
-    student_upcoming = (
+    student_upcoming = list(
         Appointment.objects.filter(
             student=request.user,
             status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
         )
         .select_related('professor')
         .order_by('date', 'start_time')
+    )
+    pending_count = sum(
+        1 for a in student_upcoming
+        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
     )
 
     return render(request, 'sinta/student_book.html', {
@@ -549,6 +1492,8 @@ def student_book(request):
         'busy_appointments': busy_appointments,
         'today': today,
         'student_upcoming': student_upcoming,
+        'pending_count': pending_count,
+        'professors_schedule_json': json.dumps(professors_schedule),
     })
 
 
@@ -563,15 +1508,88 @@ def appointment_detail(request, appointment_id):
     is_student = (appointment.student_id == request.user.id)
     is_professor = (appointment.professor_id == request.user.id)
 
+    topic, raw_roster = _extract_topic_and_roster(appointment, appointment.student)
+    prep_notes = ''
+    for part in (appointment.purpose or '').split('\n\n'):
+        if part.startswith('Preparation Notes:'):
+            prep_notes = part[len('Preparation Notes:'):].strip()
+            break
+
+    roster = []
+    for idx, item in enumerate(raw_roster):
+        name = item
+        sid = ''
+        if '(' in item and item.endswith(')'):
+            name_part, sid_part = item.rsplit('(', 1)
+            name = name_part.strip()
+            sid = sid_part[:-1].strip()
+        roster.append({
+            'name': name,
+            'student_id': sid or (appointment.student.university_id if idx == 0 else '') or 'N/A',
+            'role_label': 'Lead' if idx == 0 else 'Member',
+        })
+
+    attachments = [
+        {
+            'name': m.attachment_name or 'Attachment',
+            'url': reverse('consultation_chat_attachment', args=[m.id]),
+        }
+        for m in appointment.chat_messages.exclude(attachment='').exclude(attachment__isnull=True).order_by('created_at', 'id')
+    ]
+
+    ref_id = f"APT-{appointment.id:05d}"
+    loc_display = (appointment.display_location or '').strip()
+    is_online = _is_online_location(loc_display)
+
+    if appointment.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
+        status_label = appointment.get_status_display()
+        status_kind = 'cancelled'
+    elif appointment.status == Appointment.Status.COMPLETED or appointment.live_session_state == 'Finished':
+        status_label = 'Completed'
+        status_kind = 'completed'
+    elif appointment.status == Appointment.Status.APPROVED:
+        status_label = 'Ongoing' if appointment.live_session_state == 'Ongoing' else 'Confirmed'
+        status_kind = 'confirmed'
+    elif appointment.status == Appointment.Status.SUGGESTED:
+        status_label = 'Suggested'
+        status_kind = 'pending'
+    else:
+        status_label = 'Pending'
+        status_kind = 'pending'
+
+    time_window = (
+        f"{appointment.start_time.strftime('%I:%M %p').lstrip('0')} - "
+        f"{appointment.end_time.strftime('%I:%M %p').lstrip('0')}"
+    )
+
     if is_student:
         other_party_title = f"Prof. {appointment.professor.display_identity}"
         other_party_role = "Professor"
+        chat_url = f"{reverse('consultation_chat')}?thread={ref_id}"
+        back_url = reverse('my_appointments')
+        back_label = "Back to My Appointments"
     else:
         other_party_title = appointment.student.display_identity
         other_party_role = "Student"
+        chat_url = f"{reverse('professor_messages')}?thread={ref_id}"
+        back_url = reverse('professor_requests')
+        back_label = "Back to Consultation Requests"
 
     return render(request, 'sinta/appointment_detail.html', {
         'appointment': appointment,
+        'ref_id': ref_id,
+        'topic': topic,
+        'notes': prep_notes,
+        'roster': roster,
+        'attachments': attachments,
+        'loc_display': loc_display or 'To be specified / assigned',
+        'is_online': is_online,
+        'status_label': status_label,
+        'status_kind': status_kind,
+        'time_window': time_window,
+        'chat_url': chat_url,
+        'back_url': back_url,
+        'back_label': back_label,
         'is_student': is_student,
         'is_professor': is_professor,
         'other_party_title': other_party_title,
@@ -670,7 +1688,7 @@ def professor_dashboard(request):
     all_prof_appts = (
         Appointment.objects.filter(professor=request.user)
         .select_related('student', 'slot')
-        .order_by('date', 'start_time')
+        .order_by('date', 'start_time', 'id')
     )
 
     action_requests = []
@@ -679,7 +1697,7 @@ def professor_dashboard(request):
     active_dates_set = set()
 
     for appt in all_prof_appts:
-        if appt.status in [Appointment.Status.DECLINED, Appointment.Status.CANCELLED] or appt.live_session_state == 'Finished':
+        if appt.status in [Appointment.Status.DECLINED, Appointment.Status.CANCELLED, Appointment.Status.COMPLETED] or appt.live_session_state == 'Finished':
             history_appointments.append(appt)
         elif appt.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]:
             action_requests.append(appt)
@@ -689,6 +1707,26 @@ def professor_dashboard(request):
             active_dates_set.add(appt.date.strftime('%Y-%m-%d'))
 
     history_appointments.reverse()
+
+    queue_requests = sorted(
+        action_requests + confirmed_sessions,
+        key=lambda a: (a.date, a.start_time, a.id),
+    )
+    for appt in queue_requests:
+        topic, roster_items = _extract_topic_and_roster(appt, appt.student)
+        loc = appt.display_location or 'Venue to be announced'
+        is_online = _is_online_location(loc)
+
+        appt.ref_code = f"APT-{appt.id:05d}"
+        appt.topic = topic
+        appt.student_name = appt.student.get_full_name() or appt.student.username
+        appt.student_section = appt.student.section or ''
+        appt.location_display = loc
+        appt.raw_location = appt.location or (appt.slot.location if appt.slot else '') or ''
+        appt.modality = 'Online' if is_online else 'In-Person'
+        appt.roster_items = roster_items
+        appt.roster_count = len(roster_items)
+        appt.prep_notes = _extract_prep_notes(appt)
 
     pending_count = len(action_requests)
     approved_count = len(confirmed_sessions)
@@ -701,16 +1739,128 @@ def professor_dashboard(request):
         if a.date == today and a.start_time <= now_time and a.end_time >= now_time
     )
 
+    all_slots = list(AvailabilitySlot.objects.filter(professor=request.user))
+    room_counts = Counter(
+        s.location.strip()
+        for s in all_slots
+        if s.location and s.location.strip() and not _is_online_location(s.location)
+    )
+    default_room = (room_counts.most_common(1)[0][0] if room_counts else 'MAIN BLDG. RM. S-304').upper()
+
+    upcoming_slots = (
+        AvailabilitySlot.objects.filter(professor=request.user, is_blocked=False)
+        .filter(Q(date__gt=today) | Q(date=today, end_time__gt=now_time))
+        .prefetch_related('appointments')
+    )
+    open_slots_count = sum(
+        1 for s in upcoming_slots
+        if not any(
+            a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED, Appointment.Status.APPROVED]
+            for a in s.appointments.all()
+        )
+    )
+
+    professor_display_name = (
+        f"Prof. {request.user.last_name}"
+        if request.user.last_name
+        else (request.user.get_full_name() or request.user.username)
+    )
+
     active_dates_json = json.dumps(sorted(list(active_dates_set)))
 
     return render(request, 'sinta/professor_dashboard.html', {
         'action_requests': action_requests,
         'confirmed_sessions': confirmed_sessions,
         'history_appointments': history_appointments,
+        'queue_requests': queue_requests,
         'pending_count': pending_count,
         'approved_count': approved_count,
+        'confirmed_count': approved_count,
+        'open_slots_count': open_slots_count,
         'ongoing_count': ongoing_count,
+        'default_room': default_room,
+        'professor_display_name': professor_display_name,
+        'today': today,
         'active_dates_json': active_dates_json,
+    })
+
+
+def _extract_prep_notes(appt):
+    raw = (appt.purpose or '').strip()
+    for part in raw.split('\n\n'):
+        if part.startswith('Preparation Notes:'):
+            note = part[len('Preparation Notes:'):].strip()
+            if note and note.lower() != 'none':
+                return note
+    return ''
+
+
+@login_required
+def professor_requests(request):
+    if request.user.role != User.Role.PROFESSOR:
+        return HttpResponseForbidden("Access denied: Professors only.")
+
+    all_appts = list(
+        Appointment.objects.filter(professor=request.user)
+        .select_related('student', 'slot')
+        .order_by('date', 'start_time', 'id')
+    )
+
+    active_requests = []
+    archived_requests = []
+    cancelled_requests = []
+
+    for appt in all_appts:
+        topic, roster_items = _extract_topic_and_roster(appt, appt.student)
+        loc = appt.display_location or 'Venue to be announced'
+        is_online = _is_online_location(loc)
+
+        appt.ref_code = f"APT-{appt.id:05d}"
+        appt.topic = topic
+        appt.student_name = appt.student.get_full_name() or appt.student.username
+        appt.student_section = appt.student.section or ''
+        appt.location_display = loc
+        appt.raw_location = appt.location or (appt.slot.location if appt.slot else '') or ''
+        appt.modality = 'Online' if is_online else 'In-Person'
+        appt.roster_items = roster_items
+        appt.roster_count = len(roster_items)
+        appt.prep_notes = _extract_prep_notes(appt)
+
+        if appt.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
+            appt.filter_status = 'cancelled'
+            cancelled_requests.append(appt)
+        elif appt.status == Appointment.Status.COMPLETED or appt.live_session_state == 'Finished':
+            appt.filter_status = 'completed'
+            archived_requests.append(appt)
+        elif appt.status == Appointment.Status.APPROVED:
+            appt.filter_status = 'confirmed'
+            active_requests.append(appt)
+        else:
+            appt.filter_status = 'pending'
+            active_requests.append(appt)
+
+    archived_requests.reverse()
+    cancelled_requests.reverse()
+
+    active_count = len(active_requests)
+    archived_count = len(archived_requests)
+    cancelled_count = len(cancelled_requests)
+    total_count = active_count + archived_count + cancelled_count
+    pending_count = sum(
+        1 for a in active_requests
+        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
+    )
+
+    return render(request, 'sinta/consultation_requests.html', {
+        'active_requests': active_requests,
+        'archived_requests': archived_requests,
+        'cancelled_requests': cancelled_requests,
+        'active_count': active_count,
+        'archived_count': archived_count,
+        'cancelled_count': cancelled_count,
+        'total_count': total_count,
+        'pending_count': pending_count,
+        'today': timezone.localdate(),
     })
 
 
@@ -719,65 +1869,167 @@ def professor_availability(request):
     if request.user.role != User.Role.PROFESSOR:
         return HttpResponseForbidden("Access denied: Professors only.")
 
+    today = timezone.localdate()
+
     if request.method == 'POST':
         date_str = request.POST.get('date', '').strip()
-        start_time_str = request.POST.get('start_time', '').strip()
-        end_time_str = request.POST.get('end_time', '').strip()
         location = request.POST.get('location', '').strip()
+        modality = request.POST.get('modality', '').strip()
+        repeat_weekly = request.POST.get('repeat_weekly') in ('on', 'true', '1', 'yes')
+        repeat_days_raw = request.POST.getlist('repeat_days')
 
-        if not date_str or not start_time_str or not end_time_str:
-            messages.error(request, 'Date, start time, and end time are required.')
-            return redirect('professor_availability')
+        def _publish_error_redirect():
+            if request.POST.get('next'):
+                return get_safe_redirect(request, 'professor_availability')
+            return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+        if not date_str:
+            messages.error(request, 'Start date is required.')
+            return _publish_error_redirect()
 
         try:
             slot_date = datetime.strptime(date_str, '%Y-%m-%d').date()
         except ValueError:
             messages.error(request, 'Invalid date format.')
-            return redirect('professor_availability')
+            return _publish_error_redirect()
 
-        req_start = parse_time_str(start_time_str)
-        req_end = parse_time_str(end_time_str)
-
-        if not req_start or not req_end:
-            messages.error(request, 'Please provide valid start and end times.')
-            return redirect('professor_availability')
-
-        if req_end <= req_start:
-            messages.error(request, 'End time must be after start time.')
-            return redirect('professor_availability')
-
-        if slot_date < timezone.localdate():
+        if slot_date < today:
             messages.error(request, 'Cannot post availability for past dates.')
-            return redirect('professor_availability')
+            return _publish_error_redirect()
 
-        try:
-            AvailabilitySlot.objects.create(
-                professor=request.user,
-                date=slot_date,
-                start_time=req_start,
-                end_time=req_end,
-                location=location,
+        if modality == 'Online':
+            if not location:
+                location = 'Online Meeting'
+            elif not _is_online_location(location):
+                location = f"Online - {location}"
+
+        raw_pairs = []
+        custom_windows_raw = (request.POST.get('custom_windows') or '').strip()
+        if custom_windows_raw:
+            try:
+                parsed_json = json.loads(custom_windows_raw)
+                if isinstance(parsed_json, list):
+                    for entry in parsed_json:
+                        if isinstance(entry, dict):
+                            raw_pairs.append((
+                                str(entry.get('start', '')).strip(),
+                                str(entry.get('end', '')).strip(),
+                            ))
+            except (ValueError, TypeError):
+                messages.error(request, 'Invalid custom time windows format.')
+                return redirect(f"{reverse('professor_availability')}?tab=publish")
+        else:
+            starts = request.POST.getlist('window_starts')
+            ends = request.POST.getlist('window_ends')
+            if starts or ends:
+                raw_pairs = list(zip(starts, ends))
+            else:
+                start_time_str = request.POST.get('start_time', '').strip()
+                end_time_str = request.POST.get('end_time', '').strip()
+                if start_time_str or end_time_str:
+                    raw_pairs = [(start_time_str, end_time_str)]
+
+        if not raw_pairs:
+            messages.error(request, 'Add at least one valid time window.')
+            return _publish_error_redirect()
+
+        parsed_windows = []
+        seen_windows = set()
+        for s_str, e_str in raw_pairs:
+            req_start = parse_time_str(s_str)
+            req_end = parse_time_str(e_str)
+            if not req_start or not req_end:
+                messages.error(request, 'Please provide valid start and end times.')
+                return _publish_error_redirect()
+            if req_end <= req_start:
+                messages.error(request, 'End time must be after start time.')
+                return _publish_error_redirect()
+            pair = (req_start, req_end)
+            if pair not in seen_windows:
+                seen_windows.add(pair)
+                parsed_windows.append(pair)
+
+        target_dates = [slot_date]
+        if repeat_weekly:
+            selected_weekdays = []
+            for d_val in repeat_days_raw:
+                try:
+                    wd = int(d_val)
+                    if 0 <= wd <= 6:
+                        selected_weekdays.append(wd)
+                except (TypeError, ValueError):
+                    continue
+            if not selected_weekdays:
+                selected_weekdays = [slot_date.weekday()]
+            end_date = slot_date + timedelta(weeks=14)
+            target_dates = []
+            cur = slot_date
+            while cur <= end_date:
+                if cur.weekday() in selected_weekdays and cur >= today:
+                    target_dates.append(cur)
+                cur += timedelta(days=1)
+
+        created_slots = []
+        skipped_count = 0
+
+        for target_date in target_dates:
+            existing_ranges = list(
+                AvailabilitySlot.objects.filter(professor=request.user, date=target_date)
+                .values_list('start_time', 'end_time')
             )
-            loc_str = f", {location}" if location else ""
+            for req_start, req_end in parsed_windows:
+                overlaps = any(
+                    ex_start < req_end and req_start < ex_end
+                    for ex_start, ex_end in existing_ranges
+                )
+                if overlaps:
+                    skipped_count += 1
+                    continue
+                try:
+                    created = AvailabilitySlot.objects.create(
+                        professor=request.user,
+                        date=target_date,
+                        start_time=req_start,
+                        end_time=req_end,
+                        location=location,
+                    )
+                    existing_ranges.append((req_start, req_end))
+                    created_slots.append(created)
+                except IntegrityError:
+                    skipped_count += 1
+
+        if len(created_slots) == 1 and skipped_count == 0:
+            s = created_slots[0]
+            loc_str = f", {s.location}" if s.location else ""
             messages.success(
                 request,
-                f"Availability slot posted ({slot_date.strftime('%b %d, %Y')}, {req_start.strftime('%I:%M %p')} – {req_end.strftime('%I:%M %p')}{loc_str})."
+                f"Availability slot posted ({s.date.strftime('%b %d, %Y')}, {s.start_time.strftime('%I:%M %p')} – {s.end_time.strftime('%I:%M %p')}{loc_str})."
             )
-        except IntegrityError:
-            messages.error(request, 'You have already posted this exact schedule window.')
+        elif created_slots:
+            messages.success(request, f"Published {len(created_slots)} availability window(s).")
 
-        return redirect('professor_availability')
+        if skipped_count > 0:
+            if created_slots:
+                messages.warning(request, f"Skipped {skipped_count} overlapping or duplicate window(s).")
+            else:
+                messages.error(request, 'Selected window(s) overlap or duplicate an existing schedule window.')
+
+        if request.POST.get('next'):
+            return get_safe_redirect(request, 'professor_availability')
+        return redirect(f"{reverse('professor_availability')}?tab=active")
 
     # GET
-    my_slots = (
+    my_slots = list(
         AvailabilitySlot.objects.filter(professor=request.user)
-        .prefetch_related('appointments')
+        .prefetch_related('appointments__student')
         .order_by('date', 'start_time')
     )
 
     now = timezone.localtime()
-    today = now.date()
     now_time = now.time()
+
+    room_counts = Counter(s.location.strip() for s in my_slots if s.location and s.location.strip() and not _is_online_location(s.location))
+    default_room = room_counts.most_common(1)[0][0] if room_counts else 'Main Bldg. Rm. S-304'
 
     active_slots_count = AvailabilitySlot.objects.filter(
         professor=request.user
@@ -793,19 +2045,109 @@ def professor_availability(request):
     )
 
     total_hours = 0.0
+    grouped = {}
     for slot in my_slots:
         t1 = datetime.combine(slot.date, slot.start_time)
         t2 = datetime.combine(slot.date, slot.end_time)
         total_hours += (t2 - t1).total_seconds() / 3600.0
+
+        active_appts = [
+            a for a in slot.appointments.all()
+            if a.status in (Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED)
+        ]
+        is_booked = len(active_appts) > 0
+        has_approved = any(a.status == Appointment.Status.APPROVED for a in active_appts)
+        booked_state = 'Booked' if has_approved else ('Pending' if is_booked else '')
+        surnames = []
+        for a in active_appts:
+            s_name = a.student.last_name or a.student.get_full_name() or a.student.username
+            if s_name not in surnames:
+                surnames.append(s_name)
+        student_label = surnames[0] if len(surnames) == 1 else (f"{surnames[0]} +{len(surnames) - 1}" if surnames else '')
+
+        loc_display = slot.location or default_room
+        is_online = _is_online_location(loc_display)
+        modality = 'Online' if is_online else 'In-Person'
+
+        d_iso = slot.date.strftime('%Y-%m-%d')
+        if d_iso not in grouped:
+            grouped[d_iso] = {
+                'date': slot.date,
+                'date_iso': d_iso,
+                'day_abbr': slot.date.strftime('%a').upper(),
+                'date_label': slot.date.strftime('%a, %b %d, %Y'),
+                'slots': [],
+                'open_count': 0,
+                'booked_count': 0,
+                'blocked_count': 0,
+            }
+
+        if is_booked:
+            grouped[d_iso]['booked_count'] += 1
+        elif slot.is_blocked:
+            grouped[d_iso]['blocked_count'] += 1
+        else:
+            grouped[d_iso]['open_count'] += 1
+
+        grouped[d_iso]['slots'].append({
+            'id': slot.id,
+            'date_iso': d_iso,
+            'time_range': f"{slot.start_time.strftime('%I:%M %p')} – {slot.end_time.strftime('%I:%M %p')}",
+            'start_hm': slot.start_time.strftime('%H:%M'),
+            'end_hm': slot.end_time.strftime('%H:%M'),
+            'location': loc_display,
+            'raw_location': slot.location or '',
+            'modality': modality,
+            'is_online': is_online,
+            'is_blocked': slot.is_blocked,
+            'is_booked': is_booked,
+            'booked_state': booked_state,
+            'student_label': student_label,
+            'active_appointments_count': len(active_appts),
+            'edit_url': reverse('edit_slot', args=[slot.id]),
+            'block_url': reverse('toggle_block_slot', args=[slot.id]),
+            'delete_url': reverse('delete_slot', args=[slot.id]),
+        })
+
+    day_groups = []
+    for d_iso in sorted(grouped.keys()):
+        g = grouped[d_iso]
+        g['total_count'] = len(g['slots'])
+        day_groups.append(g)
+
     total_open_hours = round(total_hours, 1)
+    active_tab = 'publish' if request.GET.get('tab') == 'publish' else 'active'
+
+    pending_count = Appointment.objects.filter(
+        professor=request.user,
+        status__in=[Appointment.Status.PENDING, Appointment.Status.SUGGESTED],
+    ).count()
 
     return render(request, 'sinta/professor_availability.html', {
         'my_slots': my_slots,
+        'day_groups': day_groups,
+        'total_days': len(day_groups),
+        'total_slots': len(my_slots),
+        'default_room': default_room,
+        'active_tab': active_tab,
         'today': today,
         'active_slots_count': active_slots_count,
         'next_slot': next_slot,
         'total_open_hours': total_open_hours,
+        'pending_count': pending_count,
     })
+
+
+@login_required
+def google_calendar_sync(request):
+    if request.user.role != User.Role.PROFESSOR or request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    messages.info(
+        request,
+        'Google Calendar OAuth credentials are not configured in this environment. Consultation slots remain managed locally.'
+    )
+    return get_safe_redirect(request, 'professor_availability')
 
 
 @login_required
@@ -825,7 +2167,79 @@ def delete_slot(request, slot_id):
             slot.delete()
             messages.success(request, f"Availability slot ({slot.date.strftime('%b %d, %Y')}, {slot.start_time.strftime('%I:%M %p')} – {slot.end_time.strftime('%I:%M %p')}) has been removed.")
 
-    return redirect('professor_availability')
+    return get_safe_redirect(request, 'professor_availability')
+
+
+@login_required
+def edit_slot(request, slot_id):
+    if request.user.role != User.Role.PROFESSOR or request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    slot = get_object_or_404(AvailabilitySlot, id=slot_id, professor=request.user)
+    date_str = request.POST.get('date', '').strip()
+    start_str = request.POST.get('start_time', '').strip()
+    end_str = request.POST.get('end_time', '').strip()
+    location = request.POST.get('location', '').strip()
+
+    try:
+        new_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+    except ValueError:
+        messages.error(request, 'Invalid date format.')
+        return get_safe_redirect(request, 'professor_calendar')
+
+    new_start = parse_time_str(start_str)
+    new_end = parse_time_str(end_str)
+    if not new_start or not new_end or new_end <= new_start:
+        messages.error(request, 'End time must be after start time.')
+        return get_safe_redirect(request, 'professor_calendar')
+
+    overlaps = AvailabilitySlot.objects.filter(
+        professor=request.user,
+        date=new_date,
+    ).exclude(id=slot.id).filter(
+        start_time__lt=new_end,
+        end_time__gt=new_start,
+    ).exists()
+
+    if overlaps:
+        messages.error(request, 'Updated window overlaps with an existing availability slot on that date.')
+        return get_safe_redirect(request, 'professor_calendar')
+
+    try:
+        slot.date = new_date
+        slot.start_time = new_start
+        slot.end_time = new_end
+        slot.location = location
+        slot.save()
+        messages.success(
+            request,
+            f"Availability slot updated ({new_date.strftime('%b %d, %Y')}, {new_start.strftime('%I:%M %p')} – {new_end.strftime('%I:%M %p')})."
+        )
+    except IntegrityError:
+        messages.error(request, 'An availability slot with that exact date and time already exists.')
+
+    return get_safe_redirect(request, 'professor_calendar')
+
+
+@login_required
+def toggle_block_slot(request, slot_id):
+    if request.user.role != User.Role.PROFESSOR or request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    slot = get_object_or_404(AvailabilitySlot, id=slot_id, professor=request.user)
+    slot.is_blocked = not slot.is_blocked
+    slot.save(update_fields=['is_blocked'])
+    state_label = 'blocked' if slot.is_blocked else 'reopened'
+    messages.success(
+        request,
+        f"Slot ({slot.date.strftime('%b %d, %Y')}, {slot.start_time.strftime('%I:%M %p')} – {slot.end_time.strftime('%I:%M %p')}) {state_label}."
+    )
+    return get_safe_redirect(request, 'professor_calendar')
+
+
+def _is_online_location(loc):
+    loc_lower = (loc or '').lower()
+    return any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual', 'http://', 'https://'))
 
 
 @login_required
@@ -833,7 +2247,55 @@ def professor_calendar(request):
     if request.user.role != User.Role.PROFESSOR:
         return HttpResponseForbidden("Access denied: Professors only.")
 
-    appointments = (
+    today = timezone.localdate()
+    view_mode = 'week' if request.GET.get('view') == 'week' else 'month'
+
+    date_param = (request.GET.get('date') or '').strip()
+    parsed_date = None
+    if date_param:
+        try:
+            parsed_date = datetime.strptime(date_param, '%Y-%m-%d').date()
+        except ValueError:
+            parsed_date = None
+
+    try:
+        year = int(request.GET.get('year', parsed_date.year if parsed_date else today.year))
+    except (TypeError, ValueError):
+        year = today.year
+    try:
+        month = int(request.GET.get('month', parsed_date.month if parsed_date else today.month))
+    except (TypeError, ValueError):
+        month = today.month
+
+    if month < 1 or month > 12:
+        month = today.month
+    if year < 2020 or year > 2035:
+        year = today.year
+
+    if view_mode == 'week' and parsed_date:
+        selected_date = parsed_date
+        year = selected_date.year
+        month = selected_date.month
+    elif parsed_date and parsed_date.year == year and parsed_date.month == month:
+        selected_date = parsed_date
+    elif year == today.year and month == today.month:
+        selected_date = today
+    else:
+        selected_date = date(year, month, 1)
+
+    month_first = date(year, month, 1)
+    prev_month_first = (month_first - timedelta(days=1)).replace(day=1)
+    next_month_first = (month_first + timedelta(days=32)).replace(day=1)
+
+    cal = calendar.Calendar(firstweekday=6)
+    month_matrix = cal.monthdatescalendar(year, month)
+
+    week_monday = selected_date - timedelta(days=selected_date.weekday())
+    week_dates = [week_monday + timedelta(days=i) for i in range(6)]
+    prev_week_date = week_monday - timedelta(days=7)
+    next_week_date = week_monday + timedelta(days=7)
+
+    appointments = list(
         Appointment.objects.filter(
             professor=request.user,
             status__in=[Appointment.Status.APPROVED, Appointment.Status.PENDING, Appointment.Status.SUGGESTED],
@@ -841,13 +2303,297 @@ def professor_calendar(request):
         .select_related('student', 'slot')
         .order_by('date', 'start_time')
     )
+    slots = list(AvailabilitySlot.objects.filter(professor=request.user).order_by('date', 'start_time'))
 
-    slots = AvailabilitySlot.objects.filter(professor=request.user).order_by('date', 'start_time')
+    room_counts = Counter(s.location.strip() for s in slots if s.location and s.location.strip())
+    default_room = room_counts.most_common(1)[0][0] if room_counts else 'Main Bldg. Rm. S-304'
+
+    events_by_date = {}
+    all_events_payload = []
+
+    for appt in appointments:
+        d_iso = appt.date.strftime('%Y-%m-%d')
+        topic, _ = _extract_topic_and_roster(appt, appt.student)
+        loc = appt.display_location or default_room
+        modality = 'Online' if _is_online_location(loc) else 'In-Person'
+        student_short = appt.student.last_name or appt.student.get_full_name() or appt.student.username
+        status_label = 'Confirmed' if appt.status == Appointment.Status.APPROVED else (
+            'Suggested' if appt.status == Appointment.Status.SUGGESTED else 'Pending'
+        )
+        item = {
+            'kind': 'appointment',
+            'id': appt.id,
+            'date_iso': d_iso,
+            'time_range': f"{appt.start_time.strftime('%I:%M %p')} - {appt.end_time.strftime('%I:%M %p')}",
+            'student_short': student_short,
+            'student_identity': appt.student.display_identity,
+            'student_section': appt.student.section or 'Student',
+            'topic': topic,
+            'raw_purpose': appt.purpose,
+            'location': loc,
+            'modality': modality,
+            'status': appt.status,
+            'status_label': status_label,
+            'detail_url': reverse('appointment_detail', args=[appt.id]),
+        }
+        events_by_date.setdefault(d_iso, {'appointments': [], 'slots': []})['appointments'].append(item)
+        all_events_payload.append(item)
+
+    for slot in slots:
+        d_iso = slot.date.strftime('%Y-%m-%d')
+        loc = slot.location or default_room
+        modality = 'Online' if _is_online_location(loc) else 'In-Person'
+        item = {
+            'kind': 'slot',
+            'id': slot.id,
+            'date_iso': d_iso,
+            'time_range': f"{slot.start_time.strftime('%I:%M %p')} - {slot.end_time.strftime('%I:%M %p')}",
+            'start_hm': slot.start_time.strftime('%H:%M'),
+            'end_hm': slot.end_time.strftime('%H:%M'),
+            'location': loc,
+            'raw_location': slot.location or '',
+            'modality': modality,
+            'is_blocked': slot.is_blocked,
+            'active_appointments_count': slot.active_appointments_count,
+            'edit_url': reverse('edit_slot', args=[slot.id]),
+            'block_url': reverse('toggle_block_slot', args=[slot.id]),
+            'delete_url': reverse('delete_slot', args=[slot.id]),
+        }
+        events_by_date.setdefault(d_iso, {'appointments': [], 'slots': []})['slots'].append(item)
+        all_events_payload.append(item)
+
+    month_weeks = []
+    for week in month_matrix:
+        row = []
+        for day_obj in week:
+            d_iso = day_obj.strftime('%Y-%m-%d')
+            day_data = events_by_date.get(d_iso, {'appointments': [], 'slots': []})
+            row.append({
+                'date': day_obj,
+                'date_iso': d_iso,
+                'day_num': day_obj.day,
+                'in_month': (day_obj.month == month),
+                'is_today': (day_obj == today),
+                'is_selected': (day_obj == selected_date),
+                'appointments': day_data['appointments'],
+                'slots': day_data['slots'],
+                'booked_count': len(day_data['appointments']),
+                'open_count': sum(1 for s in day_data['slots'] if not s['is_blocked']),
+            })
+        month_weeks.append(row)
+
+    week_board = []
+    for day_obj in week_dates:
+        d_iso = day_obj.strftime('%Y-%m-%d')
+        day_data = events_by_date.get(d_iso, {'appointments': [], 'slots': []})
+        week_board.append({
+            'date': day_obj,
+            'date_iso': d_iso,
+            'day_abbr': day_obj.strftime('%a').upper(),
+            'date_short': day_obj.strftime('%b %d'),
+            'is_today': (day_obj == today),
+            'appointments': day_data['appointments'],
+            'slots': day_data['slots'],
+        })
+
+    selected_iso = selected_date.strftime('%Y-%m-%d')
+    selected_day_data = events_by_date.get(selected_iso, {'appointments': [], 'slots': []})
+    month_label = month_first.strftime('%B %Y')
+    period_label = month_label if view_mode == 'month' else f"{week_dates[0].strftime('%b %d')} - {week_dates[-1].strftime('%b %d, %Y')}"
+
+    month_choices = [(i, calendar.month_name[i]) for i in range(1, 13)]
+    year_choices = sorted(set([today.year - 1, today.year, today.year + 1, today.year + 2, year]))
+
+    pending_count = sum(
+        1 for a in appointments
+        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
+    )
+
+    current_calendar_url = (
+        f"{reverse('professor_calendar')}?view={view_mode}&year={year}&month={month}&date={selected_iso}"
+    )
 
     return render(request, 'sinta/professor_calendar.html', {
         'appointments': appointments,
         'slots': slots,
+        'view_mode': view_mode,
+        'year': year,
+        'month': month,
+        'today': today,
+        'selected_date': selected_date,
+        'selected_iso': selected_iso,
+        'selected_appointments': selected_day_data['appointments'],
+        'selected_slots': selected_day_data['slots'],
+        'month_weeks': month_weeks,
+        'week_board': week_board,
+        'month_label': month_label,
+        'period_label': period_label,
+        'default_room': default_room,
+        'month_choices': month_choices,
+        'year_choices': year_choices,
+        'prev_month': prev_month_first,
+        'next_month': next_month_first,
+        'prev_week': prev_week_date,
+        'next_week': next_week_date,
+        'pending_count': pending_count,
+        'current_calendar_url': current_calendar_url,
+        'events_by_date': events_by_date,
+        'all_events_payload': all_events_payload,
     })
+
+
+@login_required
+def professor_messages(request, appointment_id=None):
+    if request.user.role != User.Role.PROFESSOR:
+        return HttpResponseForbidden("Access denied: Professors only.")
+
+    threads = list(
+        Appointment.objects.filter(professor=request.user)
+        .select_related('student', 'slot')
+        .order_by('-date', '-start_time', '-id')
+    )
+
+    pending_count = 0
+    for t in threads:
+        topic, roster_items = _extract_topic_and_roster(t, t.student)
+        loc = t.display_location or 'Venue to be announced'
+        t.ref_code = f"APT-{t.id:05d}"
+        t.topic = topic
+        t.student_name = t.student.get_full_name() or t.student.username
+        t.student_section = t.student.section or ''
+        t.meeting_location = loc
+        t.modality = 'Online' if _is_online_location(loc) else 'In-Person'
+        t.roster_items = roster_items
+
+        if t.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED] and t.live_session_state != 'Finished':
+            pending_count += 1
+
+        if t.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
+            t.chat_status = t.get_status_display()
+            t.chat_status_label = t.chat_status
+            t.chat_status_kind = 'muted'
+        elif t.status == Appointment.Status.COMPLETED or t.live_session_state == 'Finished':
+            t.chat_status = 'Completed'
+            t.chat_status_label = 'Completed'
+            t.chat_status_kind = 'confirmed'
+        elif t.status == Appointment.Status.APPROVED:
+            t.chat_status = 'Ongoing' if t.live_session_state == 'Ongoing' else 'Confirmed'
+            t.chat_status_label = t.chat_status
+            t.chat_status_kind = 'confirmed'
+        elif t.status == Appointment.Status.SUGGESTED:
+            t.chat_status = 'Suggested'
+            t.chat_status_label = 'Suggested'
+            t.chat_status_kind = 'pending'
+        else:
+            t.chat_status = 'Pending'
+            t.chat_status_label = 'Pending'
+            t.chat_status_kind = 'pending'
+
+    unread_map = dict(
+        ConsultationMessage.objects.filter(
+            appointment_id__in=[t.id for t in threads],
+            is_read=False,
+        )
+        .exclude(sender=request.user)
+        .values_list('appointment_id')
+        .annotate(c=Count('id'))
+    )
+    for t in threads:
+        t.unread_count = unread_map.get(t.id, 0)
+
+    requested_id = appointment_id or request.GET.get('thread')
+    active_thread = None
+    target_id = _parse_ref_id(requested_id)
+    if target_id:
+        active_thread = next((t for t in threads if t.id == target_id), None)
+    if not active_thread and threads:
+        active_thread = threads[0]
+
+    if request.method == 'POST' and active_thread is not None:
+        body = (request.POST.get('body') or '').strip()
+        uploaded = request.FILES.get('attachment')
+        err = _validate_chat_payload(body, uploaded)
+        if err:
+            messages.error(request, err)
+            return redirect('professor_messages_thread', appointment_id=active_thread.id)
+
+        ConsultationMessage.objects.create(
+            appointment=active_thread,
+            sender=request.user,
+            body=body,
+            attachment=uploaded,
+            attachment_name=uploaded.name if uploaded else '',
+        )
+        return redirect('professor_messages_thread', appointment_id=active_thread.id)
+
+    chat_messages = []
+    last_message_id = 0
+    if active_thread:
+        active_thread.chat_messages.exclude(sender=request.user).filter(is_read=False).update(is_read=True)
+        active_thread.unread_count = 0
+        chat_messages = [
+            _serialize_chat_message(m, request.user)
+            for m in active_thread.chat_messages.select_related('sender').order_by('created_at', 'id')
+        ]
+        if chat_messages:
+            last_message_id = chat_messages[-1]['id']
+
+    total_count = len(threads)
+    return render(request, 'sinta/professor_messages.html', {
+        'threads': threads,
+        'active_thread': active_thread,
+        'chat_messages': chat_messages,
+        'last_message_id': last_message_id,
+        'filtered_count': total_count,
+        'total_count': total_count,
+        'pending_count': pending_count,
+    })
+
+
+@login_required
+def professor_documents(request):
+    if request.user.role != User.Role.PROFESSOR:
+        return HttpResponseForbidden("Access denied: Professors only.")
+
+    doc_requests = list(
+        DocumentRequest.objects.filter(signatory=request.user)
+        .select_related('student', 'signatory')
+    )
+    for d in doc_requests:
+        d.student_name = d.student.display_identity
+
+    pending_docs_count = sum(
+        1 for d in doc_requests
+        if d.status == DocumentRequest.Status.UNDER_REVIEW
+    )
+    pending_count = Appointment.objects.filter(
+        professor=request.user,
+        status__in=[Appointment.Status.PENDING, Appointment.Status.SUGGESTED],
+    ).count()
+
+    return render(request, 'sinta/professor_documents.html', {
+        'doc_requests': doc_requests,
+        'requests_count': len(doc_requests),
+        'pending_docs_count': pending_docs_count,
+        'pending_count': pending_count,
+    })
+
+
+@login_required
+def update_document_request_status(request, doc_id, action):
+    if request.user.role != User.Role.PROFESSOR or request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    doc_req = get_object_or_404(DocumentRequest, id=doc_id, signatory=request.user)
+    if action == 'sign' and doc_req.status == DocumentRequest.Status.UNDER_REVIEW:
+        doc_req.status = DocumentRequest.Status.SIGNED
+        doc_req.save(update_fields=['status', 'updated_at'])
+        messages.success(request, f"{doc_req.tracking_code} marked as Signed / Ready.")
+    elif action == 'cancel' and doc_req.status == DocumentRequest.Status.UNDER_REVIEW:
+        doc_req.status = DocumentRequest.Status.CANCELLED
+        doc_req.save(update_fields=['status', 'updated_at'])
+        messages.success(request, f"{doc_req.tracking_code} cancelled.")
+    return redirect('professor_documents')
 
 
 @login_required
@@ -918,9 +2664,30 @@ def update_appointment_status(request, appointment_id, action):
                 f"Consultation with {appointment.student.display_identity} ({date_str}, {start_str} – {end_str}) has been cancelled."
             )
 
+        elif action == 'complete':
+            if appointment.status not in [Appointment.Status.APPROVED, Appointment.Status.COMPLETED]:
+                messages.error(request, 'Only confirmed consultations can be marked completed.')
+                return get_safe_redirect(request, 'professor_dashboard')
+            appointment.status = Appointment.Status.COMPLETED
+            appointment.save(update_fields=['status'])
+            date_str = appointment.date.strftime('%b %d, %Y')
+            messages.success(
+                request,
+                f"Consultation with {appointment.student.display_identity} ({date_str}) marked completed."
+            )
+
         elif action == 'suggest':
+            date_str = request.POST.get('date', '').strip()
             start_time_str = request.POST.get('start_time', '').strip()
             end_time_str = request.POST.get('end_time', '').strip()
+
+            target_date = appointment.date
+            if date_str:
+                try:
+                    target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+                except ValueError:
+                    messages.error(request, 'Invalid date entered for counter-suggestion.')
+                    return get_safe_redirect(request, 'professor_dashboard')
 
             new_start = parse_time_str(start_time_str)
             new_end = parse_time_str(end_time_str)
@@ -936,7 +2703,7 @@ def update_appointment_status(request, appointment_id, action):
             # Check overlap against other active appointments for this professor on this date
             has_overlap = Appointment.objects.filter(
                 professor=request.user,
-                date=appointment.date,
+                date=target_date,
             ).exclude(id=appointment.id).filter(
                 status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
                 start_time__lt=new_end,
@@ -947,6 +2714,7 @@ def update_appointment_status(request, appointment_id, action):
                 messages.error(request, 'Suggested time conflicts with another pending, approved, or suggested booking on this date.')
                 return get_safe_redirect(request, 'professor_dashboard')
 
+            appointment.date = target_date
             appointment.start_time = new_start
             appointment.end_time = new_end
             if location:
@@ -964,3 +2732,190 @@ def update_appointment_status(request, appointment_id, action):
             )
 
     return get_safe_redirect(request, 'professor_dashboard')
+
+
+def _require_faculty_admin(request):
+    if request.user.role != User.Role.PROFESSOR or not getattr(request.user, 'is_faculty_admin', False):
+        return HttpResponseForbidden("You do not have permission to access this page.")
+    return None
+
+
+@login_required
+def professor_admin_access(request):
+    denied = _require_faculty_admin(request)
+    if denied:
+        return denied
+
+    departments = Department.objects.all().order_by('name')
+    faculty_qs = (
+        User.objects.filter(role=User.Role.PROFESSOR)
+        .select_related('department')
+        .order_by('-is_faculty_admin', 'first_name', 'last_name', 'username')
+    )
+
+    faculty_list = []
+    for prof in faculty_qs:
+        full_name = prof.get_full_name().strip() or prof.username
+        if prof.first_name or prof.last_name:
+            initials = f"{prof.first_name[:1]}{prof.last_name[:1]}".upper() or prof.username[:2].upper()
+        else:
+            initials = prof.username[:2].upper()
+        room = (prof.default_room or '').strip()
+        if not room:
+            slot_loc = (
+                AvailabilitySlot.objects.filter(professor=prof)
+                .exclude(location='')
+                .values_list('location', flat=True)
+                .first()
+            )
+            room = slot_loc or 'Main Bldg. Rm. S-304'
+        faculty_list.append({
+            'id': prof.id,
+            'full_name': full_name,
+            'initials': initials,
+            'email': prof.email or prof.username,
+            'department_name': prof.department.name if prof.department else 'Unassigned',
+            'default_room': room,
+            'is_faculty_admin': bool(prof.is_faculty_admin),
+            'is_current_user': prof.id == request.user.id,
+        })
+
+    created_credentials = request.session.pop('created_faculty_credentials', None)
+    form_data = request.session.pop('admin_create_form_data', None) or {}
+
+    return render(request, 'sinta/admin_access.html', {
+        'departments': departments,
+        'faculty_list': faculty_list,
+        'created_credentials': created_credentials,
+        'form_data': form_data,
+    })
+
+
+@login_required
+def professor_create_faculty(request):
+    denied = _require_faculty_admin(request)
+    if denied:
+        return denied
+    if request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    first_name = (request.POST.get('first_name') or '').strip()
+    last_name = (request.POST.get('last_name') or '').strip()
+    email = (request.POST.get('email') or '').strip().lower()
+    department_id = (request.POST.get('department_id') or '').strip()
+    default_room = (request.POST.get('default_room') or '').strip() or 'Main Bldg. Rm. S-304'
+    temp_password = request.POST.get('temp_password') or ''
+    grant_admin = request.POST.get('grant_admin') == 'on'
+
+    form_data = {
+        'first_name': first_name,
+        'last_name': last_name,
+        'email': email,
+        'department_id': department_id,
+        'default_room': default_room,
+        'grant_admin': grant_admin,
+    }
+
+    if not first_name or not last_name or not email or not department_id or not temp_password:
+        messages.error(request, 'Please complete all required faculty account fields.')
+        request.session['admin_create_form_data'] = form_data
+        return redirect('professor_admin_access')
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        messages.error(request, 'Please enter a valid PUP email address.')
+        request.session['admin_create_form_data'] = form_data
+        return redirect('professor_admin_access')
+
+    if User.objects.filter(email__iexact=email).exists():
+        messages.error(request, 'An account with this email address already exists.')
+        request.session['admin_create_form_data'] = form_data
+        return redirect('professor_admin_access')
+
+    department = Department.objects.filter(id=department_id).first()
+    if not department:
+        messages.error(request, 'Selected college or department was not found.')
+        request.session['admin_create_form_data'] = form_data
+        return redirect('professor_admin_access')
+
+    try:
+        validate_password(temp_password)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0] if exc.messages else 'Temporary password does not meet requirements.')
+        request.session['admin_create_form_data'] = form_data
+        return redirect('professor_admin_access')
+
+    base_username = (email.split('@')[0] or f"{first_name}.{last_name}").lower()
+    base_username = ''.join(ch for ch in base_username if ch.isalnum() or ch in '._-')[:120] or 'faculty'
+    username = base_username
+    suffix = 1
+    while User.objects.filter(username__iexact=username).exists():
+        suffix += 1
+        username = f"{base_username}_{suffix}"
+
+    with transaction.atomic():
+        prof = User.objects.create_user(
+            username=username,
+            email=email,
+            password=temp_password,
+            first_name=first_name,
+            last_name=last_name,
+            role=User.Role.PROFESSOR,
+            department=department,
+            default_room=default_room,
+            is_faculty_admin=grant_admin,
+        )
+
+    login_url = request.build_absolute_uri(reverse('login'))
+    email_sent = False
+    try:
+        send_faculty_onboarding_email(
+            professor_user=prof,
+            temp_password=temp_password,
+            assigned_college=department.name,
+            assigned_room=default_room,
+            login_url=login_url,
+        )
+        email_sent = True
+    except Exception:
+        email_sent = False
+
+    request.session['created_faculty_credentials'] = {
+        'name': prof.get_full_name() or prof.username,
+        'email': email,
+        'password': temp_password,
+        'is_admin': grant_admin,
+        'email_sent': email_sent,
+    }
+    if email_sent:
+        messages.success(request, f"Faculty account created and credentials sent to {email}.")
+    else:
+        messages.warning(
+            request,
+            f"Faculty account created for {prof.get_full_name()}, but the onboarding email failed to send. Share the temporary password manually.",
+        )
+    return redirect('professor_admin_access')
+
+
+@login_required
+def professor_toggle_admin(request, prof_id):
+    denied = _require_faculty_admin(request)
+    if denied:
+        return denied
+    if request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    target = get_object_or_404(User, id=prof_id, role=User.Role.PROFESSOR)
+    if target.id == request.user.id:
+        messages.error(request, 'You cannot modify your own admin access during the current session.')
+        return redirect('professor_admin_access')
+
+    target.is_faculty_admin = not target.is_faculty_admin
+    target.save(update_fields=['is_faculty_admin'])
+    target_name = target.get_full_name() or target.username
+    if target.is_faculty_admin:
+        messages.success(request, f"Granted Admin Access to {target_name}.")
+    else:
+        messages.success(request, f"Revoked Admin Access from {target_name}.")
+    return redirect('professor_admin_access')

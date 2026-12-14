@@ -1,0 +1,350 @@
+{% extends 'sinta/base_professor.html' %}
+
+{% block title %}Admin Access &mdash; SINTALAAN by PUP{% endblock %}
+{% block topbar_eyebrow %}ADMIN ACCESS{% endblock %}
+{% block topbar_title %}Faculty Accounts &amp; Role Management{% endblock %}
+
+{% block content %}
+<div class="pf-inner aa-inner">
+  <!-- Card 1: Create Faculty Account -->
+  <section class="aa-card" aria-labelledby="aaCreateHeading">
+    <div class="aa-card-head">
+      <div class="aa-eyebrow">PROVISION ACCOUNT</div>
+      <h1 class="aa-heading" id="aaCreateHeading">Create Faculty Account</h1>
+      <p class="aa-subtitle">Create a faculty login and assign their college and consultation room.</p>
+    </div>
+
+    {% if created_credentials %}
+      <div class="aa-cred-callout" id="aaCredCallout" role="status">
+        <div class="aa-cred-info">
+          <div class="aa-cred-title">
+            Account Ready: {{ created_credentials.name }}{% if created_credentials.is_admin %} (Admin){% endif %}
+            {% if created_credentials.email_sent %} &middot; Credentials emailed{% else %} &middot; Email failed (share manually){% endif %}
+          </div>
+          <div class="aa-cred-line">
+            <span>Email: <strong id="aaCredEmail">{{ created_credentials.email }}</strong></span>
+            <span>Temp Password: <strong id="aaCredPass">{{ created_credentials.password }}</strong></span>
+          </div>
+        </div>
+        <div class="aa-cred-actions">
+          <button type="button" class="aa-outline-btn" id="aaCopyCredsBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="aaCopyCredsLabel">Copy Credentials</span>
+          </button>
+          <button type="button" class="aa-dismiss-btn" id="aaDismissCredsBtn" aria-label="Dismiss credentials callout">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="POST" action="{% url 'professor_create_faculty' %}" class="aa-form">
+      {% csrf_token %}
+      <div class="aa-form-grid">
+        <div class="aa-field">
+          <label for="aaFirstName" class="aa-label">First Name <span class="aa-req">*</span></label>
+          <input type="text" id="aaFirstName" name="first_name" class="aa-input" value="{{ form_data.first_name|default:'' }}" placeholder="e.g. Maria" required>
+        </div>
+
+        <div class="aa-field">
+          <label for="aaLastName" class="aa-label">Last Name <span class="aa-req">*</span></label>
+          <input type="text" id="aaLastName" name="last_name" class="aa-input" value="{{ form_data.last_name|default:'' }}" placeholder="e.g. Santos" required>
+        </div>
+
+        <div class="aa-field">
+          <label for="aaEmail" class="aa-label">PUP Email Address <span class="aa-req">*</span></label>
+          <input type="email" id="aaEmail" name="email" class="aa-input" value="{{ form_data.email|default:'' }}" placeholder="name@pup.edu.ph" required>
+        </div>
+
+        <div class="aa-field">
+          <label for="aaDepartment" class="aa-label">College / Department <span class="aa-req">*</span></label>
+          <select id="aaDepartment" name="department_id" class="aa-input aa-select" required>
+            <option value="">Select college or department</option>
+            {% for dept in departments %}
+              <option value="{{ dept.id }}" {% if form_data.department_id == dept.id|stringformat:"s" %}selected{% endif %}>{{ dept.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="aa-field">
+          <label for="aaRoom" class="aa-label">Default Consultation Room</label>
+          <input type="text" id="aaRoom" name="default_room" class="aa-input" value="{{ form_data.default_room|default:'' }}" placeholder="Main Bldg. Rm. S-304">
+        </div>
+
+        <div class="aa-field">
+          <label for="aaTempPass" class="aa-label">Temporary Password <span class="aa-req">*</span></label>
+          <div class="aa-pass-wrap">
+            <input type="password" id="aaTempPass" name="temp_password" class="aa-input aa-pass-input" placeholder="Minimum 8 characters" required autocomplete="new-password">
+            <button type="button" class="aa-pass-eye" id="aaTogglePassBtn" aria-label="Toggle password visibility" aria-pressed="false">
+              <svg id="aaEyeOpen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="aaEyeClosed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+            <button type="button" class="aa-gen-btn" id="aaGeneratePassBtn">Generate</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="aa-form-footer">
+        <label class="aa-checkbox-label">
+          <input type="checkbox" name="grant_admin" class="aa-checkbox" {% if form_data.grant_admin %}checked{% endif %}>
+          <span>Grant Admin Access upon creation</span>
+        </label>
+
+        <button type="submit" class="aa-primary-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+          <span>Create Faculty Account</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Card 2: Faculty Directory & Admin Promotion -->
+  <section class="aa-card aa-directory-card" aria-labelledby="aaDirectoryHeading">
+    <div class="aa-dir-head">
+      <div>
+        <div class="aa-eyebrow">FACULTY DIRECTORY</div>
+        <h2 class="aa-dir-title" id="aaDirectoryHeading">Promote &amp; Manage Faculty</h2>
+      </div>
+
+      <div class="aa-dir-controls">
+        <div class="aa-search-wrap">
+          <svg class="aa-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="aaDirectorySearch" class="aa-search-input" placeholder="Search faculty name, email, college..." aria-label="Search faculty directory">
+        </div>
+        <span class="aa-count-pill" id="aaFacultyCount">{{ faculty_list|length }} Faculty</span>
+      </div>
+    </div>
+
+    <div class="aa-faculty-list" id="aaFacultyList">
+      {% for prof in faculty_list %}
+        <div class="aa-faculty-row{% if forloop.counter > 5 %} is-extra-hidden{% endif %}" data-search="{{ prof.full_name|lower }} {{ prof.email|lower }} {{ prof.department_name|lower }} {{ prof.default_room|lower }}" {% if forloop.counter > 5 %}data-extra-row="true"{% endif %}>
+          <div class="aa-faculty-left">
+            <span class="aa-monogram" aria-hidden="true">{{ prof.initials }}</span>
+            <div class="aa-faculty-meta">
+              <div class="aa-faculty-name">{{ prof.full_name }}</div>
+              <div class="aa-faculty-sub">{{ prof.email }} &middot; {{ prof.department_name }} &middot; {{ prof.default_room }}</div>
+            </div>
+          </div>
+
+          <div class="aa-faculty-right">
+            {% if prof.is_faculty_admin %}
+              <span class="aa-role-pill aa-role-pill--admin">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                <span>Admin</span>
+              </span>
+            {% else %}
+              <span class="aa-role-pill aa-role-pill--faculty">Faculty</span>
+            {% endif %}
+
+            {% if prof.is_current_user %}
+              <span class="aa-session-tag">Current Session</span>
+            {% else %}
+              <form method="POST" action="{% url 'professor_toggle_admin' prof.id %}" class="aa-toggle-form" data-confirm-action="{% if prof.is_faculty_admin %}revoke{% else %}promote{% endif %}" data-prof-name="{{ prof.full_name }}">
+                {% csrf_token %}
+                {% if prof.is_faculty_admin %}
+                  <button type="submit" class="aa-revoke-btn">Revoke Admin</button>
+                {% else %}
+                  <button type="submit" class="aa-promote-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                      <line x1="12" y1="8" x2="12" y2="14"></line>
+                      <line x1="9" y1="11" x2="15" y2="11"></line>
+                    </svg>
+                    <span>Promote to Admin</span>
+                  </button>
+                {% endif %}
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <div class="aa-empty-state">No faculty accounts found.</div>
+      {% endfor %}
+    </div>
+
+    <div class="aa-empty-state" id="aaSearchEmpty" hidden>No faculty accounts match your search.</div>
+
+    {% if faculty_list|length > 5 %}
+      <div class="aa-dir-footer">
+        <button type="button" class="aa-see-more-btn" id="aaSeeMoreBtn" aria-expanded="false">See more ({{ faculty_list|length|add:"-5" }} more)</button>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    // 1. Password visibility toggle
+    var passInput = document.getElementById('aaTempPass');
+    var togglePassBtn = document.getElementById('aaTogglePassBtn');
+    var eyeOpen = document.getElementById('aaEyeOpen');
+    var eyeClosed = document.getElementById('aaEyeClosed');
+    if (passInput && togglePassBtn) {
+      togglePassBtn.addEventListener('click', function () {
+        var isHidden = passInput.type === 'password';
+        passInput.type = isHidden ? 'text' : 'password';
+        togglePassBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        if (eyeOpen && eyeClosed) {
+          eyeOpen.hidden = isHidden;
+          eyeClosed.hidden = !isHidden;
+        }
+      });
+    }
+
+    // 2. Generate random temporary password
+    var genBtn = document.getElementById('aaGeneratePassBtn');
+    if (genBtn && passInput) {
+      genBtn.addEventListener('click', function () {
+        var upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        var lower = 'abcdefghijkmnopqrstuvwxyz';
+        var digits = '23456789';
+        var symbols = '!@#$%&*';
+        var all = upper + lower + digits + symbols;
+        var chars = [
+          upper[Math.floor(Math.random() * upper.length)],
+          lower[Math.floor(Math.random() * lower.length)],
+          digits[Math.floor(Math.random() * digits.length)],
+          symbols[Math.floor(Math.random() * symbols.length)]
+        ];
+        for (var i = 0; i < 8; i++) {
+          chars.push(all[Math.floor(Math.random() * all.length)]);
+        }
+        for (var j = chars.length - 1; j > 0; j--) {
+          var k = Math.floor(Math.random() * (j + 1));
+          var tmp = chars[j];
+          chars[j] = chars[k];
+          chars[k] = tmp;
+        }
+        passInput.value = chars.join('');
+        passInput.type = 'text';
+        if (togglePassBtn) togglePassBtn.setAttribute('aria-pressed', 'true');
+        if (eyeOpen && eyeClosed) {
+          eyeOpen.hidden = true;
+          eyeClosed.hidden = false;
+        }
+      });
+    }
+
+    // 3. Copy credentials & dismiss callout
+    var copyBtn = document.getElementById('aaCopyCredsBtn');
+    var copyLabel = document.getElementById('aaCopyCredsLabel');
+    var credEmail = document.getElementById('aaCredEmail');
+    var credPass = document.getElementById('aaCredPass');
+    var dismissBtn = document.getElementById('aaDismissCredsBtn');
+    var callout = document.getElementById('aaCredCallout');
+    if (copyBtn && credEmail && credPass) {
+      copyBtn.addEventListener('click', function () {
+        var text = 'Email: ' + credEmail.textContent.trim() + '\nTemporary Password: ' + credPass.textContent.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            if (copyLabel) copyLabel.textContent = 'Copied';
+            setTimeout(function () {
+              if (copyLabel) copyLabel.textContent = 'Copy Credentials';
+            }, 1800);
+          });
+        }
+      });
+    }
+    if (dismissBtn && callout) {
+      dismissBtn.addEventListener('click', function () {
+        callout.remove();
+      });
+    }
+
+    // 4. Live search & See more toggle
+    var searchInput = document.getElementById('aaDirectorySearch');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.aa-faculty-row'));
+    var seeMoreBtn = document.getElementById('aaSeeMoreBtn');
+    var searchEmpty = document.getElementById('aaSearchEmpty');
+    var countPill = document.getElementById('aaFacultyCount');
+    var isExpanded = false;
+    var extraCount = rows.filter(function (r) { return r.hasAttribute('data-extra-row'); }).length;
+
+    function updateDirectoryView() {
+      var query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+      var visibleMatches = 0;
+
+      rows.forEach(function (row) {
+        var hay = row.getAttribute('data-search') || '';
+        var matches = !query || hay.indexOf(query) !== -1;
+        if (!matches) {
+          row.style.display = 'none';
+          return;
+        }
+        visibleMatches++;
+        if (query) {
+          row.style.display = '';
+        } else if (row.hasAttribute('data-extra-row') && !isExpanded) {
+          row.style.display = 'none';
+        } else {
+          row.style.display = '';
+        }
+      });
+
+      if (countPill) {
+        countPill.textContent = (query ? visibleMatches : rows.length) + ' Faculty';
+      }
+      if (searchEmpty) {
+        searchEmpty.hidden = visibleMatches > 0 || rows.length === 0;
+      }
+      if (seeMoreBtn) {
+        seeMoreBtn.style.display = query ? 'none' : '';
+      }
+    }
+
+    if (seeMoreBtn) {
+      seeMoreBtn.addEventListener('click', function () {
+        isExpanded = !isExpanded;
+        seeMoreBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        seeMoreBtn.textContent = isExpanded ? 'Show less' : ('See more (' + extraCount + ' more)');
+        updateDirectoryView();
+      });
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener('input', updateDirectoryView);
+    }
+    updateDirectoryView();
+
+    // 5. Confirmation prompt on role toggle
+    var toggleForms = document.querySelectorAll('.aa-toggle-form');
+    toggleForms.forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        var action = form.getAttribute('data-confirm-action');
+        var name = form.getAttribute('data-prof-name') || 'this faculty member';
+        var msg = action === 'promote'
+          ? 'Grant Admin Access to ' + name + '?'
+          : 'Revoke Admin Access from ' + name + '?';
+        if (!window.confirm(msg)) {
+          e.preventDefault();
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

@@ -6,7 +6,7 @@ from unittest.mock import patch, MagicMock
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from sinta.models import User, AvailabilitySlot, Appointment, Department, PendingRegistration
+from sinta.models import User, AvailabilitySlot, Appointment, Department, PendingRegistration, PasswordResetOTP, DocumentRequest, ConsultationMessage
 
 
 class SintaConsultationSystemTests(TestCase):
@@ -327,10 +327,11 @@ class SintaConsultationSystemTests(TestCase):
         self.assertContains(login_resp, 'PUP Student Number / Email')
         self.assertContains(login_resp, '2026-00000-MN-0')
         self.assertContains(login_resp, 'EMP-2005-0891')
-        self.assertContains(login_resp, 'Forgot password?')
+        self.assertContains(login_resp, 'FORGOT PASSWORD?')
+        self.assertContains(login_resp, reverse('forgot_password'))
         self.assertContains(login_resp, 'SIGN IN')
         self.assertContains(login_resp, 'New to SinTalaan?')
-        self.assertContains(login_resp, 'PUP ICTO Support')
+        self.assertNotContains(login_resp, 'PUP ICTO Support')
 
     def test_login_by_student_number_success(self):
         # Case-insensitive university_id lookup
@@ -807,18 +808,19 @@ class SintaConsultationSystemTests(TestCase):
         self.assertEqual(prof_in_ctx.next_available.id, self.slot.id)
 
         # HTML markup assertions
-        self.assertContains(response, 'Find your professor')
-        self.assertContains(response, 'Choose a professor and book an available office-hour slot.')
-        self.assertContains(response, 'View all')
-        self.assertContains(response, 'Search by name or department')
-        self.assertContains(response, 'All departments')
+        self.assertContains(response, 'Schedule Faculty Advising')
+        self.assertContains(response, 'Book a consultation')
+        self.assertContains(response, 'Select Faculty Advisor')
+        self.assertContains(response, 'Filter by college or specialization.')
+        self.assertContains(response, 'All Colleges')
+        self.assertContains(response, 'Search advisor or department...')
         self.assertContains(response, 'Computer Science')
         self.assertContains(response, 'data-name="Samuel Oak"')
         self.assertContains(response, 'data-department="Computer Science"')
-        self.assertContains(response, 'NEXT AVAILABLE')
-        self.assertContains(response, 'View availability')
-        self.assertContains(response, f'?professor={self.professor.id}#booking-workspace')
-        self.assertContains(response, 'id="booking-workspace"')
+        self.assertContains(response, 'Select Advisor')
+        self.assertContains(response, f'data-select-prof="{self.professor.id}"')
+        self.assertContains(response, 'id="stepPanel2"')
+        self.assertContains(response, 'id="stepPanel3"')
         self.assertContains(response, 'id="directory_empty_state"')
 
     def test_student_book_directory_selected_professor_highlight(self):
@@ -827,6 +829,115 @@ class SintaConsultationSystemTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['selected_professor'].id, self.professor.id)
         self.assertContains(response, 'is-selected')
+
+    def test_student_book_multislot_and_roster_submission(self):
+        self.client.login(username='ash_ketchum', password='password123')
+        payload = json.dumps([
+            {'date': self.slot.date.strftime('%Y-%m-%d'), 'start_time': '13:00', 'end_time': '13:30'},
+            {'date': self.slot.date.strftime('%Y-%m-%d'), 'start_time': '13:30', 'end_time': '14:00'},
+        ])
+        response = self.client.post(reverse('student_book'), {
+            'professor_id': self.professor.id,
+            'date': self.slot.date.strftime('%Y-%m-%d'),
+            'start_time': '13:00',
+            'end_time': '13:30',
+            'selected_slots_json': payload,
+            'purpose': 'Chapter 2 review',
+            'roster_name': ['Ash Ketchum', 'Misty Waterflower'],
+            'roster_id': ['2024-0001', '2024-0002'],
+            'prep_notes': 'Bring revised methodology.',
+        })
+        self.assertEqual(response.status_code, 302)
+        created = Appointment.objects.filter(student=self.student, professor=self.professor)
+        self.assertEqual(created.count(), 2)
+        self.assertIn('Group Roster: Ash Ketchum (2024-0001), Misty Waterflower (2024-0002)', created.first().purpose)
+        self.assertIn('Preparation Notes: Bring revised methodology.', created.first().purpose)
+
+    def test_my_appointments_rendering_and_reschedule(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(13, 0),
+            end_time=time(13, 30),
+            purpose='Thesis Outline\n\nGroup Roster: Ketchum (2026-00001-MN-0)',
+            status=Appointment.Status.PENDING,
+        )
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(reverse('my_appointments'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Schedule &amp; Consultation Archive')
+        self.assertContains(response, f'APT-{appt.id:05d}')
+        self.assertContains(response, 'Thesis Outline')
+        self.assertContains(response, 'ATTENDANCE ROSTER (1)')
+        self.assertContains(response, 'Open Chat &amp; Files')
+        self.assertContains(response, 'Completed &amp; Signed Archive (0)')
+
+        resched = self.client.post(reverse('my_appointments'), {
+            'action': 'reschedule',
+            'appointment_id': appt.id,
+            'date': self.slot.date.strftime('%Y-%m-%d'),
+            'start_time': '14:00',
+            'end_time': '14:30',
+        })
+        self.assertEqual(resched.status_code, 302)
+        appt.refresh_from_db()
+        self.assertEqual(appt.start_time, time(14, 0))
+        self.assertEqual(appt.end_time, time(14, 30))
+
+    def test_professor_cannot_access_my_appointments(self):
+        self.client.login(username='prof_oak', password='password123')
+        response = self.client.get(reverse('my_appointments'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_consultation_chat_rendering_send_and_poll(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(13, 0),
+            end_time=time(13, 30),
+            purpose='Chapter 3 Consultation',
+            status=Appointment.Status.APPROVED,
+        )
+        self.client.login(username='ash_ketchum', password='password123')
+        response = self.client.get(reverse('consultation_chat_thread', args=[appt.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Advising Messages &amp; Files')
+        self.assertContains(response, 'Consultation Threads')
+        self.assertContains(response, f'APT-{appt.id:05d}')
+        self.assertContains(response, 'Attached revised draft PDF')
+        self.assertContains(response, 'No messages in this thread yet.')
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                pdf = SimpleUploadedFile('draft.pdf', b'%PDF-1.4 sample', content_type='application/pdf')
+                post_res = self.client.post(
+                    reverse('consultation_chat_messages', args=[appt.id]),
+                    {'body': 'Attached revised draft PDF', 'attachment': pdf},
+                )
+                self.assertEqual(post_res.status_code, 201)
+                payload = json.loads(post_res.content)
+                self.assertEqual(payload['message']['body'], 'Attached revised draft PDF')
+                self.assertEqual(payload['message']['attachment_name'], 'draft.pdf')
+
+                poll_res = self.client.get(f"{reverse('consultation_chat_messages', args=[appt.id])}?after=0")
+                self.assertEqual(poll_res.status_code, 200)
+                poll_data = json.loads(poll_res.content)
+                self.assertEqual(len(poll_data['messages']), 1)
+
+                dl_res = self.client.get(payload['message']['attachment_url'])
+                self.assertEqual(dl_res.status_code, 200)
+                dl_res.close()
+
+        # Peer student cannot access or poll another student's thread
+        self.client.login(username='gary_oak', password='password123')
+        forbid_res = self.client.get(reverse('consultation_chat_messages', args=[appt.id]))
+        self.assertEqual(forbid_res.status_code, 404)
 
     # --- 11. DEDICATED APPOINTMENT DETAIL & COMPACT TABLES TESTS ---
 
@@ -1011,6 +1122,147 @@ class SintaConsultationSystemTests(TestCase):
         self.assertContains(response, f'href="{detail_url}"')
         self.assertNotContains(response, 'Super Sensitive Secret Purpose')
 
+    # --- 12. PASSWORD RESET EMAIL OTP FLOW TESTS ---
+
+    def test_password_reset_full_flow_with_brevo_and_student_number(self):
+        with override_settings(
+            BREVO_API_KEY='test-key',
+            BREVO_SENDER_EMAIL='noreply@pup.edu.ph',
+            BREVO_SENDER_NAME='SinTalaan',
+        ):
+            mock_resp = MagicMock()
+            mock_resp.__enter__.return_value.read.return_value = b'{"messageId":"reset-1"}'
+            with patch('sinta.emails.urllib.request.urlopen', return_value=mock_resp) as mock_urlopen:
+                with patch('sinta.views.secrets.randbelow', return_value=789012):
+                    resp = self.client.post(reverse('forgot_password'), {
+                        'identifier': '2026-00001-MN-0',
+                    })
+                self.assertRedirects(resp, reverse('reset_password_verify'))
+                self.assertEqual(mock_urlopen.call_count, 1)
+                req_obj = mock_urlopen.call_args[0][0]
+                body = json.loads(req_obj.data.decode('utf-8'))
+                self.assertEqual(body['subject'], 'SinTalaan — Password Reset Code')
+                self.assertIn('789012', body['textContent'])
+                self.assertIn('789012', body['htmlContent'])
+
+        otp = PasswordResetOTP.objects.get(user=self.student)
+        self.assertTrue(otp.verify_otp('789012'))
+        self.assertFalse(otp.verify_otp('000000'))
+        self.assertFalse(otp.is_verified)
+
+        verify_page = self.client.get(reverse('reset_password_verify'))
+        self.assertEqual(verify_page.status_code, 200)
+        self.assertContains(verify_page, 'a***@iskolarngbayan.pup.edu.ph')
+
+        verify_resp = self.client.post(reverse('reset_password_verify'), {
+            'action': 'verify',
+            'code': '789012',
+        })
+        self.assertRedirects(verify_resp, reverse('reset_password_confirm'))
+        otp.refresh_from_db()
+        self.assertTrue(otp.is_verified)
+
+        # Mismatched passwords rejected cleanly
+        mismatch_resp = self.client.post(reverse('reset_password_confirm'), {
+            'new_password': 'StrongNewPassword2026!',
+            'confirm_password': 'DifferentPassword2026!',
+        })
+        self.assertEqual(mismatch_resp.status_code, 200)
+        self.assertContains(mismatch_resp, 'Passwords do not match.')
+
+        # Valid password update completes reset and clears OTP + session
+        confirm_resp = self.client.post(reverse('reset_password_confirm'), {
+            'new_password': 'StrongNewPassword2026!',
+            'confirm_password': 'StrongNewPassword2026!',
+        })
+        self.assertRedirects(confirm_resp, reverse('login'))
+        self.assertFalse(PasswordResetOTP.objects.filter(user=self.student).exists())
+        self.assertNotIn('pw_reset_verified_uid', self.client.session)
+
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.check_password('StrongNewPassword2026!'))
+
+        login_resp = self.client.post(reverse('login'), {
+            'username': '2026-00001-MN-0',
+            'password': 'StrongNewPassword2026!',
+            'login_role': 'STUDENT',
+        })
+        self.assertRedirects(login_resp, reverse('student_dashboard'))
+
+    def test_password_reset_unknown_identifier_avoids_enumeration(self):
+        with override_settings(BREVO_API_KEY='test-key', BREVO_SENDER_EMAIL='noreply@pup.edu.ph'):
+            with patch('sinta.emails.urllib.request.urlopen') as mock_urlopen:
+                resp = self.client.post(reverse('forgot_password'), {
+                    'identifier': 'nobody@gmail.com',
+                })
+                self.assertRedirects(resp, reverse('reset_password_verify'))
+                self.assertEqual(mock_urlopen.call_count, 0)
+        self.assertFalse(PasswordResetOTP.objects.exists())
+
+    def test_password_reset_attempts_limit_expiry_and_resend_cooldown(self):
+        with override_settings(BREVO_API_KEY='', BREVO_SENDER_EMAIL=''):
+            with patch('sinta.views.secrets.randbelow', return_value=246810):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.client.post(reverse('forgot_password'), {
+                        'identifier': 'ash@iskolarngbayan.pup.edu.ph',
+                    })
+            self.assertIn('246810', buf.getvalue())
+
+            # Cooldown blocks immediate resend
+            early_resend = self.client.post(reverse('reset_password_verify'), {'action': 'resend'})
+            self.assertEqual(early_resend.status_code, 200)
+            self.assertContains(early_resend, 'Please wait')
+
+            # Simulate cooldown elapsed -> resend sends new code & resets attempts
+            otp = PasswordResetOTP.objects.get(user=self.student)
+            otp.last_sent_at = timezone.now() - timedelta(seconds=61)
+            otp.attempts = 2
+            otp.save()
+            with patch('sinta.views.secrets.randbelow', return_value=654321):
+                buf2 = io.StringIO()
+                with redirect_stdout(buf2):
+                    resend_resp = self.client.post(reverse('reset_password_verify'), {'action': 'resend'})
+            self.assertRedirects(resend_resp, reverse('reset_password_verify'))
+            self.assertIn('654321', buf2.getvalue())
+            otp.refresh_from_db()
+            self.assertEqual(otp.attempts, 0)
+            self.assertTrue(otp.verify_otp('654321'))
+
+            # 4 wrong attempts increment attempts; 5th deletes OTP and redirects
+            for idx in range(4):
+                resp = self.client.post(reverse('reset_password_verify'), {
+                    'action': 'verify',
+                    'code': '111111',
+                })
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(PasswordResetOTP.objects.get(user=self.student).attempts, idx + 1)
+
+            fifth = self.client.post(reverse('reset_password_verify'), {
+                'action': 'verify',
+                'code': '111111',
+            })
+            self.assertRedirects(fifth, reverse('forgot_password'))
+            self.assertFalse(PasswordResetOTP.objects.filter(user=self.student).exists())
+
+            # Expired OTP deletes row and redirects
+            with patch('sinta.views.secrets.randbelow', return_value=999000):
+                with redirect_stdout(io.StringIO()):
+                    self.client.post(reverse('forgot_password'), {'identifier': 'ash@iskolarngbayan.pup.edu.ph'})
+            expired_otp = PasswordResetOTP.objects.get(user=self.student)
+            expired_otp.expires_at = timezone.now() - timedelta(minutes=1)
+            expired_otp.save()
+            exp_resp = self.client.post(reverse('reset_password_verify'), {'action': 'verify', 'code': '999000'})
+            self.assertRedirects(exp_resp, reverse('forgot_password'))
+            self.assertFalse(PasswordResetOTP.objects.filter(user=self.student).exists())
+
+            # Direct access to confirm without verified OTP redirects
+            unverified_confirm = self.client.get(reverse('reset_password_confirm'))
+            self.assertRedirects(unverified_confirm, reverse('forgot_password'))
+
+
+
+
         # Professor dashboard check
         self.client.login(username='prof_oak', password='password123')
         response = self.client.get(reverse('professor_dashboard'))
@@ -1018,5 +1270,404 @@ class SintaConsultationSystemTests(TestCase):
         self.assertContains(response, f'data-href="{detail_url}"')
         self.assertContains(response, f'href="{detail_url}"')
         self.assertNotContains(response, 'Super Sensitive Secret Purpose')
+
+    # --- 12. PASSWORD RESET EMAIL OTP FLOW TESTS ---
+
+    def test_password_reset_full_flow_with_brevo_and_student_number(self):
+        with override_settings(
+            BREVO_API_KEY='test-key',
+            BREVO_SENDER_EMAIL='noreply@pup.edu.ph',
+            BREVO_SENDER_NAME='SinTalaan',
+        ):
+            mock_resp = MagicMock()
+            mock_resp.__enter__.return_value.read.return_value = b'{"messageId":"reset-1"}'
+            with patch('sinta.emails.urllib.request.urlopen', return_value=mock_resp) as mock_urlopen:
+                with patch('sinta.views.secrets.randbelow', return_value=789012):
+                    resp = self.client.post(reverse('forgot_password'), {
+                        'identifier': '2026-00001-MN-0',
+                    })
+                self.assertRedirects(resp, reverse('reset_password_verify'))
+                self.assertEqual(mock_urlopen.call_count, 1)
+                req_obj = mock_urlopen.call_args[0][0]
+                body = json.loads(req_obj.data.decode('utf-8'))
+                self.assertEqual(body['subject'], 'SinTalaan — Password Reset Code')
+                self.assertIn('789012', body['textContent'])
+                self.assertIn('789012', body['htmlContent'])
+
+        otp = PasswordResetOTP.objects.get(user=self.student)
+        self.assertTrue(otp.verify_otp('789012'))
+        self.assertFalse(otp.verify_otp('000000'))
+        self.assertFalse(otp.is_verified)
+
+        verify_page = self.client.get(reverse('reset_password_verify'))
+        self.assertEqual(verify_page.status_code, 200)
+        self.assertContains(verify_page, 'a***@iskolarngbayan.pup.edu.ph')
+
+        verify_resp = self.client.post(reverse('reset_password_verify'), {
+            'action': 'verify',
+            'code': '789012',
+        })
+        self.assertRedirects(verify_resp, reverse('reset_password_confirm'))
+        otp.refresh_from_db()
+        self.assertTrue(otp.is_verified)
+
+        # Mismatched passwords rejected cleanly
+        mismatch_resp = self.client.post(reverse('reset_password_confirm'), {
+            'new_password': 'StrongNewPassword2026!',
+            'confirm_password': 'DifferentPassword2026!',
+        })
+        self.assertEqual(mismatch_resp.status_code, 200)
+        self.assertContains(mismatch_resp, 'Passwords do not match.')
+
+        # Valid password update completes reset and clears OTP + session
+        confirm_resp = self.client.post(reverse('reset_password_confirm'), {
+            'new_password': 'StrongNewPassword2026!',
+            'confirm_password': 'StrongNewPassword2026!',
+        })
+        self.assertRedirects(confirm_resp, reverse('login'))
+        self.assertFalse(PasswordResetOTP.objects.filter(user=self.student).exists())
+        self.assertNotIn('pw_reset_verified_uid', self.client.session)
+
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.check_password('StrongNewPassword2026!'))
+
+        login_resp = self.client.post(reverse('login'), {
+            'username': '2026-00001-MN-0',
+            'password': 'StrongNewPassword2026!',
+            'login_role': 'STUDENT',
+        })
+        self.assertRedirects(login_resp, reverse('student_dashboard'))
+
+    def test_password_reset_unknown_identifier_avoids_enumeration(self):
+        with override_settings(BREVO_API_KEY='test-key', BREVO_SENDER_EMAIL='noreply@pup.edu.ph'):
+            with patch('sinta.emails.urllib.request.urlopen') as mock_urlopen:
+                resp = self.client.post(reverse('forgot_password'), {
+                    'identifier': 'nobody@gmail.com',
+                })
+                self.assertRedirects(resp, reverse('reset_password_verify'))
+                self.assertEqual(mock_urlopen.call_count, 0)
+        self.assertFalse(PasswordResetOTP.objects.exists())
+
+    def test_password_reset_attempts_limit_expiry_and_resend_cooldown(self):
+        with override_settings(BREVO_API_KEY='', BREVO_SENDER_EMAIL=''):
+            with patch('sinta.views.secrets.randbelow', return_value=246810):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.client.post(reverse('forgot_password'), {
+                        'identifier': 'ash@iskolarngbayan.pup.edu.ph',
+                    })
+            self.assertIn('246810', buf.getvalue())
+
+            # Cooldown blocks immediate resend
+            early_resend = self.client.post(reverse('reset_password_verify'), {'action': 'resend'})
+            self.assertEqual(early_resend.status_code, 200)
+            self.assertContains(early_resend, 'Please wait')
+
+            # Simulate cooldown elapsed -> resend sends new code & resets attempts
+            otp = PasswordResetOTP.objects.get(user=self.student)
+            otp.last_sent_at = timezone.now() - timedelta(seconds=61)
+            otp.attempts = 2
+            otp.save()
+            with patch('sinta.views.secrets.randbelow', return_value=654321):
+                buf2 = io.StringIO()
+                with redirect_stdout(buf2):
+                    resend_resp = self.client.post(reverse('reset_password_verify'), {'action': 'resend'})
+            self.assertRedirects(resend_resp, reverse('reset_password_verify'))
+            self.assertIn('654321', buf2.getvalue())
+            otp.refresh_from_db()
+            self.assertEqual(otp.attempts, 0)
+            self.assertTrue(otp.verify_otp('654321'))
+
+            # 4 wrong attempts increment attempts; 5th deletes OTP and redirects
+            for idx in range(4):
+                resp = self.client.post(reverse('reset_password_verify'), {
+                    'action': 'verify',
+                    'code': '111111',
+                })
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(PasswordResetOTP.objects.get(user=self.student).attempts, idx + 1)
+
+            fifth = self.client.post(reverse('reset_password_verify'), {
+                'action': 'verify',
+                'code': '111111',
+            })
+            self.assertRedirects(fifth, reverse('forgot_password'))
+            self.assertFalse(PasswordResetOTP.objects.filter(user=self.student).exists())
+
+            # Expired OTP deletes row and redirects
+            with patch('sinta.views.secrets.randbelow', return_value=999000):
+                with redirect_stdout(io.StringIO()):
+                    self.client.post(reverse('forgot_password'), {'identifier': 'ash@iskolarngbayan.pup.edu.ph'})
+            expired_otp = PasswordResetOTP.objects.get(user=self.student)
+            expired_otp.expires_at = timezone.now() - timedelta(minutes=1)
+            expired_otp.save()
+            exp_resp = self.client.post(reverse('reset_password_verify'), {'action': 'verify', 'code': '999000'})
+            self.assertRedirects(exp_resp, reverse('forgot_password'))
+            self.assertFalse(PasswordResetOTP.objects.filter(user=self.student).exists())
+
+            # Direct access to confirm without verified OTP redirects
+            unverified_confirm = self.client.get(reverse('reset_password_confirm'))
+            self.assertRedirects(unverified_confirm, reverse('forgot_password'))
+
+    def test_document_requests_flow_and_permissions(self):
+        # Professor cannot access student document requests page
+        self.client.login(username='prof_oak', password='password123')
+        prof_resp = self.client.get(reverse('document_requests'))
+        self.assertEqual(prof_resp.status_code, 403)
+        self.client.logout()
+
+        # Student sees empty state initially
+        self.client.login(username='ash_ketchum', password='password123')
+        empty_resp = self.client.get(reverse('document_requests'))
+        self.assertEqual(empty_resp.status_code, 200)
+        self.assertContains(empty_resp, 'No document requests submitted yet.')
+        self.assertContains(empty_resp, 'Endorsements &amp; Clearances')
+
+        # Selecting "Other" without custom_title shows validation error
+        bad_other = self.client.post(reverse('document_requests'), {
+            'document_type': 'Other',
+            'custom_title': '',
+            'signatory_id': self.professor.id,
+        }, follow=True)
+        self.assertContains(bad_other, 'Enter a custom document title when selecting Other.')
+        self.assertEqual(DocumentRequest.objects.count(), 0)
+
+        # Submit standard and custom "Other" document requests
+        self.client.post(reverse('document_requests'), {
+            'document_type': 'Departmental Clearance',
+            'signatory_id': self.professor.id,
+        })
+        self.client.post(reverse('document_requests'), {
+            'document_type': 'Other',
+            'custom_title': 'Thesis Ethics Clearance',
+            'signatory_id': self.professor.id,
+        })
+        self.assertEqual(DocumentRequest.objects.count(), 2)
+
+        list_resp = self.client.get(reverse('document_requests'))
+        self.assertContains(list_resp, '2 Total')
+        self.assertContains(list_resp, 'Departmental Clearance')
+        self.assertContains(list_resp, 'Thesis Ethics Clearance')
+        self.assertContains(list_resp, 'Under Review')
+
+        # Signed request enables slip/download and updates ready_docs_count
+        clearance = DocumentRequest.objects.get(document_type='Departmental Clearance')
+        clearance.status = DocumentRequest.Status.SIGNED
+        clearance.save()
+
+        dash_resp = self.client.get(reverse('student_dashboard'))
+        self.assertContains(dash_resp, '1 documents ready')
+
+        slip_resp = self.client.get(reverse('document_request_download', args=[clearance.id]))
+        self.assertEqual(slip_resp.status_code, 200)
+        self.assertContains(slip_resp, clearance.tracking_code)
+
+        # Cancel under-review request
+        other_req = DocumentRequest.objects.get(document_type='Other')
+        self.client.post(reverse('cancel_document_request', args=[other_req.id]))
+        other_req.refresh_from_db()
+        self.assertEqual(other_req.status, DocumentRequest.Status.CANCELLED)
+
+    def test_professor_calendar_month_week_and_slot_actions(self):
+        self.client.login(username='prof_oak', password='password123')
+
+        # Month view
+        month_resp = self.client.get(reverse('professor_calendar'))
+        self.assertEqual(month_resp.status_code, 200)
+        self.assertContains(month_resp, 'Faculty Advising Schedule')
+        self.assertContains(month_resp, 'Consultation Calendar')
+        self.assertContains(month_resp, 'Full Month')
+        self.assertContains(month_resp, 'Week View')
+
+        # Week view
+        week_resp = self.client.get(f"{reverse('professor_calendar')}?view=week&date={self.slot.date.strftime('%Y-%m-%d')}")
+        self.assertEqual(week_resp.status_code, 200)
+        self.assertContains(week_resp, 'Open Consultation Slot')
+
+        # Block and unblock slot
+        block_resp = self.client.post(reverse('toggle_block_slot', args=[self.slot.id]))
+        self.assertEqual(block_resp.status_code, 302)
+        self.slot.refresh_from_db()
+        self.assertTrue(self.slot.is_blocked)
+
+        self.client.post(reverse('toggle_block_slot', args=[self.slot.id]))
+        self.slot.refresh_from_db()
+        self.assertFalse(self.slot.is_blocked)
+
+        # Edit slot
+        self.client.post(reverse('edit_slot', args=[self.slot.id]), {
+            'date': self.slot.date.strftime('%Y-%m-%d'),
+            'start_time': '14:00',
+            'end_time': '16:00',
+            'location': 'Main Bldg. Rm. S-304',
+        })
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.location, 'Main Bldg. Rm. S-304')
+
+        # Professor messages & document clearances
+        msg_resp = self.client.get(reverse('professor_messages'))
+        self.assertEqual(msg_resp.status_code, 200)
+        doc_resp = self.client.get(reverse('professor_documents'))
+        self.assertEqual(doc_resp.status_code, 200)
+
+    def test_professor_availability_tabs_and_custom_windows(self):
+        self.client.login(username='prof_oak', password='password123')
+
+        # Default active tab and explicit publish tab
+        active_resp = self.client.get(reverse('professor_availability'))
+        self.assertEqual(active_resp.status_code, 200)
+        self.assertContains(active_resp, 'Consultation Slots &amp; Office Hours')
+        self.assertContains(active_resp, 'Active &amp; Blocked Slots')
+        self.assertContains(active_resp, 'Publish Slots')
+
+        publish_resp = self.client.get(f"{reverse('professor_availability')}?tab=publish")
+        self.assertEqual(publish_resp.status_code, 200)
+        self.assertContains(publish_resp, 'custom-start-time')
+        self.assertContains(publish_resp, 'Google Calendar Sync')
+
+        # Publish custom windows via JSON payload and redirect to ?tab=active
+        target_date = timezone.localdate() + timedelta(days=8)
+        post_resp = self.client.post(reverse('professor_availability'), {
+            'date': target_date.strftime('%Y-%m-%d'),
+            'modality': 'Online',
+            'location': 'https://meet.google.com/abc-defg-hij',
+            'custom_windows': '[{"start":"09:00","end":"10:30"},{"start":"13:30","end":"14:15"}]',
+        })
+        self.assertRedirects(post_resp, f"{reverse('professor_availability')}?tab=active")
+        self.assertTrue(AvailabilitySlot.objects.filter(
+            professor=self.professor, date=target_date, start_time=time(9, 0), end_time=time(10, 30)
+        ).exists())
+        self.assertTrue(AvailabilitySlot.objects.filter(
+            professor=self.professor, date=target_date, start_time=time(13, 30), end_time=time(14, 15)
+        ).exists())
+
+        # Overlapping window skipped, invalid range rejected back to ?tab=publish
+        overlap_resp = self.client.post(reverse('professor_availability'), {
+            'date': target_date.strftime('%Y-%m-%d'),
+            'modality': 'In-Person',
+            'location': 'Main Bldg. Rm. S-304',
+            'custom_windows': '[{"start":"09:30","end":"11:00"}]',
+        })
+        self.assertRedirects(overlap_resp, f"{reverse('professor_availability')}?tab=active")
+        self.assertFalse(AvailabilitySlot.objects.filter(
+            professor=self.professor, date=target_date, start_time=time(9, 30), end_time=time(11, 0)
+        ).exists())
+
+        invalid_resp = self.client.post(reverse('professor_availability'), {
+            'date': target_date.strftime('%Y-%m-%d'),
+            'custom_windows': '[{"start":"15:00","end":"14:00"}]',
+        })
+        self.assertRedirects(invalid_resp, f"{reverse('professor_availability')}?tab=publish")
+
+    def test_professor_requests_queue_actions_and_archive(self):
+        # Student cannot access professor_requests
+        self.client.login(username='ash_ketchum', password='password123')
+        self.assertEqual(self.client.get(reverse('professor_requests')).status_code, 403)
+
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(13, 0),
+            end_time=time(13, 30),
+            location='Main Bldg. Rm. S-304',
+            purpose='Thesis Outline\n\nGroup Roster: Ketchum (2026-00001-MN-0)\n\nPreparation Notes: None',
+            status=Appointment.Status.PENDING,
+        )
+
+        self.client.login(username='prof_oak', password='password123')
+        resp = self.client.get(reverse('professor_requests'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Advising Queue &amp; Archive')
+        self.assertContains(resp, f'APT-{appt.id:05d}')
+        self.assertContains(resp, 'Thesis Outline')
+        self.assertContains(resp, 'ATTENDANCE ROSTER (1)')
+        self.assertContains(resp, 'Message &amp; Files')
+        self.assertNotContains(resp, 'Notes: None')
+
+        # Confirm -> Approved
+        confirm_resp = self.client.post(reverse('update_appointment_status', args=[appt.id, 'approve']), {
+            'location': 'Main Bldg. Rm. S-304',
+            'next': reverse('professor_requests'),
+        })
+        self.assertRedirects(confirm_resp, reverse('professor_requests'))
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.APPROVED)
+
+        # Mark Completed -> Completed & Archived
+        complete_resp = self.client.post(reverse('update_appointment_status', args=[appt.id, 'complete']), {
+            'next': reverse('professor_requests'),
+        })
+        self.assertRedirects(complete_resp, reverse('professor_requests'))
+        appt.refresh_from_db()
+        self.assertEqual(appt.status, Appointment.Status.COMPLETED)
+
+        after_resp = self.client.get(reverse('professor_requests'))
+        self.assertContains(after_resp, 'ACTIVE QUEUE (0)')
+        self.assertContains(after_resp, 'Completed &amp; Signed Archive (1)')
+
+    def test_professor_messages_threads_quick_chips_and_reply(self):
+        appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(13, 0),
+            end_time=time(13, 30),
+            location='Main Bldg. Rm. S-304',
+            purpose='Chapter 4 Review',
+            status=Appointment.Status.APPROVED,
+        )
+        self.client.login(username='prof_oak', password='password123')
+        resp = self.client.get(reverse('professor_messages_thread', args=[appt.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Advising Threads &amp; Files')
+        self.assertContains(resp, 'Student Threads')
+        self.assertContains(resp, 'Search student, ref ID, topic...')
+        self.assertContains(resp, 'Write a message to student...')
+        self.assertContains(resp, 'Please upload your latest draft PDF')
+        self.assertContains(resp, 'View Slip')
+
+        post_resp = self.client.post(
+            reverse('consultation_chat_messages', args=[appt.id]),
+            {'body': 'Confirmed — bring all group members'},
+        )
+        self.assertEqual(post_resp.status_code, 201)
+        self.assertTrue(ConsultationMessage.objects.filter(
+            appointment=appt,
+            sender=self.professor,
+            body='Confirmed — bring all group members',
+        ).exists())
+
+    def test_professor_documents_queue_and_sign_off(self):
+        doc_req = DocumentRequest.objects.create(
+            student=self.student,
+            signatory=self.professor,
+            document_type='Thesis Endorsement Form',
+        )
+        self.client.login(username='prof_oak', password='password123')
+        resp = self.client.get(reverse('professor_documents'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Sign-Off &amp; Clearance Queue')
+        self.assertContains(resp, 'CLEARANCE QUEUE')
+        self.assertContains(resp, '1 Pending')
+        self.assertContains(resp, 'Thesis Endorsement Form')
+        self.assertContains(resp, 'Mark Ready for Pickup')
+
+        sign_resp = self.client.post(reverse('update_document_request_status', args=[doc_req.id, 'sign']))
+        self.assertRedirects(sign_resp, reverse('professor_documents'))
+        doc_req.refresh_from_db()
+        self.assertEqual(doc_req.status, DocumentRequest.Status.SIGNED)
+
+        after_resp = self.client.get(reverse('professor_documents'))
+        self.assertContains(after_resp, '0 Pending')
+        self.assertContains(after_resp, 'Ready for Pickup')
+        self.assertContains(after_resp, 'View Signed Slip')
+
+
+
+
+
 
 

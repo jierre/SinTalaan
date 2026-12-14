@@ -1,264 +1,775 @@
-{% extends 'sinta/base.html' %}
+{% extends 'sinta/base_professor.html' %}
 
-{% block title %}Calendar - SinTalaan{% endblock %}
-
-{% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-{% endblock %}
+{% block title %}Consultation Calendar &mdash; SINTALAAN by PUP{% endblock %}
+{% block topbar_eyebrow %}CONSULTATION CALENDAR{% endblock %}
+{% block topbar_title %}Faculty Advising Schedule{% endblock %}
+{% block main_class %} portal-main--locked{% endblock %}
 
 {% block content %}
-<!-- Open Calendar Header on --bg-page -->
-<div class="page-header calendar-open-header">
-  <div class="calendar-header-left">
-    <div class="calendar-eyebrow eyebrow">FACULTY SCHEDULE</div>
-    <div class="header-accent-rule" aria-hidden="true"></div>
-    <h1 class="calendar-title">Consultation Calendar</h1>
-    <p class="calendar-subtitle">Click any session block to inspect details.</p>
-  </div>
-  <div class="calendar-legend-pills" role="list" aria-label="Calendar status legend">
-    <div class="legend-pill" role="listitem">
-      <span class="legend-pill-dot legend-dot-approved" aria-hidden="true"></span>
-      <span class="legend-pill-label">Approved</span>
-    </div>
-    <div class="legend-pill" role="listitem">
-      <span class="legend-pill-dot legend-dot-pending" aria-hidden="true"></span>
-      <span class="legend-pill-label">Pending / Suggested</span>
-    </div>
-    <div class="legend-pill" role="listitem">
-      <span class="legend-pill-dot legend-dot-available" aria-hidden="true"></span>
-      <span class="legend-pill-label">Available Window</span>
-    </div>
-  </div>
-</div>
-
-<!-- 1fr 320px 2-Column Grid -->
-<div class="calendar-inspector-grid">
-  <!-- Left Column: FullCalendar inside .surface-flat -->
-  <div id="calendar" class="surface-flat calendar-surface-card" style="padding: 18px;">
-    <div id="professor_calendar_view"></div>
-  </div>
-
-  <!-- Right Column: Session Inspector panel (.surface-tint, padding: 18px) -->
-  <aside class="surface-tint side-rail-card" id="sessionInspectorPanel" style="padding: 18px; align-self: start;">
-    <div class="card-header-clean">
-      <h3 style="font-size: 0.8125rem; font-weight: 700; color: var(--maroon-dark); text-transform: uppercase; letter-spacing: 0.06em; margin: 0;">Session Inspector</h3>
+<div class="pc-inner">
+  <!-- Top Calendar Control Box -->
+  <section class="pc-control-card" aria-label="Calendar Controls">
+    <div class="pc-meta-pills">
+      <span class="pc-meta-pill pc-meta-pill--period">{{ period_label }}</span>
+      <span class="pc-meta-pill pc-meta-pill--room">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <span>{{ default_room }}</span>
+      </span>
     </div>
 
-    <!-- Empty state prompt before selection -->
-    <div id="inspectorEmptyPrompt" style="text-align: center; padding: 24px 8px;">
-      <p class="muted" style="font-size: 0.8125rem; line-height: 1.45; margin: 0;">No session selected. Click any consultation block or availability window on the calendar to inspect its details.</p>
-    </div>
+    <h1 class="pc-heading">Consultation Calendar</h1>
+    <p class="pc-subtitle">Manage office hours, weekly slots, and student bookings.</p>
 
-    <!-- Active inspected details -->
-    <div id="inspectorDetailsWrap" style="display: none;">
-      <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-        <div>
-          <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Participant / Title</span>
-          <div class="fw-semibold" id="inspTitle" style="font-size: 0.9375rem; color: var(--text-primary); margin-top: 2px;"></div>
-        </div>
+    <div class="pc-toolbar">
+      <div class="pc-toolbar-left">
+        {% if view_mode == 'month' %}
+          <form method="GET" action="{% url 'professor_calendar' %}" class="pc-select-form" id="pcMonthYearForm">
+            <input type="hidden" name="view" value="month">
+            <select name="month" id="pcMonthSelect" class="pc-select" aria-label="Select month">
+              {% for m_num, m_name in month_choices %}
+                <option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_name }}</option>
+              {% endfor %}
+            </select>
+            <select name="year" id="pcYearSelect" class="pc-select" aria-label="Select year">
+              {% for y_val in year_choices %}
+                <option value="{{ y_val }}" {% if y_val == year %}selected{% endif %}>{{ y_val }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        {% endif %}
 
-        <div>
-          <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Status</span>
-          <div style="margin-top: 4px;">
-            <span id="inspStatusBadge" class="badge"></span>
-          </div>
-        </div>
-
-        <div>
-          <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Date &amp; Time</span>
-          <div class="tabular-nums fw-semibold" id="inspDateTime" style="font-size: 0.85rem; color: var(--text-primary); margin-top: 2px;"></div>
-        </div>
-
-        <div>
-          <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Location</span>
-          <div style="font-size: 0.8125rem; color: var(--text-primary); margin-top: 2px;" id="inspLocation"></div>
-        </div>
-
-        <div id="inspPurposeWrap">
-          <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Consultation Purpose</span>
-          <div class="surface-flat" id="inspPurpose" style="padding: 10px 12px; margin-top: 4px; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45; max-height: 150px; overflow-y: auto;"></div>
+        <div class="pc-nav-group" role="group" aria-label="Period navigation">
+          {% if view_mode == 'month' %}
+            <a href="{% url 'professor_calendar' %}?view=month&amp;year={{ prev_month.year }}&amp;month={{ prev_month.month }}" class="pc-nav-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+              <span>Prev</span>
+            </a>
+            <a href="{% url 'professor_calendar' %}?view=month&amp;year={{ today.year }}&amp;month={{ today.month }}&amp;date={{ today|date:'Y-m-d' }}" class="pc-nav-btn">Current</a>
+            <a href="{% url 'professor_calendar' %}?view=month&amp;year={{ next_month.year }}&amp;month={{ next_month.month }}" class="pc-nav-btn">
+              <span>Next</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </a>
+          {% else %}
+            <a href="{% url 'professor_calendar' %}?view=week&amp;date={{ prev_week|date:'Y-m-d' }}" class="pc-nav-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+              <span>Prev</span>
+            </a>
+            <a href="{% url 'professor_calendar' %}?view=week&amp;date={{ today|date:'Y-m-d' }}" class="pc-nav-btn">Current</a>
+            <a href="{% url 'professor_calendar' %}?view=week&amp;date={{ next_week|date:'Y-m-d' }}" class="pc-nav-btn">
+              <span>Next</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </a>
+          {% endif %}
         </div>
       </div>
 
-      <a href="#" id="inspRecordLink" class="btn btn-secondary btn-block" style="font-size: 0.8125rem; justify-content: center;">View Full Record</a>
+      <div class="pc-toolbar-right">
+        <div class="pc-view-switch" role="tablist" aria-label="Calendar view mode">
+          <a href="{% url 'professor_calendar' %}?view=month&amp;year={{ year }}&amp;month={{ month }}&amp;date={{ selected_iso }}" class="pc-view-btn {% if view_mode == 'month' %}is-active{% endif %}" role="tab" aria-selected="{% if view_mode == 'month' %}true{% else %}false{% endif %}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>Full Month</span>
+          </a>
+          <a href="{% url 'professor_calendar' %}?view=week&amp;date={{ selected_iso }}" class="pc-view-btn {% if view_mode == 'week' %}is-active{% endif %}" role="tab" aria-selected="{% if view_mode == 'week' %}true{% else %}false{% endif %}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="9" y1="4" x2="9" y2="22"></line>
+              <line x1="15" y1="4" x2="15" y2="22"></line>
+            </svg>
+            <span>Week View</span>
+          </a>
+        </div>
+
+        <button type="button" class="pc-add-btn" data-open-add-slot data-slot-date="{{ selected_iso }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Add Slot</span>
+        </button>
+      </div>
     </div>
-  </aside>
+
+    <div class="pc-filter-bar" role="tablist" aria-label="Filter calendar events">
+      <button type="button" class="pc-filter-pill is-active" data-pc-filter="all" role="tab" aria-selected="true">All Events</button>
+      <button type="button" class="pc-filter-pill" data-pc-filter="booked" role="tab" aria-selected="false">Booked &amp; Pending</button>
+      <button type="button" class="pc-filter-pill" data-pc-filter="open" role="tab" aria-selected="false">Open Slots</button>
+    </div>
+  </section>
+
+  {% if view_mode == 'month' %}
+    <!-- Full Month View: Calendar Grid + Selected Day Drawer -->
+    <div class="pc-month-layout">
+      <!-- Left Monthly Calendar Box -->
+      <section class="pc-month-card" aria-label="{{ month_label }} Calendar">
+        <div class="pc-maroon-bar">
+          <h2 class="pc-maroon-bar-title">{{ month_label }}</h2>
+          <span class="pc-maroon-bar-sub">Select a date to inspect or add slots</span>
+        </div>
+
+        <div class="pc-weekdays" aria-hidden="true">
+          <span>SUN</span>
+          <span>MON</span>
+          <span>TUE</span>
+          <span>WED</span>
+          <span>THU</span>
+          <span>FRI</span>
+          <span>SAT</span>
+        </div>
+
+        <div class="pc-month-grid" id="pcMonthGrid" data-weeks="{{ month_weeks|length }}">
+          {% for week in month_weeks %}
+            {% for cell in week %}
+              <button type="button"
+                      class="pc-day-cell{% if not cell.in_month %} is-outside{% endif %}{% if cell.is_today %} is-today{% endif %}{% if cell.is_selected %} is-selected{% endif %}"
+                      data-date="{{ cell.date_iso }}"
+                      data-date-label="{{ cell.date|date:'D, M d, Y' }}"
+                      aria-label="{{ cell.date|date:'F j, Y' }}">
+                <div class="pc-day-top">
+                  <span class="pc-day-num">{{ cell.day_num }}</span>
+                </div>
+                <div class="pc-day-indicators">
+                  {% if cell.booked_count > 0 %}
+                    <span class="pc-cell-badge pc-cell-badge--booked" data-kind="booked">{{ cell.booked_count }} Booked</span>
+                  {% endif %}
+                  {% if cell.open_count > 0 %}
+                    <span class="pc-cell-badge pc-cell-badge--open" data-kind="open">
+                      <span class="pc-gold-dot" aria-hidden="true"></span>
+                      <span>{{ cell.open_count }} Open</span>
+                    </span>
+                  {% endif %}
+                </div>
+              </button>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Right Selected Day Drawer Box -->
+      <aside class="pc-drawer-card" aria-label="Selected Day Schedule">
+        <div class="pc-drawer-head">
+          <div>
+            <div class="pc-drawer-eyebrow">SELECTED DAY</div>
+            <h2 class="pc-drawer-date" id="pcDrawerDateLabel">{{ selected_date|date:"D, M d, Y" }}</h2>
+          </div>
+          <button type="button" class="pc-drawer-add-btn" id="pcDrawerAddBtn" data-open-add-slot data-slot-date="{{ selected_iso }}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Add Slot</span>
+          </button>
+        </div>
+
+        <div class="pc-drawer-body" id="pcDrawerBody">
+          {% for appt in selected_appointments %}
+            <article class="pc-event-card" data-event-kind="booked">
+              <div class="pc-event-top">
+                <span class="pc-event-time">{{ appt.time_range }}</span>
+                {% if appt.status == 'APPROVED' %}
+                  <span class="dr-status-pill dr-status-pill--confirmed">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                    <span>Confirmed</span>
+                  </span>
+                {% else %}
+                  <span class="dr-status-pill dr-status-pill--pending">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <span>{{ appt.status_label }}</span>
+                  </span>
+                {% endif %}
+              </div>
+              <h3 class="pc-event-title">{{ appt.student_short }}</h3>
+              <p class="pc-event-sub">{{ appt.student_section }} &bull; {{ appt.topic }}</p>
+              <div class="pc-event-footer">
+                <div class="pc-event-loc-wrap">
+                  <span class="pc-modality-pill">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    <span>{{ appt.modality }}</span>
+                  </span>
+                  <span class="pc-event-room">{{ appt.location }}</span>
+                </div>
+                <a href="{{ appt.detail_url }}" class="pc-slip-link">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                  </svg>
+                  <span>Slip</span>
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+
+          {% for slot in selected_slots %}
+            <article class="pc-event-card" data-event-kind="open">
+              <div class="pc-event-top">
+                <span class="pc-event-time">{{ slot.time_range }}</span>
+                {% if slot.is_blocked %}
+                  <span class="dr-status-pill dr-status-pill--muted">Blocked</span>
+                {% else %}
+                  <span class="pc-available-pill">
+                    <span class="pc-gold-dot" aria-hidden="true"></span>
+                    <span>Available</span>
+                  </span>
+                {% endif %}
+              </div>
+              <h3 class="pc-event-title">Open Consultation Slot</h3>
+              <div class="pc-event-footer">
+                <div class="pc-event-loc-wrap">
+                  <span class="pc-modality-pill">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    <span>{{ slot.modality }}</span>
+                  </span>
+                  <span class="pc-event-room">{{ slot.location }}</span>
+                </div>
+                <div class="pc-slot-actions">
+                  <button type="button" class="pc-slot-action-btn" data-open-edit-slot data-edit-url="{{ slot.edit_url }}" data-slot-date="{{ slot.date_iso }}" data-start="{{ slot.start_hm }}" data-end="{{ slot.end_hm }}" data-location="{{ slot.raw_location }}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                    <span>Edit</span>
+                  </button>
+                  <form method="POST" action="{{ slot.block_url }}" class="dr-inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ current_calendar_url }}">
+                    <button type="submit" class="pc-slot-action-btn">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                      </svg>
+                      <span>{% if slot.is_blocked %}Unblock{% else %}Block{% endif %}</span>
+                    </button>
+                  </form>
+                  <form method="POST" action="{{ slot.delete_url }}" class="dr-inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ current_calendar_url }}">
+                    <button type="submit" class="pc-slot-action-btn pc-slot-action-btn--danger">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                      </svg>
+                      <span>Delete</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+
+          {% if not selected_appointments and not selected_slots %}
+            <div class="pc-day-empty">
+              <p class="pc-day-empty-copy">No slots or consultations scheduled for this day.</p>
+              <button type="button" class="pc-empty-add-btn" data-open-add-slot data-slot-date="{{ selected_iso }}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Open Slot</span>
+              </button>
+            </div>
+          {% endif %}
+        </div>
+      </aside>
+    </div>
+  {% else %}
+    <!-- Week Board Tab: 6-Day Grid (MON-SAT) -->
+    <section class="pc-week-grid" aria-label="Weekly Schedule Board">
+      {% for day in week_board %}
+        <article class="pc-week-card{% if day.is_today %} is-today{% endif %}">
+          <div class="pc-week-head">
+            <div class="pc-week-head-left">
+              <span class="pc-week-day-pill">{{ day.day_abbr }}</span>
+              <span class="pc-week-date">{{ day.date_short }}</span>
+            </div>
+            <button type="button" class="pc-week-add-btn" data-open-add-slot data-slot-date="{{ day.date_iso }}">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>Slot</span>
+            </button>
+          </div>
+
+          <div class="pc-week-body">
+            {% for appt in day.appointments %}
+              <article class="pc-event-card" data-event-kind="booked">
+                <div class="pc-event-top">
+                  <span class="pc-event-time">{{ appt.time_range }}</span>
+                  {% if appt.status == 'APPROVED' %}
+                    <span class="dr-status-pill dr-status-pill--confirmed">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                      </svg>
+                      <span>Confirmed</span>
+                    </span>
+                  {% else %}
+                    <span class="dr-status-pill dr-status-pill--pending">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                      </svg>
+                      <span>{{ appt.status_label }}</span>
+                    </span>
+                  {% endif %}
+                </div>
+                <h3 class="pc-event-title">{{ appt.student_short }}</h3>
+                <p class="pc-event-sub">{{ appt.student_section }} &bull; {{ appt.topic }}</p>
+                <div class="pc-event-footer">
+                  <div class="pc-event-loc-wrap">
+                    <span class="pc-modality-pill">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                      </svg>
+                      <span>{{ appt.modality }}</span>
+                    </span>
+                    <span class="pc-event-room">{{ appt.location }}</span>
+                  </div>
+                  <a href="{{ appt.detail_url }}" class="pc-slip-link">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <span>Slip</span>
+                  </a>
+                </div>
+              </article>
+            {% endfor %}
+
+            {% for slot in day.slots %}
+              <article class="pc-event-card" data-event-kind="open">
+                <div class="pc-event-top">
+                  <span class="pc-event-time">{{ slot.time_range }}</span>
+                  {% if slot.is_blocked %}
+                    <span class="dr-status-pill dr-status-pill--muted">Blocked</span>
+                  {% else %}
+                    <span class="pc-available-pill">
+                      <span class="pc-gold-dot" aria-hidden="true"></span>
+                      <span>Available</span>
+                    </span>
+                  {% endif %}
+                </div>
+                <h3 class="pc-event-title">Open Consultation Slot</h3>
+                <div class="pc-event-footer">
+                  <div class="pc-event-loc-wrap">
+                    <span class="pc-modality-pill">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                      </svg>
+                      <span>{{ slot.modality }}</span>
+                    </span>
+                    <span class="pc-event-room">{{ slot.location }}</span>
+                  </div>
+                  <div class="pc-slot-actions">
+                    <button type="button" class="pc-slot-action-btn" data-open-edit-slot data-edit-url="{{ slot.edit_url }}" data-slot-date="{{ slot.date_iso }}" data-start="{{ slot.start_hm }}" data-end="{{ slot.end_hm }}" data-location="{{ slot.raw_location }}">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                      <span>Edit</span>
+                    </button>
+                    <form method="POST" action="{{ slot.block_url }}" class="dr-inline-form">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ current_calendar_url }}">
+                      <button type="submit" class="pc-slot-action-btn">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                        </svg>
+                        <span>{% if slot.is_blocked %}Unblock{% else %}Block{% endif %}</span>
+                      </button>
+                    </form>
+                    <form method="POST" action="{{ slot.delete_url }}" class="dr-inline-form">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ current_calendar_url }}">
+                      <button type="submit" class="pc-slot-action-btn pc-slot-action-btn--danger">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polyline points="3 6 5 6 21 6"></polyline>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span>Delete</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </article>
+            {% endfor %}
+
+            {% if not day.appointments and not day.slots %}
+              <div class="pc-week-empty">
+                <p class="pc-day-empty-copy">No slots posted</p>
+                <button type="button" class="pc-empty-add-btn" data-open-add-slot data-slot-date="{{ day.date_iso }}">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Open Slot</span>
+                </button>
+              </div>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% endif %}
 </div>
 
-<!-- Accessible Modal Dialog for Event Inspection -->
-<div id="eventModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modalStudentName" onclick="handleBackdropClick(event)">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h3 id="modalStudentName">Consultation Details</h3>
-      <button type="button" class="modal-close" onclick="closeModal()" aria-label="Close dialog">&times;</button>
+<!-- Add Availability Slot Modal -->
+<div id="pcAddSlotModal" class="ma-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pcAddSlotHeading" hidden>
+  <div class="ma-modal-card">
+    <div class="ma-modal-head">
+      <div>
+        <div class="dr-eyebrow">NEW OFFICE HOURS</div>
+        <h2 id="pcAddSlotHeading" class="ma-modal-title">Add Consultation Slot</h2>
+      </div>
+      <button type="button" class="ma-modal-close" data-close-modal="pcAddSlotModal" aria-label="Close modal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
-    <div class="modal-body">
-      <p><strong>Student &amp; Section:</strong> <span id="modalStudentIdentity"></span></p>
-      <p><strong>Date &amp; Time:</strong> <span id="modalDateTime"></span></p>
-      <p><strong>Status:</strong> <span id="modalStatusBadge"></span></p>
-      <p><strong>Meeting Location:</strong> <span id="modalLocation"></span></p>
-      <p class="mt-3 mb-1"><strong>Consultation Purpose:</strong></p>
-      <div id="modalPurpose" class="modal-purpose-box"></div>
-    </div>
-    <div class="modal-footer">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
-    </div>
+
+    <form method="POST" action="{% url 'professor_availability' %}" id="pcAddSlotForm">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ current_calendar_url }}">
+      <div class="ma-modal-fields">
+        <div class="dr-field">
+          <label for="pcAddDate" class="dr-label">Date</label>
+          <input type="date" id="pcAddDate" name="date" class="dr-control" min="{{ today|date:'Y-m-d' }}" value="{{ selected_iso }}" required>
+        </div>
+        <div class="pc-modal-time-grid">
+          <div class="dr-field">
+            <label for="pcAddStart" class="dr-label">Start Time</label>
+            <input type="time" id="pcAddStart" name="start_time" class="dr-control" value="09:00" required>
+          </div>
+          <div class="dr-field">
+            <label for="pcAddEnd" class="dr-label">End Time</label>
+            <input type="time" id="pcAddEnd" name="end_time" class="dr-control" value="10:00" required>
+          </div>
+        </div>
+        <div class="dr-field">
+          <label for="pcAddLocation" class="dr-label">Room or Meeting Link</label>
+          <input type="text" id="pcAddLocation" name="location" class="dr-control" value="{{ default_room }}" placeholder="e.g. Main Bldg. Rm. S-304 or MS Teams">
+        </div>
+      </div>
+      <div class="ma-modal-actions">
+        <button type="button" class="dr-outline-btn" data-close-modal="pcAddSlotModal">Cancel</button>
+        <button type="submit" class="dr-submit-btn">Publish Slot</button>
+      </div>
+    </form>
   </div>
 </div>
+
+<!-- Edit Availability Slot Modal -->
+<div id="pcEditSlotModal" class="ma-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pcEditSlotHeading" hidden>
+  <div class="ma-modal-card">
+    <div class="ma-modal-head">
+      <div>
+        <div class="dr-eyebrow">UPDATE OFFICE HOURS</div>
+        <h2 id="pcEditSlotHeading" class="ma-modal-title">Edit Consultation Slot</h2>
+      </div>
+      <button type="button" class="ma-modal-close" data-close-modal="pcEditSlotModal" aria-label="Close modal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <form method="POST" action="" id="pcEditSlotForm">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ current_calendar_url }}">
+      <div class="ma-modal-fields">
+        <div class="dr-field">
+          <label for="pcEditDate" class="dr-label">Date</label>
+          <input type="date" id="pcEditDate" name="date" class="dr-control" required>
+        </div>
+        <div class="pc-modal-time-grid">
+          <div class="dr-field">
+            <label for="pcEditStart" class="dr-label">Start Time</label>
+            <input type="time" id="pcEditStart" name="start_time" class="dr-control" required>
+          </div>
+          <div class="dr-field">
+            <label for="pcEditEnd" class="dr-label">End Time</label>
+            <input type="time" id="pcEditEnd" name="end_time" class="dr-control" required>
+          </div>
+        </div>
+        <div class="dr-field">
+          <label for="pcEditLocation" class="dr-label">Room or Meeting Link</label>
+          <input type="text" id="pcEditLocation" name="location" class="dr-control" placeholder="e.g. Main Bldg. Rm. S-304 or MS Teams">
+        </div>
+      </div>
+      <div class="ma-modal-actions">
+        <button type="button" class="dr-outline-btn" data-close-modal="pcEditSlotModal">Cancel</button>
+        <button type="submit" class="dr-submit-btn">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{{ events_by_date|json_script:"profCalendarEvents" }}
+{{ all_events_payload|json_script:"profCalendarAllEvents" }}
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-  function closeModal() {
-    const modal = document.getElementById('eventModal');
-    if (modal) modal.style.display = 'none';
-  }
+  (function () {
+    var csrfInput = document.querySelector('#pcAddSlotForm input[name="csrfmiddlewaretoken"]');
+    var csrfToken = csrfInput ? csrfInput.value : '';
+    var currentCalendarUrl = '{{ current_calendar_url|escapejs }}';
 
-  function handleBackdropClick(e) {
-    if (e.target.id === 'eventModal') {
-      closeModal();
+    var eventsDataEl = document.getElementById('profCalendarEvents');
+    var eventsByDate = {};
+    if (eventsDataEl) {
+      try {
+        eventsByDate = JSON.parse(eventsDataEl.textContent || '{}');
+      } catch (e) {
+        eventsByDate = {};
+      }
     }
-  }
 
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeModal();
-  });
+    /* Month / Year dropdown auto-navigation */
+    var monthSelect = document.getElementById('pcMonthSelect');
+    var yearSelect = document.getElementById('pcYearSelect');
+    var monthYearForm = document.getElementById('pcMonthYearForm');
+    if (monthYearForm) {
+      if (monthSelect) monthSelect.addEventListener('change', function () { monthYearForm.submit(); });
+      if (yearSelect) yearSelect.addEventListener('change', function () { monthYearForm.submit(); });
+    }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    const calendarEl = document.getElementById('professor_calendar_view');
-    if (!calendarEl) return;
+    /* Modals */
+    var addModal = document.getElementById('pcAddSlotModal');
+    var editModal = document.getElementById('pcEditSlotModal');
 
-    const isMobile = window.innerWidth < 768;
+    function closeAllModals() {
+      if (addModal) addModal.hidden = true;
+      if (editModal) editModal.hidden = true;
+    }
 
-    const calendar = new FullCalendar.Calendar(calendarEl, {
-      initialView: isMobile ? 'timeGridDay' : 'timeGridWeek',
-      headerToolbar: {
-        left: 'prev,next today',
-        center: 'title',
-        right: isMobile ? 'timeGridDay,dayGridMonth' : 'timeGridWeek,timeGridDay,dayGridMonth'
-      },
-      buttonText: {
-        today: 'Today',
-        month: 'Month',
-        week: 'Week',
-        day: 'Day'
-      },
-      allDaySlot: false,
-      slotMinTime: '07:00:00',
-      slotMaxTime: '22:00:00',
-      expandRows: true,
-      height: 'auto',
-      eventClick: function(info) {
-        var props = info.event.extendedProps || {};
+    function openAddModal(dateIso) {
+      if (!addModal) return;
+      var dateEl = document.getElementById('pcAddDate');
+      if (dateEl && dateIso) dateEl.value = dateIso;
+      addModal.hidden = false;
+    }
 
-        // Populate right-hand Session Inspector panel
-        var emptyPrompt = document.getElementById('inspectorEmptyPrompt');
-        var detailsWrap = document.getElementById('inspectorDetailsWrap');
-        if (emptyPrompt) emptyPrompt.style.display = 'none';
-        if (detailsWrap) detailsWrap.style.display = 'block';
+    function openEditModal(opts) {
+      if (!editModal) return;
+      var form = document.getElementById('pcEditSlotForm');
+      if (form && opts.editUrl) form.action = opts.editUrl;
+      document.getElementById('pcEditDate').value = opts.dateIso || '';
+      document.getElementById('pcEditStart').value = opts.start || '';
+      document.getElementById('pcEditEnd').value = opts.end || '';
+      document.getElementById('pcEditLocation').value = opts.location || '';
+      editModal.hidden = false;
+    }
 
-        var titleEl = document.getElementById('inspTitle');
-        var dateTimeEl = document.getElementById('inspDateTime');
-        var locationEl = document.getElementById('inspLocation');
-        var badgeEl = document.getElementById('inspStatusBadge');
-        var purposeWrap = document.getElementById('inspPurposeWrap');
-        var purposeEl = document.getElementById('inspPurpose');
-        var linkEl = document.getElementById('inspRecordLink');
+    document.addEventListener('click', function (e) {
+      var addTrigger = e.target.closest('[data-open-add-slot]');
+      if (addTrigger) {
+        openAddModal(addTrigger.getAttribute('data-slot-date') || '');
+        return;
+      }
 
-        if (props.isSlot) {
-          titleEl.textContent = 'Availability Window';
-          dateTimeEl.textContent = props.date + ' · ' + props.time;
-          locationEl.textContent = props.location;
-          badgeEl.textContent = 'Available Window';
-          badgeEl.className = 'status-pill status-available';
-          if (purposeWrap) purposeWrap.style.display = 'none';
-          if (linkEl) linkEl.style.display = 'none';
-          return;
-        }
+      var editTrigger = e.target.closest('[data-open-edit-slot]');
+      if (editTrigger) {
+        openEditModal({
+          editUrl: editTrigger.getAttribute('data-edit-url'),
+          dateIso: editTrigger.getAttribute('data-slot-date'),
+          start: editTrigger.getAttribute('data-start'),
+          end: editTrigger.getAttribute('data-end'),
+          location: editTrigger.getAttribute('data-location')
+        });
+        return;
+      }
 
-        if (props.studentIdentity) {
-          titleEl.textContent = props.studentIdentity;
-          dateTimeEl.textContent = props.date + ' · ' + props.time;
-          locationEl.textContent = props.location;
+      var closeTrigger = e.target.closest('[data-close-modal]');
+      if (closeTrigger) {
+        closeAllModals();
+        return;
+      }
 
-          badgeEl.textContent = props.status;
-          badgeEl.className = 'badge badge-' + props.status;
-
-          if (props.purpose) {
-            purposeEl.textContent = props.purpose;
-            if (purposeWrap) purposeWrap.style.display = 'block';
-          } else {
-            if (purposeWrap) purposeWrap.style.display = 'none';
-          }
-
-          if (props.apptId) {
-            linkEl.href = '/appointments/' + props.apptId + '/';
-            linkEl.style.display = 'inline-flex';
-          } else {
-            linkEl.style.display = 'none';
-          }
-
-          // Also populate modal for detailed overlay inspection
-          document.getElementById('modalStudentName').textContent = 'Consultation: ' + props.studentIdentity;
-          document.getElementById('modalStudentIdentity').textContent = props.studentIdentity;
-          document.getElementById('modalDateTime').textContent = props.date + ' (' + props.time + ')';
-          document.getElementById('modalLocation').textContent = props.location;
-          document.getElementById('modalPurpose').textContent = props.purpose;
-
-          const modalBadge = document.getElementById('modalStatusBadge');
-          modalBadge.textContent = props.status;
-          modalBadge.className = 'badge badge-' + props.status;
-
-          const modal = document.getElementById('eventModal');
-          if (modal) modal.style.display = 'flex';
-        }
-      },
-      events: [
-        // Layer 1: Availability Windows (Green Background)
-        {% for slot in slots %}
-        {
-          id: 'slot-{{ slot.id }}',
-          start: '{{ slot.date|date:"Y-m-d" }}T{{ slot.start_time|time:"H:i:s" }}',
-          end: '{{ slot.date|date:"Y-m-d" }}T{{ slot.end_time|time:"H:i:s" }}',
-          display: 'background',
-          color: '#F0FDF4',
-          classNames: ['fc-event-available'],
-          extendedProps: {
-            isSlot: true,
-            date: '{{ slot.date|date:"M d, Y" }}',
-            time: '{{ slot.start_time|time:"g:i A" }} – {{ slot.end_time|time:"g:i A" }}',
-            location: '{% if slot.location %}{{ slot.location|escapejs }}{% else %}Not specified{% endif %}'
-          }
-        },
-        {% endfor %}
-
-        // Layer 2: Consultations (Green for APPROVED, Amber for PENDING/SUGGESTED)
-        {% for appt in appointments %}
-        {
-          id: 'appt-{{ appt.id }}',
-          title: "{{ appt.student.display_identity|escapejs }} [{{ appt.status }}]",
-          start: '{{ appt.date|date:"Y-m-d" }}T{{ appt.start_time|time:"H:i:s" }}',
-          end: '{{ appt.date|date:"Y-m-d" }}T{{ appt.end_time|time:"H:i:s" }}',
-          backgroundColor: "{% if appt.status == 'APPROVED' %}#ECFDF5{% else %}#FFFBEB{% endif %}",
-          borderColor: "{% if appt.status == 'APPROVED' %}#10B981{% else %}#F59E0B{% endif %}",
-          textColor: "{% if appt.status == 'APPROVED' %}#065F46{% else %}#92400E{% endif %}",
-          classNames: ['fc-event-{% if appt.status == "APPROVED" %}approved{% else %}pending{% endif %}'],
-          extendedProps: {
-            apptId: '{{ appt.id }}',
-            studentIdentity: "{{ appt.student.display_identity|escapejs }}",
-            section: "{{ appt.student.section|default:'N/A'|escapejs }}",
-            purpose: "{{ appt.purpose|escapejs }}",
-            location: "{% if appt.location %}{{ appt.location|escapejs }}{% elif appt.slot and appt.slot.location %}{{ appt.slot.location|escapejs }}{% else %}To be assigned{% endif %}",
-            status: "{{ appt.status }}",
-            date: "{{ appt.date|date:'M d, Y' }}",
-            time: "{{ appt.start_time|time:'g:i A' }} – {{ appt.end_time|time:'g:i A' }}"
-          }
-        },
-        {% endfor %}
-      ]
+      if (e.target.classList && e.target.classList.contains('ma-modal-backdrop')) {
+        closeAllModals();
+      }
     });
 
-    calendar.render();
-  });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeAllModals();
+    });
+
+    /* Filter Pills (All Events / Booked & Pending / Open Slots) */
+    var activeFilter = 'all';
+    var filterBtns = Array.from(document.querySelectorAll('.pc-filter-pill'));
+
+    function applyEventFilter() {
+      var eventCards = document.querySelectorAll('.pc-event-card');
+      eventCards.forEach(function (card) {
+        var kind = card.getAttribute('data-event-kind');
+        card.hidden = !(activeFilter === 'all' || kind === activeFilter);
+      });
+
+      var cellBadges = document.querySelectorAll('.pc-cell-badge');
+      cellBadges.forEach(function (badge) {
+        var kind = badge.getAttribute('data-kind');
+        badge.hidden = !(activeFilter === 'all' || kind === activeFilter);
+      });
+    }
+
+    filterBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        filterBtns.forEach(function (b) {
+          b.classList.remove('is-active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        this.classList.add('is-active');
+        this.setAttribute('aria-selected', 'true');
+        activeFilter = this.getAttribute('data-pc-filter') || 'all';
+        applyEventFilter();
+      });
+    });
+
+    /* Escape HTML helper */
+    function esc(str) {
+      var div = document.createElement('div');
+      div.textContent = str == null ? '' : String(str);
+      return div.innerHTML;
+    }
+
+    /* Day Cell Click -> Update Right Selected Day Drawer */
+    var dayCells = Array.from(document.querySelectorAll('.pc-day-cell'));
+    var drawerDateLabel = document.getElementById('pcDrawerDateLabel');
+    var drawerAddBtn = document.getElementById('pcDrawerAddBtn');
+    var drawerBody = document.getElementById('pcDrawerBody');
+
+    function renderPinSvg() {
+      return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>';
+    }
+
+    function renderDrawerForDate(dateIso, dateLabel) {
+      if (!drawerBody) return;
+      if (drawerDateLabel && dateLabel) drawerDateLabel.textContent = dateLabel;
+      if (drawerAddBtn) drawerAddBtn.setAttribute('data-slot-date', dateIso);
+
+      var data = eventsByDate[dateIso] || { appointments: [], slots: [] };
+      var appts = data.appointments || [];
+      var slots = data.slots || [];
+      var html = '';
+
+      appts.forEach(function (a) {
+        var pillClass = a.status === 'APPROVED' ? 'dr-status-pill--confirmed' : 'dr-status-pill--pending';
+        var pillIcon = a.status === 'APPROVED'
+          ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
+          : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
+        html += '<article class="pc-event-card" data-event-kind="booked">'
+          + '<div class="pc-event-top">'
+          + '<span class="pc-event-time">' + esc(a.time_range) + '</span>'
+          + '<span class="dr-status-pill ' + pillClass + '">' + pillIcon + '<span>' + esc(a.status_label) + '</span></span>'
+          + '</div>'
+          + '<h3 class="pc-event-title">' + esc(a.student_short) + '</h3>'
+          + '<p class="pc-event-sub">' + esc(a.student_section) + ' &bull; ' + esc(a.topic) + '</p>'
+          + '<div class="pc-event-footer">'
+          + '<div class="pc-event-loc-wrap">'
+          + '<span class="pc-modality-pill">' + renderPinSvg() + '<span>' + esc(a.modality) + '</span></span>'
+          + '<span class="pc-event-room">' + esc(a.location) + '</span>'
+          + '</div>'
+          + '<a href="' + esc(a.detail_url) + '" class="pc-slip-link">'
+          + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>'
+          + '<span>Slip</span></a>'
+          + '</div></article>';
+      });
+
+      slots.forEach(function (s) {
+        var statusBadge = s.is_blocked
+          ? '<span class="dr-status-pill dr-status-pill--muted">Blocked</span>'
+          : '<span class="pc-available-pill"><span class="pc-gold-dot" aria-hidden="true"></span><span>Available</span></span>';
+        var blockText = s.is_blocked ? 'Unblock' : 'Block';
+        html += '<article class="pc-event-card" data-event-kind="open">'
+          + '<div class="pc-event-top">'
+          + '<span class="pc-event-time">' + esc(s.time_range) + '</span>'
+          + statusBadge
+          + '</div>'
+          + '<h3 class="pc-event-title">Open Consultation Slot</h3>'
+          + '<div class="pc-event-footer">'
+          + '<div class="pc-event-loc-wrap">'
+          + '<span class="pc-modality-pill">' + renderPinSvg() + '<span>' + esc(s.modality) + '</span></span>'
+          + '<span class="pc-event-room">' + esc(s.location) + '</span>'
+          + '</div>'
+          + '<div class="pc-slot-actions">'
+          + '<button type="button" class="pc-slot-action-btn" data-open-edit-slot data-edit-url="' + esc(s.edit_url) + '" data-slot-date="' + esc(s.date_iso) + '" data-start="' + esc(s.start_hm) + '" data-end="' + esc(s.end_hm) + '" data-location="' + esc(s.raw_location) + '">'
+          + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>'
+          + '<span>Edit</span></button>'
+          + '<form method="POST" action="' + esc(s.block_url) + '" class="dr-inline-form">'
+          + '<input type="hidden" name="csrfmiddlewaretoken" value="' + esc(csrfToken) + '">'
+          + '<input type="hidden" name="next" value="' + esc(currentCalendarUrl) + '">'
+          + '<button type="submit" class="pc-slot-action-btn">'
+          + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>'
+          + '<span>' + blockText + '</span></button></form>'
+          + '<form method="POST" action="' + esc(s.delete_url) + '" class="dr-inline-form">'
+          + '<input type="hidden" name="csrfmiddlewaretoken" value="' + esc(csrfToken) + '">'
+          + '<input type="hidden" name="next" value="' + esc(currentCalendarUrl) + '">'
+          + '<button type="submit" class="pc-slot-action-btn pc-slot-action-btn--danger">'
+          + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>'
+          + '<span>Delete</span></button></form>'
+          + '</div></div></article>';
+      });
+
+      if (!appts.length && !slots.length) {
+        html = '<div class="pc-day-empty">'
+          + '<p class="pc-day-empty-copy">No slots or consultations scheduled for this day.</p>'
+          + '<button type="button" class="pc-empty-add-btn" data-open-add-slot data-slot-date="' + esc(dateIso) + '">'
+          + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
+          + '<span>Open Slot</span></button></div>';
+      }
+
+      drawerBody.innerHTML = html;
+      applyEventFilter();
+    }
+
+    dayCells.forEach(function (cell) {
+      cell.addEventListener('click', function () {
+        dayCells.forEach(function (c) { c.classList.remove('is-selected'); });
+        this.classList.add('is-selected');
+        renderDrawerForDate(
+          this.getAttribute('data-date'),
+          this.getAttribute('data-date-label')
+        );
+      });
+    });
+  })();
 </script>
 {% endblock %}

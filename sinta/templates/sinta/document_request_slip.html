@@ -1,0 +1,59 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ doc_req.tracking_code }} &mdash; Signed Endorsement Slip</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+</head>
+<body class="sd-body">
+  <main class="dr-slip-page">
+    <section class="dr-card dr-slip-card" aria-labelledby="slipTitle">
+      <div class="dr-list-head">
+        <div>
+          <div class="dr-eyebrow">SIGNED ENDORSEMENT SLIP</div>
+          <h1 id="slipTitle" class="dr-title">{{ doc_req.document_title }}</h1>
+        </div>
+        <span class="dr-count-pill">{{ doc_req.tracking_code }}</span>
+      </div>
+
+      <div class="ma-slip-grid">
+        <div class="ma-slip-row"><span>Status</span><strong>{{ doc_req.get_status_display }}</strong></div>
+        <div class="ma-slip-row"><span>Student</span><strong>{{ doc_req.student.display_identity }}</strong></div>
+        <div class="ma-slip-row"><span>Signatory</span><strong>{{ doc_req.signatory_name }}</strong></div>
+        <div class="ma-slip-row"><span>Submitted</span><strong>{{ doc_req.created_at|date:"D, M d, Y"|upper }}</strong></div>
+      </div>
+
+      <div class="dr-slip-actions">
+        <a href="{% url 'document_requests' %}" class="dr-outline-btn">Back to Requests</a>
+        <button type="button" class="dr-submit-btn" id="drPrintSlipBtn">Print Slip</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      var printBtn = document.getElementById('drPrintSlipBtn');
+      if (printBtn) {
+        printBtn.addEventListener('click', function () { window.print(); });
+      }
+    })();
+  </script>
+</body>
+</html>
