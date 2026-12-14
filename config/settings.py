@@ -11,22 +11,36 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
-from dotenv import load_dotenv
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(BASE_DIR / ".env")
+except ImportError:
+    pass
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-d@)qjbkqoez2bc2%ffhmq&64j80@f@4_q01ur=u0&v8je*fbq^'
+SECRET_KEY = (
+    os.environ.get('DJANGO_SECRET_KEY')
+    or os.environ.get('SECRET_KEY')
+    or 'local-dev-only-change-in-production'
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = []
+_env_hosts = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()]
+ALLOWED_HOSTS = _env_hosts or ['127.0.0.1', 'localhost', '.vercel.app']
+
+_env_origins = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+CSRF_TRUSTED_ORIGINS = _env_origins or ['https://*.vercel.app']
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Application definition
@@ -43,6 +57,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -75,12 +90,41 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if DATABASE_URL:
+    try:
+        import dj_database_url
+        DATABASES = {
+            'default': dj_database_url.parse(
+                DATABASE_URL,
+                conn_max_age=0,
+                ssl_require=True,
+            ),
+        }
+    except ImportError:
+        from urllib.parse import urlparse, unquote
+        _parsed = urlparse(DATABASE_URL)
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.postgresql',
+                'NAME': _parsed.path.lstrip('/'),
+                'USER': unquote(_parsed.username or ''),
+                'PASSWORD': unquote(_parsed.password or ''),
+                'HOST': _parsed.hostname or 'localhost',
+                'PORT': str(_parsed.port or 5432),
+                'CONN_MAX_AGE': 0,
+                'OPTIONS': {
+                    'sslmode': 'require',
+                },
+            }
+        }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
 
 
 # Password validation
@@ -119,29 +163,44 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
-MEDIA_URL = 'media/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # Optional Supabase Storage (django-storages S3 backend) when configured via env
-SUPABASE_S3_BUCKET = os.environ.get('SUPABASE_S3_BUCKET') or os.environ.get('AWS_STORAGE_BUCKET_NAME', '')
-SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL') or os.environ.get('AWS_S3_ENDPOINT_URL', '')
-if SUPABASE_S3_BUCKET and SUPABASE_S3_ENDPOINT_URL:
+SUPABASE_S3_BUCKET = os.environ.get('SUPABASE_S3_BUCKET') or os.environ.get('AWS_STORAGE_BUCKET_NAME') or 'sintalaan-media'
+SUPABASE_S3_ENDPOINT = (
+    os.environ.get('SUPABASE_S3_ENDPOINT')
+    or os.environ.get('SUPABASE_S3_ENDPOINT_URL')
+    or os.environ.get('AWS_S3_ENDPOINT_URL', '')
+)
+if SUPABASE_S3_ENDPOINT and SUPABASE_S3_BUCKET:
     STORAGES = {
         'default': {
             'BACKEND': 'storages.backends.s3.S3Storage',
             'OPTIONS': {
                 'bucket_name': SUPABASE_S3_BUCKET,
-                'endpoint_url': SUPABASE_S3_ENDPOINT_URL,
+                'endpoint_url': SUPABASE_S3_ENDPOINT,
                 'access_key': os.environ.get('SUPABASE_S3_ACCESS_KEY_ID') or os.environ.get('AWS_ACCESS_KEY_ID', ''),
                 'secret_key': os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY') or os.environ.get('AWS_SECRET_ACCESS_KEY', ''),
                 'region_name': os.environ.get('SUPABASE_S3_REGION', 'ap-southeast-1'),
-                'default_acl': None,
+                'addressing_style': 'path',
+                'default_acl': 'private',
                 'querystring_auth': True,
             },
         },
         'staticfiles': {
-            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
+else:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
         },
     }
 
@@ -155,7 +214,6 @@ MAILERS = {
     },
 }
 
-load_dotenv(BASE_DIR / ".env")
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "")
 BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "SinTalaan PUP Portal")

@@ -1115,10 +1115,9 @@ def consultation_chat_messages(request, appointment_id):
     if request.method == 'POST':
         body = (request.POST.get('body') or '').strip()
         uploaded = request.FILES.get('attachment')
-        if uploaded and uploaded.size > 15 * 1024 * 1024:
-            return JsonResponse({'error': 'Attachment exceeds the 15 MB limit.'}, status=400)
-        if not body and not uploaded:
-            return JsonResponse({'error': 'Message text or file attachment is required.'}, status=400)
+        err = _validate_chat_payload(body, uploaded)
+        if err:
+            return JsonResponse({'error': err}, status=400)
 
         msg = ConsultationMessage.objects.create(
             appointment=appointment,
