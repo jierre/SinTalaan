@@ -1,0 +1,612 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Requests &mdash; SINTALAAN by PUP</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+</head>
+<body class="sd-body">
+
+  <div class="sd-shell">
+    <!-- Mobile Top Header (<= 900px) -->
+    <header class="sd-mobile-header" aria-label="Mobile Navigation">
+      <a href="{% url 'home' %}" class="sd-mobile-brand">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+        <span class="sd-mobile-brand-name">SINTALAAN</span>
+      </a>
+      <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="studentSidebar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </header>
+
+    <div class="sd-backdrop" id="sdBackdrop" aria-hidden="true"></div>
+
+    <!-- Left Deep Maroon Sidebar -->
+    <aside class="sd-sidebar" id="studentSidebar" aria-label="Student Portal Navigation">
+      <div class="sd-sidebar-top">
+        <div class="sd-brand-row">
+          <a href="{% url 'home' %}" class="sd-brand">
+            <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+            <span class="sd-brand-text">
+              <span class="sd-brand-name">SINTALAAN</span>
+              <span class="sd-brand-sub">PUP Advising Hub</span>
+            </span>
+          </a>
+          <button type="button" class="sd-sidebar-close" id="sdSidebarClose" aria-label="Close navigation menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="sd-role-row">
+          <span class="sd-role-label">ROLE</span>
+          <span class="sd-role-badge">STUDENT</span>
+        </div>
+
+        <nav class="sd-nav" aria-label="Portal Sections">
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">SCHEDULING</div>
+            <a href="{% url 'student_dashboard' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+              </svg>
+              <span>Dashboard</span>
+            </a>
+            <a href="{% url 'student_book' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Book Consultation</span>
+            </a>
+            <a href="{% url 'my_appointments' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+              <span>My Appointments</span>
+            </a>
+          </div>
+
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">ADVISING</div>
+            <a href="{% url 'consultation_chat' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>Consultation Chat</span>
+            </a>
+            <a href="{% url 'document_requests' %}" class="sd-nav-link is-active" aria-current="page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Document Requests</span>
+            </a>
+          </div>
+
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">PORTAL</div>
+            <a href="{% url 'home' %}#about" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>About Sintalaan</span>
+            </a>
+            <a href="{% url 'help_center' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Help Center</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <div class="sd-account-footer">
+        <div class="sd-account-row" title="{{ request.user.display_identity }}">
+          <span class="sd-avatar" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span>
+          <div class="sd-account-meta">
+            <div class="sd-account-name">{{ request.user.last_name|default:request.user.username }}</div>
+            <div class="sd-account-sub">{{ request.user.section|default:"BSCS 1-1" }}{% if request.user.university_id %} &bull; {{ request.user.university_id }}{% endif %}</div>
+          </div>
+        </div>
+        <div class="sd-account-actions">
+          <a href="{% url 'forgot_password' %}" class="sd-footer-btn">Password</a>
+          <a href="{% url 'logout' %}" class="sd-footer-btn">Sign Out</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="sd-workspace">
+      <!-- Top Maroon Header Bar -->
+      <header class="sd-topbar">
+        <div class="sd-topbar-brand">
+          <span class="sd-topbar-eyebrow">DOCUMENT REQUESTS</span>
+          <span class="sd-topbar-title">Endorsements &amp; Clearances</span>
+        </div>
+        <div class="sd-topbar-right">
+          <button type="button" class="sd-theme-btn" id="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
+            <svg class="sd-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="sd-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="4"></line>
+              <line x1="12" y1="20" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+              <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4" y2="12"></line>
+              <line x1="20" y1="12" x2="22" y2="12"></line>
+              <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+              <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+            </svg>
+          </button>
+          <div class="sd-notify-wrap">
+            <button type="button" class="sd-bell-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              {% if pending_count > 0 %}
+                <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
+              {% endif %}
+            </button>
+            <div id="sdNotifyPanel" class="sd-notify-panel" hidden>
+              <div class="sd-notify-title">Notifications</div>
+              {% if pending_count > 0 %}
+                <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
+              {% elif next_confirmed %}
+                <p class="sd-notify-copy">Confirmed session with Prof. {{ next_confirmed.professor.display_identity }} on {{ next_confirmed.date|date:"M d, Y" }}.</p>
+              {% else %}
+                <p class="sd-notify-copy">No new advising alerts right now.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="notification-stack" aria-live="polite">
+          {% for message in messages %}
+            <div class="notification-banner" data-level="{{ message.tags }}">
+              <div class="notification-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
+              <p class="notification-text">{{ message }}</p>
+              <button type="button" class="notification-dismiss">Dismiss</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main class="sd-main">
+        <div class="dr-inner">
+          <!-- Top Card: Request Document Sign-Off -->
+          <section class="dr-card" aria-labelledby="requestDocHeading">
+            <div class="dr-card-head">
+              <div class="dr-eyebrow">NEW REQUEST</div>
+              <h1 id="requestDocHeading" class="dr-title">Request Document Sign-Off</h1>
+              <p class="dr-subtitle">Select a document type and faculty signatory.</p>
+            </div>
+
+            <form method="POST" action="{% url 'document_requests' %}" id="documentRequestForm" class="dr-form">
+              {% csrf_token %}
+              <div class="dr-form-grid">
+                <div class="dr-field">
+                  <label for="drDocumentType" class="dr-label">Document Type <span class="dr-req" aria-hidden="true">*</span></label>
+                  <select id="drDocumentType" name="document_type" class="dr-control" required>
+                    <option value="" selected disabled>Select document type</option>
+                    {% for doc_type in document_types %}
+                      <option value="{{ doc_type }}">{{ doc_type }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div class="dr-field">
+                  <label for="drSignatory" class="dr-label">Faculty Signatory <span class="dr-req" aria-hidden="true">*</span></label>
+                  <select id="drSignatory" name="signatory_id" class="dr-control" required>
+                    <option value="" selected disabled>Select faculty signatory</option>
+                    {% for prof in professors %}
+                      <option value="{{ prof.id }}">Prof. {{ prof.display_identity }}{% if prof.department %} &ndash; {{ prof.department.name }}{% endif %}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div class="dr-field dr-field--full" id="drCustomTitleWrap" hidden>
+                  <label for="drCustomTitle" class="dr-label">Custom Document Title <span class="dr-req" aria-hidden="true">*</span></label>
+                  <input type="text" id="drCustomTitle" name="custom_title" class="dr-control" maxlength="200" placeholder="Enter exact document or clearance title">
+                </div>
+              </div>
+
+              <div class="dr-submit-row">
+                <button type="submit" class="dr-submit-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="12" y1="18" x2="12" y2="12"></line>
+                    <line x1="9" y1="15" x2="15" y2="15"></line>
+                  </svg>
+                  <span>Submit Request</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Bottom Card: Document Tracking List -->
+          <section class="dr-card dr-card--list" aria-labelledby="trackingHeading">
+            <div class="dr-list-head">
+              <div>
+                <div class="dr-eyebrow">TRACKING</div>
+                <h2 id="trackingHeading" class="dr-list-title">Document Requests</h2>
+              </div>
+              <span class="dr-count-pill">{{ requests_count|default:0 }} Total</span>
+            </div>
+
+            <div class="dr-items-list doc-tracking-list" id="drItemsList" data-default-cap="3">
+              {% for req in doc_requests %}
+                <article class="dr-item-card doc-tracking-item">
+                  <div class="dr-item-meta">
+                    <div class="dr-item-meta-left">
+                      <span class="dr-tracking-code">{{ req.tracking_code }}</span>
+                      {% if req.status == 'SIGNED' %}
+                        <span class="dr-status-pill dr-status-pill--confirmed">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                          </svg>
+                          <span>Signed / Ready</span>
+                        </span>
+                      {% elif req.status == 'CANCELLED' %}
+                        <span class="dr-status-pill dr-status-pill--muted">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="15" y1="9" x2="9" y2="15"></line>
+                            <line x1="9" y1="9" x2="15" y2="15"></line>
+                          </svg>
+                          <span>Cancelled</span>
+                        </span>
+                      {% else %}
+                        <span class="dr-status-pill dr-status-pill--pending">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                          </svg>
+                          <span>Under Review</span>
+                        </span>
+                      {% endif %}
+                    </div>
+                    <span class="dr-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
+                  </div>
+
+                  <h3 class="dr-item-title">{{ req.document_title }}</h3>
+
+                  <div class="dr-item-footer">
+                    <div class="dr-item-signatory">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="8.5" cy="7" r="4"></circle>
+                        <polyline points="17 11 19 13 23 9"></polyline>
+                      </svg>
+                      <span>Signatory: {{ req.signatory_name }}</span>
+                    </div>
+
+                    <div class="dr-item-actions">
+                      {% if req.status == 'SIGNED' %}
+                        <a href="{% url 'document_request_download' req.id %}" class="dr-outline-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                          </svg>
+                          <span>{% if req.signed_file %}Download Copy{% else %}View Signed Slip{% endif %}</span>
+                        </a>
+                      {% elif req.status == 'UNDER_REVIEW' %}
+                        <form method="POST" action="{% url 'cancel_document_request' req.id %}" class="dr-inline-form">
+                          {% csrf_token %}
+                          <button type="submit" class="dr-outline-btn dr-outline-btn--cancel">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="10"></circle>
+                              <line x1="15" y1="9" x2="9" y2="15"></line>
+                              <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                            <span>Cancel Request</span>
+                          </button>
+                        </form>
+                      {% else %}
+                        <span class="dr-closed-note">Closed</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </article>
+              {% empty %}
+                <div class="dr-empty-box">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                  </svg>
+                  <p class="dr-empty-copy">No document requests submitted yet.</p>
+                </div>
+              {% endfor %}
+            </div>
+            {% if doc_requests %}
+              <div class="doc-see-more-wrap" id="drSeeMoreWrap" hidden>
+                <button type="button" class="doc-see-more-btn" id="drSeeMoreBtn" aria-expanded="false">
+                  <span class="doc-see-more-label">See more</span>
+                  <svg class="doc-see-more-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+              </div>
+            {% endif %}
+          </section>
+        </div>
+
+        <!-- Compact Portal Footer -->
+        <footer class="sd-footer">
+          <span>Sintalaan &bull; Polytechnic University of the Philippines, Sta. Mesa</span>
+          <div class="sd-footer-links">
+            <a href="{% url 'home' %}#about">About</a>
+            <a href="{% url 'help_center' %}">Help Center</a>
+            <span>AY 2026&ndash;2027</span>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      /* Theme Toggle */
+      var themeBtn = document.getElementById('theme-toggle-btn');
+      if (themeBtn) {
+        var syncThemeState = function (theme) {
+          themeBtn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        };
+        syncThemeState(document.documentElement.getAttribute('data-theme') || 'light');
+        themeBtn.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          var nextTheme = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', nextTheme);
+          syncThemeState(nextTheme);
+          try {
+            localStorage.setItem('sinta-theme', nextTheme);
+          } catch (e) {}
+        });
+      }
+
+      /* Mobile Sidebar Drawer */
+      var toggleBtn = document.getElementById('sdSidebarToggle');
+      var closeBtn = document.getElementById('sdSidebarClose');
+      var sidebar = document.getElementById('studentSidebar');
+      var backdrop = document.getElementById('sdBackdrop');
+
+      function openDrawer() {
+        if (!sidebar || !backdrop || !toggleBtn) return;
+        sidebar.classList.add('is-open');
+        backdrop.classList.add('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDrawer() {
+        if (!sidebar || !backdrop || !toggleBtn) return;
+        sidebar.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+      }
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
+          else openDrawer();
+        });
+      }
+      if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+      if (backdrop) backdrop.addEventListener('click', closeDrawer);
+
+      /* Notification Bell Popover */
+      var notifyBtn = document.getElementById('sdNotifyBtn');
+      var notifyPanel = document.getElementById('sdNotifyPanel');
+      if (notifyBtn && notifyPanel) {
+        notifyBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var willOpen = notifyPanel.hidden;
+          notifyPanel.hidden = !willOpen;
+          notifyBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (e) {
+          if (!notifyPanel.hidden && !notifyPanel.contains(e.target) && e.target !== notifyBtn) {
+            notifyPanel.hidden = true;
+            notifyBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      /* Notification Dismiss */
+      var dismissBtns = document.querySelectorAll('.notification-dismiss');
+      for (var d = 0; d < dismissBtns.length; d++) {
+        dismissBtns[d].addEventListener('click', function () {
+          var banner = this.closest('.notification-banner');
+          if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+        });
+      }
+
+      /* Conditional Custom Title Input for "Other" */
+      var docTypeSelect = document.getElementById('drDocumentType');
+      var customWrap = document.getElementById('drCustomTitleWrap');
+      var customInput = document.getElementById('drCustomTitle');
+
+      function syncCustomTitleField() {
+        if (!docTypeSelect || !customWrap || !customInput) return;
+        var isOther = docTypeSelect.value === 'Other';
+        customWrap.hidden = !isOther;
+        customInput.required = isOther;
+        if (!isOther) {
+          customInput.value = '';
+        }
+      }
+
+      if (docTypeSelect) {
+        syncCustomTitleField();
+        docTypeSelect.addEventListener('change', syncCustomTitleField);
+      }
+
+      /* Document List Viewport-Aware Overflow + See More Toggle */
+      var seeMoreWrap = document.getElementById('drSeeMoreWrap');
+      var seeMoreBtn = document.getElementById('drSeeMoreBtn');
+      var itemsList = document.getElementById('drItemsList');
+      if (seeMoreWrap && seeMoreBtn && itemsList) {
+        var docItems = Array.prototype.slice.call(itemsList.querySelectorAll('.doc-tracking-item'));
+        var defaultCap = parseInt(itemsList.getAttribute('data-default-cap'), 10) || 3;
+        var isListExpanded = false;
+
+        var applyCollapsedDocLayout = function () {
+          if (isListExpanded || !docItems.length) return;
+          var isMobile = window.innerWidth <= 900;
+
+          itemsList.classList.remove('is-expanded');
+          itemsList.style.maxHeight = '';
+          itemsList.style.overflowY = '';
+          itemsList.style.paddingRight = '';
+
+          for (var i = 0; i < docItems.length; i++) {
+            docItems[i].hidden = false;
+          }
+
+          var visibleCount = Math.min(docItems.length, defaultCap);
+          for (var j = visibleCount; j < docItems.length; j++) {
+            docItems[j].hidden = true;
+          }
+
+          if (!isMobile) {
+            while (visibleCount > 1) {
+              seeMoreWrap.hidden = !(visibleCount < docItems.length);
+              if (document.documentElement.scrollHeight <= window.innerHeight) {
+                break;
+              }
+              visibleCount -= 1;
+              docItems[visibleCount].hidden = true;
+            }
+          }
+
+          var hiddenCount = docItems.length - visibleCount;
+          if (hiddenCount > 0) {
+            seeMoreWrap.hidden = false;
+            seeMoreBtn.setAttribute('aria-expanded', 'false');
+            seeMoreBtn.classList.remove('is-expanded');
+            var label = seeMoreBtn.querySelector('.doc-see-more-label');
+            if (label) label.textContent = 'See more (' + hiddenCount + ')';
+          } else {
+            seeMoreWrap.hidden = true;
+          }
+        };
+
+        var expandDocList = function () {
+          isListExpanded = true;
+          for (var i = 0; i < docItems.length; i++) {
+            docItems[i].hidden = false;
+          }
+          itemsList.classList.add('is-expanded');
+          if (window.innerWidth > 900) {
+            var listRect = itemsList.getBoundingClientRect();
+            var footer = document.querySelector('.sd-footer');
+            var footerH = footer ? footer.getBoundingClientRect().height : 56;
+            var offset = Math.max(220, Math.ceil(listRect.top + 56 + 48 + footerH));
+            itemsList.style.maxHeight = 'calc(100dvh - ' + offset + 'px)';
+            itemsList.style.overflowY = 'auto';
+            itemsList.style.paddingRight = '4px';
+          } else {
+            itemsList.style.maxHeight = '';
+            itemsList.style.overflowY = '';
+            itemsList.style.paddingRight = '';
+          }
+          seeMoreBtn.setAttribute('aria-expanded', 'true');
+          seeMoreBtn.classList.add('is-expanded');
+          var label = seeMoreBtn.querySelector('.doc-see-more-label');
+          if (label) label.textContent = 'Show less';
+        };
+
+        seeMoreBtn.addEventListener('click', function () {
+          if (isListExpanded) {
+            isListExpanded = false;
+            applyCollapsedDocLayout();
+          } else {
+            expandDocList();
+          }
+        });
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', applyCollapsedDocLayout);
+        } else {
+          applyCollapsedDocLayout();
+        }
+
+        var drResizeTimer = null;
+        window.addEventListener('resize', function () {
+          if (isListExpanded) return;
+          if (drResizeTimer) clearTimeout(drResizeTimer);
+          drResizeTimer = setTimeout(applyCollapsedDocLayout, 80);
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
+          if (notifyPanel && !notifyPanel.hidden) {
+            notifyPanel.hidden = true;
+            if (notifyBtn) notifyBtn.setAttribute('aria-expanded', 'false');
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,380 +1,1330 @@
-{% extends 'sinta/base.html' %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Consultation — SINTALAAN by PUP</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+</head>
+<body class="sd-body">
 
-{% block title %}Book Consultation - SinTalaan{% endblock %}
-
-{% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-{% endblock %}
-
-{% block content %}
-<!-- Page Header -->
-<div class="page-header">
-  <div class="page-header-left">
-    <div class="eyebrow">STUDENT PORTAL</div>
-    <div class="header-accent-rule" aria-hidden="true"></div>
-    <h1 class="page-header-title">Book Consultation</h1>
-    <p class="page-header-subtitle">Choose a professor and book an available office-hour slot or submit a custom schedule request.</p>
-  </div>
-</div>
-
-<!-- 1fr 300px 2-Column Grid -->
-<div class="book-layout-2col" style="margin-bottom: 24px;">
-  <!-- Left Column: Professor Directory Section -->
-  <div class="surface-flat directory-card" style="padding: 20px;">
-    <div class="directory-header card-header-clean">
-      <div class="directory-header-text">
-        <h2>Find your professor</h2>
-        <p class="muted mb-0">Choose a professor and book an available office-hour slot.</p>
-      </div>
-      <a href="{% url 'student_book' %}" class="directory-reset-link" id="directory_reset_link">
-        View all {{ professors|length }} professors &rarr;
+  <div class="sd-shell">
+    <!-- Mobile Top Header (<= 900px) -->
+    <header class="sd-mobile-header" aria-label="Mobile Navigation">
+      <a href="{% url 'home' %}" class="sd-mobile-brand">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+        <span class="sd-mobile-brand-name">SINTALAAN</span>
       </a>
-    </div>
+      <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="studentSidebar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </header>
 
-    <!-- Clickable Department Quick-Chips -->
-    <div class="dept-quick-chips" id="deptQuickChips">
-      <button type="button" class="dept-chip active" data-dept="">All</button>
-      {% for dept in departments %}
-        <button type="button" class="dept-chip" data-dept="{{ dept.name }}">{{ dept.name }}</button>
-      {% endfor %}
-    </div>
+    <div class="sd-backdrop" id="sdBackdrop" aria-hidden="true"></div>
 
-    <div class="directory-filter-row">
-      <div class="directory-search-box">
-        <input type="text" id="directory_search" placeholder="Search by name or department" aria-label="Search by name or department" autocomplete="off">
-      </div>
-      <div class="directory-select-box">
-        <select id="department_filter" aria-label="Filter by department">
-          <option value="">All departments</option>
-          {% for dept in departments %}
-            <option value="{{ dept.name }}">{{ dept.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-    </div>
+    <!-- Left Deep Maroon Sidebar -->
+    <aside class="sd-sidebar" id="studentSidebar" aria-label="Student Portal Navigation">
+      <div class="sd-sidebar-top">
+        <div class="sd-brand-row">
+          <a href="{% url 'home' %}" class="sd-brand">
+            <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+            <span class="sd-brand-text">
+              <span class="sd-brand-name">SINTALAAN</span>
+              <span class="sd-brand-sub">PUP Advising Hub</span>
+            </span>
+          </a>
+          <button type="button" class="sd-sidebar-close" id="sdSidebarClose" aria-label="Close navigation menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
 
-    <div class="directory-grid" id="professor_directory_grid">
-      {% for prof in professors %}
-        <div class="prof-card{% if selected_professor and selected_professor.id == prof.id %} is-selected{% endif %}"
-             data-name="{{ prof.get_full_name|default:prof.username }}"
-             data-department="{% if prof.department %}{{ prof.department.name }}{% else %}FACULTY{% endif %}">
-          <div class="prof-card-top">
-            <div class="prof-card-dept">
-              {% if prof.department %}{{ prof.department.name|upper }}{% else %}FACULTY{% endif %}
-            </div>
-            <div class="prof-card-name">
-              <strong>Prof. {{ prof.get_full_name|default:prof.username }}</strong>
-            </div>
-            <div class="prof-card-availability">
-              <span class="prof-card-label">NEXT AVAILABLE</span>
-              <span class="prof-card-slot">
-                {% if prof.next_available %}
-                  {{ prof.next_available.date|date:"M d, Y" }} &bull; {{ prof.next_available.start_time|time:"g:i A" }} &ndash; {{ prof.next_available.end_time|time:"g:i A" }}
-                {% else %}
-                  Custom schedule request
-                {% endif %}
-              </span>
-            </div>
-          </div>
-          <div class="prof-card-bottom">
-            <a href="?professor={{ prof.id }}#booking-workspace" class="btn btn-outline btn-block prof-card-link">
-              View availability
+        <div class="sd-role-row">
+          <span class="sd-role-label">ROLE</span>
+          <span class="sd-role-badge">STUDENT</span>
+        </div>
+
+        <nav class="sd-nav" aria-label="Portal Sections">
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">SCHEDULING</div>
+            <a href="{% url 'student_dashboard' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+              </svg>
+              <span>Dashboard</span>
+            </a>
+            <a href="{% url 'student_book' %}" class="sd-nav-link is-active" aria-current="page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Book Consultation</span>
+            </a>
+            <a href="{% url 'my_appointments' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+              <span>My Appointments</span>
             </a>
           </div>
-        </div>
-      {% empty %}
-        <div class="directory-empty-state" style="grid-column: 1 / -1;">
-          <div class="empty-icon-text">No active faculty found</div>
-          <p class="muted mb-0">There are currently no active professors registered in the system.</p>
-        </div>
-      {% endfor %}
-    </div>
 
-    <div id="directory_empty_state" class="directory-empty-state" style="display: none;">
-      <div class="empty-icon-text">No professors found</div>
-      <p class="muted mb-0">No faculty members match your search or department filter. Try adjusting your query or resetting filters.</p>
-    </div>
-  </div>
-
-  <!-- Right Side Rail: Your Upcoming Bookings (.surface-tint, padding: 18px) -->
-  <aside class="surface-tint side-rail-card" style="padding: 18px; align-self: start;">
-    <div class="card-header-clean">
-      <h3 style="font-size: 0.8125rem; font-weight: 700; color: var(--maroon-dark); text-transform: uppercase; letter-spacing: 0.06em; margin: 0;">Your Upcoming Bookings</h3>
-    </div>
-
-    {% if student_upcoming %}
-      <div class="hairline-list" style="margin-bottom: 8px;">
-        {% for appt in student_upcoming %}
-        <div class="hairline-row status-accent-{% if appt.live_session_state == 'Ongoing' or appt.status == 'APPROVED' %}approved{% elif appt.status == 'PENDING' or appt.status == 'SUGGESTED' %}pending{% else %}finished{% endif %}" style="padding: 10px 0 10px 10px; border-bottom: 1px solid #EEF0F4;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-            <span class="fw-semibold" style="font-size: 0.85rem; color: var(--text-primary);">Prof. {{ appt.professor.display_identity }}</span>
-            <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">ADVISING</div>
+            <a href="{% url 'consultation_chat' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>Consultation Chat</span>
+            </a>
+            <a href="{% url 'document_requests' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Document Requests</span>
+            </a>
           </div>
-          <div class="tabular-nums schedule-timestamp" style="color: var(--text-secondary); margin-top: 3px;">
-            {{ appt.date|date:"M d, Y" }} &middot; {{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}
+
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">PORTAL</div>
+            <a href="{% url 'home' %}#about" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>About Sintalaan</span>
+            </a>
+            <a href="{% url 'help_center' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Help Center</span>
+            </a>
           </div>
-          {% if appt.location %}
-            <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
-              Location: {{ appt.location }}
+        </nav>
+      </div>
+
+      <div class="sd-account-footer">
+        <div class="sd-account-row" title="{{ request.user.display_identity }}">
+          <span class="sd-avatar" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span>
+          <div class="sd-account-meta">
+            <div class="sd-account-name">{{ request.user.last_name|default:request.user.username }}</div>
+            <div class="sd-account-sub">{{ request.user.section|default:"BSCS 1-1" }}{% if request.user.university_id %} &bull; {{ request.user.university_id }}{% endif %}</div>
+          </div>
+        </div>
+        <div class="sd-account-actions">
+          <a href="{% url 'forgot_password' %}" class="sd-footer-btn">Password</a>
+          <a href="{% url 'logout' %}" class="sd-footer-btn">Sign Out</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="sd-workspace">
+      <!-- Top Maroon Header Bar -->
+      <header class="sd-topbar">
+        <div class="sd-topbar-brand">
+          <span class="sd-topbar-eyebrow">BOOK CONSULTATION</span>
+          <span class="sd-topbar-title">Schedule Faculty Advising</span>
+        </div>
+        <div class="sd-topbar-right">
+          <button type="button" class="sd-theme-btn" id="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
+            <svg class="sd-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="sd-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="4"></line>
+              <line x1="12" y1="20" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+              <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4" y2="12"></line>
+              <line x1="20" y1="12" x2="22" y2="12"></line>
+              <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+              <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+            </svg>
+          </button>
+          <div class="sd-notify-wrap">
+            <button type="button" class="sd-bell-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              {% if pending_count > 0 %}
+                <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
+              {% endif %}
+            </button>
+            <div id="sdNotifyPanel" class="sd-notify-panel" hidden>
+              <div class="sd-notify-title">Notifications</div>
+              {% if pending_count > 0 %}
+                <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
+              {% else %}
+                <p class="sd-notify-copy">No new advising alerts right now.</p>
+              {% endif %}
             </div>
-          {% endif %}
+          </div>
         </div>
-        {% endfor %}
-      </div>
-    {% else %}
-      <div style="text-align: center; padding: 16px 4px;">
-        <p class="muted" style="font-size: 0.8125rem; margin: 0; line-height: 1.45;">No active bookings found. Select a professor on the left to schedule a consultation.</p>
-      </div>
-    {% endif %}
-  </aside>
-</div>
+      </header>
 
-<div id="booking-workspace">
-{% if not selected_professor %}
-  <!-- Guide state before professor selection -->
-  <div class="surface-flat empty-state-box" style="padding: 40px 20px;">
-    <div class="empty-icon">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+      {% if messages %}
+        <div class="notification-stack" aria-live="polite">
+          {% for message in messages %}
+            <div class="notification-banner" data-level="{{ message.tags }}">
+              <div class="notification-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
+              <p class="notification-text">{{ message }}</p>
+              <button type="button" class="notification-dismiss">Dismiss</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main class="sd-main">
+        <div class="sb-inner">
+          <!-- Page Header -->
+          <div class="sb-page-header">
+            <a href="{% url 'student_dashboard' %}" class="sb-back-link">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              <span>Back to dashboard</span>
+            </a>
+            <h1 class="sb-page-title">Book a consultation</h1>
+            <p class="sb-page-subtitle">Select an advisor, choose a time window, and submit your request.</p>
+          </div>
+
+          <!-- 3-Step Stepper Card -->
+          <section class="sb-stepper-card" aria-label="Booking Steps">
+            <div class="sb-stepper-grid" role="tablist" aria-label="Consultation booking workflow">
+              <button type="button" class="sb-step-box is-active" id="stepperBtn1" data-step-target="1" role="tab" aria-selected="true">
+                <span class="sb-step-badge" aria-hidden="true">
+                  <span class="sb-step-num">1</span>
+                  <svg class="sb-step-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </span>
+                <span class="sb-step-label">Select professor</span>
+              </button>
+
+              <button type="button" class="sb-step-box is-upcoming" id="stepperBtn2" data-step-target="2" role="tab" aria-selected="false">
+                <span class="sb-step-badge" aria-hidden="true">
+                  <span class="sb-step-num">2</span>
+                  <svg class="sb-step-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </span>
+                <span class="sb-step-label">Date &amp; time</span>
+              </button>
+
+              <button type="button" class="sb-step-box is-upcoming" id="stepperBtn3" data-step-target="3" role="tab" aria-selected="false">
+                <span class="sb-step-badge" aria-hidden="true">
+                  <span class="sb-step-num">3</span>
+                  <svg class="sb-step-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </span>
+                <span class="sb-step-label">Add details</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- STEP 1: Select Professor -->
+          <section id="stepPanel1" class="sb-step-panel" aria-labelledby="step1Heading">
+            <div class="sb-card">
+              <div class="sb-dir-head">
+                <div class="sb-dir-title-block">
+                  <div class="sb-eyebrow">STEP 01</div>
+                  <h2 id="step1Heading" class="sb-card-heading">Select Faculty Advisor</h2>
+                  <p class="sb-card-sub">Filter by college or specialization.</p>
+                </div>
+
+                <div class="sb-dir-controls">
+                  <div class="sb-filter-pills" id="deptQuickChips" role="group" aria-label="Filter by college">
+                    <button type="button" class="sb-college-pill is-active" data-dept="">All Colleges</button>
+                    {% for dept in departments %}
+                      <button type="button" class="sb-college-pill" data-dept="{{ dept.name }}">{{ dept.name }}</button>
+                    {% endfor %}
+                  </div>
+
+                  <div class="sb-search-wrap">
+                    <svg class="sb-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="directory_search" class="sb-search-input" placeholder="Search advisor or department..." aria-label="Search advisor or department" autocomplete="off">
+                  </div>
+                </div>
+              </div>
+
+              <div class="sb-prof-grid" id="professor_directory_grid">
+                {% for prof in professors %}
+                  <article class="sb-prof-card{% if selected_professor and selected_professor.id == prof.id %} is-selected{% endif %}"
+                           data-prof-id="{{ prof.id }}"
+                           data-name="{{ prof.get_full_name|default:prof.username }}"
+                           data-department="{{ prof.college_label }}"
+                           data-spec="{{ prof.specialization_label }}">
+                    <div class="sb-prof-top">
+                      <div class="sb-prof-identity">
+                        <div class="sb-monogram" aria-hidden="true">{{ prof.initials }}</div>
+                        <div class="sb-prof-meta">
+                          <span class="sb-dept-pill">{{ prof.college_label|upper }}</span>
+                          <h3 class="sb-prof-name">Prof. {{ prof.get_full_name|default:prof.username }}</h3>
+                        </div>
+                      </div>
+                      <span class="sb-status-badge">
+                        <span class="sb-status-dot{% if prof.open_slots_count == 0 %} sb-status-dot--muted{% endif %}" aria-hidden="true"></span>
+                        <span>{% if prof.open_slots_count > 0 %}Available{% else %}Custom{% endif %}</span>
+                      </span>
+                    </div>
+
+                    <div class="sb-prof-details">
+                      <p class="sb-prof-spec">{{ prof.specialization_label }}</p>
+                      <p class="sb-prof-loc">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                          <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <span>{{ prof.location_label }}</span>
+                      </p>
+                    </div>
+
+                    <div class="sb-prof-dates">
+                      {% if prof.open_dates %}
+                        {% for d in prof.open_dates %}
+                          <span class="sb-date-chip">{{ d.label }}</span>
+                        {% endfor %}
+                      {% else %}
+                        <span class="sb-date-chip">Custom schedule request</span>
+                      {% endif %}
+                    </div>
+
+                    <div class="sb-prof-footer">
+                      <span class="sb-slot-count">{{ prof.open_slots_count }} open slot{{ prof.open_slots_count|pluralize }}</span>
+                      <button type="button" class="sb-select-btn" data-select-prof="{{ prof.id }}">
+                        <span>Select Advisor</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                          <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                      </button>
+                    </div>
+                  </article>
+                {% empty %}
+                  <div class="sb-empty-directory" style="grid-column: 1 / -1;">
+                    <div class="sb-empty-title">No active faculty found</div>
+                    <p class="sb-empty-copy">There are currently no active professors registered in the system.</p>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div id="directory_empty_state" class="sb-empty-directory" hidden>
+                <div class="sb-empty-title">No professors found</div>
+                <p class="sb-empty-copy">No faculty members match your search or college filter.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 2: Date & Time -->
+          <section id="stepPanel2" class="sb-step-panel" hidden aria-labelledby="step2AdvisorName">
+            <!-- Selected Advisor Summary Box -->
+            <div class="sb-card sb-step2-summary">
+              <div class="sb-summary-top">
+                <div class="sb-summary-left">
+                  <div class="sb-eyebrow">STEP 02 // AVAILABILITY</div>
+                  <div class="sb-summary-prof-row">
+                    <div class="sb-monogram" id="step2Monogram" aria-hidden="true">--</div>
+                    <div>
+                      <h2 id="step2AdvisorName" class="sb-summary-name">Select an Advisor</h2>
+                      <p class="sb-summary-meta">
+                        <span id="step2AdvisorDept">Department</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                          <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <span id="step2AdvisorLoc">Consultation Room</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="sb-outline-action" id="changeFacultyBtn">Change Faculty</button>
+              </div>
+
+              <div class="sb-quick-days-bar">
+                <div class="sb-quick-days-left">
+                  <span class="sb-quick-label">QUICK OPEN DAYS</span>
+                  <div class="sb-quick-chips" id="quickOpenDays"></div>
+                </div>
+                <div class="sb-legend">
+                  <span class="sb-legend-item">
+                    <span class="sb-dot sb-dot--gold" aria-hidden="true"></span>
+                    <span>Available</span>
+                  </span>
+                  <span class="sb-legend-item">
+                    <span class="sb-dot sb-dot--occupied" aria-hidden="true"></span>
+                    <span>Occupied</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Calendar + Time Windows Grid -->
+            <div class="sb-step2-grid">
+              <!-- Left Calendar Box -->
+              <div class="sb-card sb-calendar-box">
+                <div class="sb-cal-header">
+                  <div class="sb-cal-month-wrap">
+                    <span class="sb-cal-month" id="calMonthLabel">December</span>
+                    <span class="sb-cal-year" id="calYearLabel">2026</span>
+                  </div>
+                  <div class="sb-cal-nav">
+                    <button type="button" class="sb-cal-nav-btn" id="calPrevBtn" aria-label="Previous month">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+                    <button type="button" class="sb-cal-today-btn" id="calTodayBtn">Today</button>
+                    <button type="button" class="sb-cal-nav-btn" id="calNextBtn" aria-label="Next month">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="sb-cal-weekdays" aria-hidden="true">
+                  <span>Sun</span>
+                  <span>Mon</span>
+                  <span>Tue</span>
+                  <span>Wed</span>
+                  <span>Thu</span>
+                  <span>Fri</span>
+                  <span>Sat</span>
+                </div>
+
+                <div class="sb-cal-days" id="calDaysGrid" role="grid" aria-label="Advisor monthly availability"></div>
+              </div>
+
+              <!-- Right Multiple Time Selection Box -->
+              <div class="sb-card sb-slots-box">
+                <div class="sb-slots-head">
+                  <div class="sb-eyebrow">SELECT TIME WINDOW</div>
+                  <h3 class="sb-active-date" id="activeDateLabel">Choose a date</h3>
+                </div>
+
+                <div class="sb-slots-list" id="timeSlotsList"></div>
+
+                <!-- Optional Custom Time Request -->
+                <div class="sb-custom-wrap">
+                  <button type="button" class="sb-custom-toggle" id="toggleCustomSlotBtn" aria-expanded="false" aria-controls="customTimePanel">
+                    <span>Propose custom time window</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                  <div id="customTimePanel" class="sb-custom-panel" hidden>
+                    <div class="sb-custom-fields">
+                      <div class="sb-field">
+                        <label for="customStartInput">Start</label>
+                        <input type="time" id="customStartInput">
+                      </div>
+                      <div class="sb-field">
+                        <label for="customEndInput">End</label>
+                        <input type="time" id="customEndInput">
+                      </div>
+                    </div>
+                    <button type="button" class="sb-outline-action sb-custom-add-btn" id="applyCustomWindowBtn">Use Custom Window</button>
+                  </div>
+                </div>
+
+                <!-- Selection Summary Box -->
+                <div class="sb-selection-summary" id="selectionSummaryBox">
+                  <div class="sb-selection-title" id="selectionCountTitle">Selected Windows (0)</div>
+                  <div class="sb-selection-body" id="selectionSummaryBody">Click an available slot above to select.</div>
+                </div>
+
+                <div class="sb-step-actions">
+                  <button type="button" class="sb-outline-action" id="step2BackBtn">Back</button>
+                  <button type="button" class="sb-primary-action" id="step2NextBtn">Continue to Details</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 3: Add Details -->
+          <section id="stepPanel3" class="sb-step-panel" hidden aria-labelledby="step3Heading">
+            <div class="sb-card">
+              <div class="sb-step3-head">
+                <div>
+                  <div class="sb-eyebrow">STEP 03 // FINALIZE</div>
+                  <h2 id="step3Heading" class="sb-card-heading">Consultation Details</h2>
+                </div>
+                <button type="button" class="sb-outline-action" id="changeSlotsBtn">Change Slots</button>
+              </div>
+
+              <!-- Blush Summary Box -->
+              <div class="sb-blush-summary">
+                <div class="sb-blush-top">
+                  <div class="sb-summary-prof-row">
+                    <div class="sb-monogram" id="step3Monogram" aria-hidden="true">--</div>
+                    <div>
+                      <div class="sb-summary-name" id="step3AdvisorName">Prof. Advisor</div>
+                      <div class="sb-blush-windows" id="step3DateTimeSummary">Select date &amp; time</div>
+                    </div>
+                  </div>
+                  <span class="sb-window-count-pill" id="step3WindowCountPill">1 Window Selected</span>
+                </div>
+                <div class="sb-blush-loc">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  <span id="step3LocationSummary">Faculty Consultation Room &middot; In-Person</span>
+                </div>
+              </div>
+
+              <form method="POST" action="{% url 'student_book' %}" id="consultation_form" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="professor_id" id="booking_professor_id" value="{% if selected_professor %}{{ selected_professor.id }}{% endif %}">
+                <input type="hidden" name="date" id="booking_date" value="">
+                <input type="hidden" name="start_time" id="booking_start" value="">
+                <input type="hidden" name="end_time" id="booking_end" value="">
+                <input type="hidden" name="selected_slots_json" id="selected_slots_json" value="">
+
+                <div class="sb-form-section">
+                  <label for="booking_purpose" class="sb-form-label">Consultation Purpose *</label>
+                  <textarea id="booking_purpose" name="purpose" rows="3" class="sb-textarea" placeholder="State your advising agenda or topic..." required></textarea>
+                </div>
+
+                <!-- Group / Thesis Roster -->
+                <div class="sb-form-section sb-roster-box">
+                  <div class="sb-roster-head">
+                    <div>
+                      <div class="sb-roster-title-row">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                          <circle cx="9" cy="7" r="4"></circle>
+                          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span class="sb-form-label sb-form-label--inline">Group / Thesis Roster</span>
+                      </div>
+                      <p class="sb-field-sub">List all attending members for routing sheet endorsement.</p>
+                    </div>
+                    <div class="sb-roster-controls">
+                      <span class="sb-member-badge" id="rosterCountBadge">1 Member</span>
+                      <button type="button" class="sb-outline-action sb-outline-action--sm" id="addRosterBtn">+ Add Member</button>
+                    </div>
+                  </div>
+
+                  <div class="sb-roster-rows" id="rosterRows">
+                    <div class="sb-roster-row">
+                      <input type="text" name="roster_name" class="sb-input" placeholder="Member full name" value="{{ request.user.get_full_name|default:request.user.username }}" aria-label="Member full name">
+                      <input type="text" name="roster_id" class="sb-input" placeholder="Student number (optional)" value="{{ request.user.university_id|default:'' }}" aria-label="Student number">
+                      <button type="button" class="sb-row-remove" aria-label="Remove member" hidden>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <line x1="18" y1="6" x2="6" y2="18"></line>
+                          <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Supporting Document (Optional) -->
+                <div class="sb-form-section">
+                  <label class="sb-form-label" for="supportingDocInput">Supporting Document (Optional)</label>
+                  <div class="sb-dropzone" id="docDropzone">
+                    <svg class="sb-dropzone-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="12" y1="18" x2="12" y2="12"></line>
+                      <polyline points="9 15 12 12 15 15"></polyline>
+                    </svg>
+                    <div class="sb-dropzone-title">Upload draft or clearance file</div>
+                    <p class="sb-dropzone-sub">PDF, DOC, DOCX, PNG, or JPG up to 15 MB.</p>
+                    <input type="file" name="supporting_document" id="supportingDocInput" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" hidden>
+                    <div class="sb-dropzone-actions">
+                      <button type="button" class="sb-outline-action sb-outline-action--sm" id="chooseFileBtn">Choose File</button>
+                      <span class="sb-file-name" id="selectedFileName" hidden></span>
+                      <button type="button" class="sb-text-btn" id="clearFileBtn" hidden>Remove</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Preparation Notes (Optional) -->
+                <div class="sb-form-section">
+                  <label for="prep_notes" class="sb-form-label">Preparation Notes (Optional)</label>
+                  <textarea id="prep_notes" name="prep_notes" rows="2" class="sb-textarea" placeholder="Questions, chapter sections, or document links..."></textarea>
+                </div>
+
+                <!-- Bottom Action Row -->
+                <div class="sb-step-actions sb-step3-actions">
+                  <button type="button" class="sb-outline-action" id="step3BackBtn">Back</button>
+                  <button type="submit" class="sb-submit-btn" id="submitBookingBtn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span id="submitBtnLabel">Confirm &amp; Lock 1 Slot</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <!-- Compact Portal Footer -->
+        <footer class="sd-footer">
+          <span>Sintalaan &bull; Polytechnic University of the Philippines, Sta. Mesa</span>
+          <div class="sd-footer-links">
+            <a href="{% url 'home' %}#about">About</a>
+            <a href="{% url 'help_center' %}">Help Center</a>
+            <span>AY 2026&ndash;2027</span>
+          </div>
+        </footer>
+      </main>
     </div>
-    <h3 style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-top: 10px;">Select a Professor to Begin</h3>
-    <p class="muted" style="font-size: 0.8125rem; max-width: 480px; margin: 6px auto 0;">Choose a professor from the directory above to view their weekly availability windows, reserved busy blocks, and schedule a consultation.</p>
   </div>
-{% else %}
-  <!-- Interactive Calendar and Consultation Request Form Grid -->
-  <div class="calendar-booking-grid">
-    <!-- Left Column: Interactive Availability Calendar -->
-    <div class="surface-flat calendar-card" style="padding: 20px;">
-      <div class="calendar-header-meta card-header-clean">
-        <div>
-          <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0 0 2px;">Availability Calendar</h2>
-          <p class="muted" style="font-size: 0.8125rem; margin: 0;">Schedule for <strong>Prof. {{ selected_professor.display_identity }}</strong></p>
-        </div>
-        <div class="calendar-legend">
-          <div class="legend-item">
-            <span class="legend-color legend-open"></span>
-            <span>Open Availability Window</span>
-          </div>
-          <div class="legend-item">
-            <span class="legend-color legend-busy"></span>
-            <span>Busy (Reserved)</span>
-          </div>
-          <div class="legend-item">
-            <span class="legend-color legend-custom"></span>
-            <span>Available for Custom Request</span>
-          </div>
-        </div>
-      </div>
 
-      <div class="calendar-hint" style="margin-bottom: 14px; font-size: 0.8rem;">
-        <svg class="icon-inline" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> <strong>Tip:</strong> Click and drag across any time slot on the calendar to automatically populate the consultation form, or manually enter your preferred date and time on the right.
-      </div>
-
-      <div id="calendar_container">
-        <div id="student_calendar"></div>
-      </div>
-    </div>
-
-    <!-- Right Column: Consultation Request Form -->
-    <div class="surface-flat sticky-form" style="padding: 20px;">
-      <div class="card-header-clean">
-        <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0 0 4px;">Request Consultation</h2>
-        <p class="muted mb-0" style="font-size: 0.8125rem;">
-          Request an appointment within an open slot or submit a custom schedule proposal.
-        </p>
-      </div>
-
-      <form method="POST" action="{% url 'student_book' %}" id="consultation_form">
-        {% csrf_token %}
-        <input type="hidden" name="professor_id" value="{{ selected_professor.id }}">
-
-        <div class="form-group mb-3">
-          <label for="booking_date" style="font-size: 0.78rem; font-weight: 600;">Consultation Date</label>
-          <input type="date" id="booking_date" name="date" min="{{ today|date:'Y-m-d' }}" required style="height: 36px;">
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="booking_start" style="font-size: 0.78rem; font-weight: 600;">Start Time</label>
-            <input type="time" id="booking_start" name="start_time" required style="height: 36px;">
-          </div>
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="booking_end" style="font-size: 0.78rem; font-weight: 600;">End Time</label>
-            <input type="time" id="booking_end" name="end_time" required style="height: 36px;">
-          </div>
-        </div>
-
-        <div class="form-group mb-3">
-          <label for="booking_purpose" style="font-size: 0.78rem; font-weight: 600;">Purpose of Consultation</label>
-          <textarea id="booking_purpose" name="purpose" rows="4" placeholder="Briefly specify the topic (e.g., Thesis defense prep, Machine Learning project guidance, Midterm grade review)..." required></textarea>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block" style="height: 36px;">Submit Consultation Request</button>
-      </form>
-    </div>
+  <!-- Bottom-Right Validation Toast -->
+  <div id="sbToast" class="sb-toast" role="alert" aria-live="assertive" hidden>
+    <svg class="sb-toast-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
+    <span id="sbToastMsg">Please select at least one available time window.</span>
   </div>
-{% endif %}
-</div>
-{% endblock %}
 
-{% block extra_scripts %}
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const searchInput = document.getElementById('directory_search');
-    const deptSelect = document.getElementById('department_filter');
-    const cards = Array.from(document.querySelectorAll('.prof-card'));
-    const emptyState = document.getElementById('directory_empty_state');
-    const grid = document.getElementById('professor_directory_grid');
-    const resetLink = document.getElementById('directory_reset_link');
-    const chips = Array.from(document.querySelectorAll('#deptQuickChips .dept-chip'));
+  <script id="professors-schedule-data" type="application/json">{{ professors_schedule_json|safe }}</script>
+  {% if selected_professor %}
+  <script>
+    // Reserved Times (Strictly Privacy Protected)
+    window.__selectedProfBusyBlocks = [
+      {% for appt in busy_appointments %}
+      {
+        id: 'busy-{{ appt.id }}',
+        title: 'Busy',
+        start: '{{ appt.date|date:"Y-m-d" }}T{{ appt.start_time|time:"H:i:s" }}',
+        end: '{{ appt.date|date:"Y-m-d" }}T{{ appt.end_time|time:"H:i:s" }}'
+      }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ];
+  </script>
+  {% endif %}
 
-    if (!searchInput || !deptSelect) return;
-
-    function filterDirectory() {
-      const q = (searchInput.value || '').trim().toLowerCase();
-      const selectedDept = (deptSelect.value || '').trim().toLowerCase();
-      let matchCount = 0;
-
-      cards.forEach(function (card) {
-        const name = (card.getAttribute('data-name') || '').toLowerCase();
-        const dept = (card.getAttribute('data-department') || '').toLowerCase();
-
-        const matchesQuery = !q || name.includes(q) || dept.includes(q);
-        const matchesDept = !selectedDept || dept === selectedDept;
-
-        if (matchesQuery && matchesDept) {
-          card.style.display = '';
-          matchCount++;
-        } else {
-          card.style.display = 'none';
-        }
-      });
-
-      if (emptyState) {
-        emptyState.style.display = matchCount === 0 ? 'block' : 'none';
-      }
-      if (grid && cards.length > 0) {
-        grid.style.display = matchCount === 0 ? 'none' : 'grid';
+  <script>
+    (function () {
+      /* Theme Toggle */
+      var themeBtn = document.getElementById('theme-toggle-btn');
+      if (themeBtn) {
+        var syncThemeState = function (theme) {
+          themeBtn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        };
+        syncThemeState(document.documentElement.getAttribute('data-theme') || 'light');
+        themeBtn.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          var nextTheme = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', nextTheme);
+          syncThemeState(nextTheme);
+          try {
+            localStorage.setItem('sinta-theme', nextTheme);
+          } catch (e) {}
+        });
       }
 
-      // Sync chip active state
-      chips.forEach(function (chip) {
-        var chipDept = (chip.getAttribute('data-dept') || '').toLowerCase();
-        if (chipDept === selectedDept) {
-          chip.classList.add('active');
-        } else {
-          chip.classList.remove('active');
+      /* Mobile Sidebar Drawer */
+      var toggleBtn = document.getElementById('sdSidebarToggle');
+      var closeBtn = document.getElementById('sdSidebarClose');
+      var sidebar = document.getElementById('studentSidebar');
+      var backdrop = document.getElementById('sdBackdrop');
+
+      function openDrawer() {
+        if (!sidebar || !backdrop || !toggleBtn) return;
+        sidebar.classList.add('is-open');
+        backdrop.classList.add('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDrawer() {
+        if (!sidebar || !backdrop || !toggleBtn) return;
+        sidebar.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+      }
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
+          else openDrawer();
+        });
+      }
+      if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+      if (backdrop) backdrop.addEventListener('click', closeDrawer);
+
+      /* Notification Bell Popover */
+      var notifyBtn = document.getElementById('sdNotifyBtn');
+      var notifyPanel = document.getElementById('sdNotifyPanel');
+      if (notifyBtn && notifyPanel) {
+        notifyBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var willOpen = notifyPanel.hidden;
+          notifyPanel.hidden = !willOpen;
+          notifyBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (e) {
+          if (!notifyPanel.hidden && !notifyPanel.contains(e.target) && e.target !== notifyBtn) {
+            notifyPanel.hidden = true;
+            notifyBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      /* Notification Dismiss */
+      var dismissBtns = document.querySelectorAll('.notification-dismiss');
+      for (var d = 0; d < dismissBtns.length; d++) {
+        dismissBtns[d].addEventListener('click', function () {
+          var banner = this.closest('.notification-banner');
+          if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+        });
+      }
+
+      /* Schedule Data & Booking State */
+      var scheduleEl = document.getElementById('professors-schedule-data');
+      var scheduleMap = {};
+      try {
+        scheduleMap = scheduleEl ? JSON.parse(scheduleEl.textContent || '{}') : {};
+      } catch (e) {
+        scheduleMap = {};
+      }
+
+      var todayIso = '{{ today|date:"Y-m-d" }}';
+      var initialProfId = '{% if selected_professor %}{{ selected_professor.id }}{% endif %}';
+
+      var state = {
+        step: 1,
+        profId: initialProfId || '',
+        calYear: Number(todayIso.slice(0, 4)) || new Date().getFullYear(),
+        calMonth: (Number(todayIso.slice(5, 7)) - 1) >= 0 ? (Number(todayIso.slice(5, 7)) - 1) : new Date().getMonth(),
+        activeDate: todayIso,
+        selectedSlots: []
+      };
+
+      var stepPanels = {
+        1: document.getElementById('stepPanel1'),
+        2: document.getElementById('stepPanel2'),
+        3: document.getElementById('stepPanel3')
+      };
+      var stepBtns = {
+        1: document.getElementById('stepperBtn1'),
+        2: document.getElementById('stepperBtn2'),
+        3: document.getElementById('stepperBtn3')
+      };
+
+      var toastEl = document.getElementById('sbToast');
+      var toastMsgEl = document.getElementById('sbToastMsg');
+      var toastTimer = null;
+
+      function showToast(msg) {
+        if (!toastEl || !toastMsgEl) return;
+        toastMsgEl.textContent = msg;
+        toastEl.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.hidden = true;
+        }, 3800);
+      }
+
+      function updateStepperUI() {
+        var mainEl = document.querySelector('.sd-main');
+        if (mainEl) {
+          mainEl.classList.toggle('portal-main--locked', state.step === 2);
         }
-      });
-    }
+        for (var s = 1; s <= 3; s++) {
+          var panel = stepPanels[s];
+          var btn = stepBtns[s];
+          if (panel) panel.hidden = (state.step !== s);
+          if (!btn) continue;
+          btn.classList.remove('is-active', 'is-completed', 'is-upcoming');
+          if (s === state.step) {
+            btn.classList.add('is-active');
+            btn.setAttribute('aria-selected', 'true');
+          } else if (s < state.step) {
+            btn.classList.add('is-completed');
+            btn.setAttribute('aria-selected', 'false');
+          } else {
+            btn.classList.add('is-upcoming');
+            btn.setAttribute('aria-selected', 'false');
+          }
+        }
+      }
 
-    chips.forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        deptSelect.value = this.getAttribute('data-dept') || '';
-        filterDirectory();
-      });
-    });
+      function goToStep(targetStep) {
+        if (targetStep === 2 && !state.profId) {
+          showToast('Select a faculty advisor first.');
+          return;
+        }
+        if (targetStep === 3 && state.selectedSlots.length === 0) {
+          showToast('Select at least one available time window.');
+          return;
+        }
+        state.step = targetStep;
+        updateStepperUI();
+        if (targetStep === 2) renderStep2();
+        if (targetStep === 3) renderStep3();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
 
-    searchInput.addEventListener('input', filterDirectory);
-    deptSelect.addEventListener('change', filterDirectory);
+      /* Step 1: Search & College Filter */
+      var searchInput = document.getElementById('directory_search');
+      var profCards = Array.from(document.querySelectorAll('.sb-prof-card'));
+      var emptyDirEl = document.getElementById('directory_empty_state');
+      var dirGrid = document.getElementById('professor_directory_grid');
+      var collegePills = Array.from(document.querySelectorAll('#deptQuickChips .sb-college-pill'));
+      var activeDeptFilter = '';
 
-    if (resetLink) {
-      resetLink.addEventListener('click', function (e) {
-        const urlParams = new URLSearchParams(window.location.search);
-        if (!urlParams.has('professor')) {
-          e.preventDefault();
-          searchInput.value = '';
-          deptSelect.value = '';
+      function filterDirectory() {
+        var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        var visible = 0;
+        profCards.forEach(function (card) {
+          var name = (card.getAttribute('data-name') || '').toLowerCase();
+          var dept = (card.getAttribute('data-department') || '').toLowerCase();
+          var spec = (card.getAttribute('data-spec') || '').toLowerCase();
+          var matchesQ = !q || name.includes(q) || dept.includes(q) || spec.includes(q);
+          var matchesDept = !activeDeptFilter || dept === activeDeptFilter;
+          var show = matchesQ && matchesDept;
+          card.style.display = show ? '' : 'none';
+          if (show) visible++;
+        });
+        if (emptyDirEl) emptyDirEl.hidden = visible > 0 || profCards.length === 0;
+        if (dirGrid && profCards.length > 0) dirGrid.style.display = visible === 0 ? 'none' : 'grid';
+      }
+
+      collegePills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          collegePills.forEach(function (p) { p.classList.remove('is-active'); });
+          this.classList.add('is-active');
+          activeDeptFilter = (this.getAttribute('data-dept') || '').trim().toLowerCase();
           filterDirectory();
+        });
+      });
+
+      if (searchInput) searchInput.addEventListener('input', filterDirectory);
+
+      document.querySelectorAll('[data-select-prof]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = this.getAttribute('data-select-prof');
+          selectProfessor(id);
+        });
+      });
+
+      function selectProfessor(profId) {
+        state.profId = String(profId);
+        state.selectedSlots = [];
+        profCards.forEach(function (card) {
+          card.classList.toggle('is-selected', card.getAttribute('data-prof-id') === state.profId);
+        });
+        var prof = scheduleMap[state.profId];
+        if (prof && prof.openDates && prof.openDates.length > 0) {
+          state.activeDate = prof.openDates[0].iso;
+        } else {
+          state.activeDate = todayIso;
+        }
+        state.calYear = Number(state.activeDate.slice(0, 4));
+        state.calMonth = Number(state.activeDate.slice(5, 7)) - 1;
+        goToStep(2);
+      }
+
+      /* Step 2: Calendar & Time Windows */
+      var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      var weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+      function formatDisplayDate(iso) {
+        var parts = iso.split('-');
+        var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return weekdayNames[dt.getDay()] + ', ' + monthNames[dt.getMonth()].slice(0, 3) + ' ' + String(dt.getDate()).padStart(2, '0') + ', ' + dt.getFullYear();
+      }
+
+      function formatTime12(hhmm) {
+        var parts = hhmm.split(':');
+        var h = Number(parts[0]);
+        var m = parts[1];
+        var suffix = h >= 12 ? 'PM' : 'AM';
+        var h12 = h % 12 || 12;
+        return h12 + ':' + m + ' ' + suffix;
+      }
+
+      function renderStep2() {
+        var prof = scheduleMap[state.profId];
+        if (!prof) return;
+        document.getElementById('step2Monogram').textContent = prof.initials;
+        document.getElementById('step2AdvisorName').textContent = prof.name;
+        document.getElementById('step2AdvisorDept').textContent = prof.department;
+        document.getElementById('step2AdvisorLoc').textContent = prof.location;
+
+        renderQuickOpenDays(prof);
+        renderCalendar(prof);
+        renderTimeSlots(prof);
+        renderSelectionSummary();
+      }
+
+      function renderQuickOpenDays(prof) {
+        var container = document.getElementById('quickOpenDays');
+        container.innerHTML = '';
+        if (!prof.openDates || prof.openDates.length === 0) {
+          var none = document.createElement('span');
+          none.className = 'sb-quick-empty';
+          none.textContent = 'No posted windows; use custom time below.';
+          container.appendChild(none);
+          return;
+        }
+        prof.openDates.slice(0, 6).forEach(function (d) {
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'sb-quick-chip' + (d.iso === state.activeDate ? ' is-active' : '');
+          chip.textContent = d.label;
+          chip.addEventListener('click', function () {
+            state.activeDate = d.iso;
+            state.calYear = Number(d.iso.slice(0, 4));
+            state.calMonth = Number(d.iso.slice(5, 7)) - 1;
+            renderStep2();
+          });
+          container.appendChild(chip);
+        });
+      }
+
+      function renderCalendar(prof) {
+        document.getElementById('calMonthLabel').textContent = monthNames[state.calMonth];
+        document.getElementById('calYearLabel').textContent = String(state.calYear);
+
+        var openCounts = {};
+        (prof.windows || []).forEach(function (w) {
+          if (!w.occupied) {
+            openCounts[w.date] = (openCounts[w.date] || 0) + 1;
+          }
+        });
+
+        var grid = document.getElementById('calDaysGrid');
+        grid.innerHTML = '';
+
+        var firstDay = new Date(state.calYear, state.calMonth, 1).getDay();
+        var daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+
+        for (var blank = 0; blank < firstDay; blank++) {
+          var pad = document.createElement('div');
+          pad.className = 'sb-cal-cell is-pad';
+          pad.setAttribute('aria-hidden', 'true');
+          grid.appendChild(pad);
+        }
+
+        for (var day = 1; day <= daysInMonth; day++) {
+          var iso = state.calYear + '-' + String(state.calMonth + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+          var isPast = iso < todayIso;
+          var isToday = iso === todayIso;
+          var isSelected = iso === state.activeDate;
+          var openCount = openCounts[iso] || 0;
+
+          var cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'sb-cal-cell';
+          if (isPast) cell.classList.add('is-past');
+          if (isToday) cell.classList.add('is-today');
+          if (isSelected) cell.classList.add('is-selected');
+          if (openCount > 0) cell.classList.add('has-open');
+          cell.disabled = isPast;
+
+          var numSpan = document.createElement('span');
+          numSpan.className = 'sb-cal-day-num';
+          numSpan.textContent = String(day);
+          cell.appendChild(numSpan);
+
+          if (openCount > 0) {
+            var pill = document.createElement('span');
+            pill.className = 'sb-cal-open-pill';
+            pill.textContent = openCount + ' open';
+            cell.appendChild(pill);
+          }
+
+          (function (targetIso) {
+            cell.addEventListener('click', function () {
+              state.activeDate = targetIso;
+              renderStep2();
+            });
+          })(iso);
+
+          grid.appendChild(cell);
+        }
+      }
+
+      function isSlotSelected(slotId) {
+        return state.selectedSlots.some(function (s) { return s.id === slotId; });
+      }
+
+      function renderTimeSlots(prof) {
+        document.getElementById('activeDateLabel').textContent = formatDisplayDate(state.activeDate);
+        var list = document.getElementById('timeSlotsList');
+        list.innerHTML = '';
+
+        var dayWindows = (prof.windows || []).filter(function (w) { return w.date === state.activeDate; });
+        if (dayWindows.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'sb-slots-empty';
+          empty.textContent = 'No posted office-hour slots on this date. Choose another open day or propose a custom time below.';
+          list.appendChild(empty);
+          return;
+        }
+
+        dayWindows.forEach(function (w) {
+          var selected = isSlotSelected(w.id);
+          var card = document.createElement('div');
+          card.className = 'sb-slot-card' + (w.occupied ? ' is-occupied' : '') + (selected ? ' is-selected' : '');
+
+          var left = document.createElement('div');
+          left.className = 'sb-slot-info';
+
+          var timeLine = document.createElement('div');
+          timeLine.className = 'sb-slot-time';
+          timeLine.textContent = w.start_label + ' – ' + w.end_label;
+          left.appendChild(timeLine);
+
+          var metaLine = document.createElement('div');
+          metaLine.className = 'sb-slot-meta';
+          metaLine.innerHTML =
+            '<span class="sb-slot-loc">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>' +
+              '<span></span>' +
+            '</span>' +
+            '<span class="sb-modality-tag">' +
+              '<span class="sb-dot ' + (w.modality === 'Online' ? 'sb-dot--gold' : 'sb-dot--maroon') + '" aria-hidden="true"></span>' +
+              '<span>' + w.modality + '</span>' +
+            '</span>';
+          metaLine.querySelector('.sb-slot-loc span').textContent = w.location;
+          left.appendChild(metaLine);
+
+          card.appendChild(left);
+
+          if (w.occupied) {
+            var occBadge = document.createElement('span');
+            occBadge.className = 'sb-occupied-tag';
+            occBadge.innerHTML =
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>' +
+              '<span>Occupied</span>';
+            card.appendChild(occBadge);
+          } else {
+            var selBtn = document.createElement('button');
+            selBtn.type = 'button';
+            selBtn.className = 'sb-slot-select-pill' + (selected ? ' is-selected' : '');
+            if (selected) {
+              selBtn.innerHTML =
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
+                '<span>Selected</span>';
+            } else {
+              selBtn.textContent = 'Select';
+            }
+            selBtn.addEventListener('click', function () {
+              toggleSlotSelection(w);
+            });
+            card.appendChild(selBtn);
+          }
+
+          list.appendChild(card);
+        });
+      }
+
+      function toggleSlotSelection(win) {
+        var idx = state.selectedSlots.findIndex(function (s) { return s.id === win.id; });
+        if (idx >= 0) {
+          state.selectedSlots.splice(idx, 1);
+        } else {
+          state.selectedSlots.push({
+            id: win.id,
+            date: win.date,
+            date_label: win.date_label,
+            start: win.start,
+            end: win.end,
+            start_label: win.start_label,
+            end_label: win.end_label,
+            location: win.location,
+            modality: win.modality
+          });
+        }
+        renderTimeSlots(scheduleMap[state.profId]);
+        renderSelectionSummary();
+      }
+
+      function renderSelectionSummary() {
+        var count = state.selectedSlots.length;
+        document.getElementById('selectionCountTitle').textContent = 'Selected Windows (' + count + ')';
+        var body = document.getElementById('selectionSummaryBody');
+        body.innerHTML = '';
+        if (count === 0) {
+          body.textContent = 'Click an available slot above to select.';
+          return;
+        }
+        var wrap = document.createElement('div');
+        wrap.className = 'sb-selected-pills';
+        state.selectedSlots.forEach(function (s) {
+          var pill = document.createElement('span');
+          pill.className = 'sb-selected-chip';
+          pill.textContent = s.date_label.split(',')[0] + ' ' + s.date.slice(5) + ' · ' + s.start_label + ' – ' + s.end_label;
+          wrap.appendChild(pill);
+        });
+        body.appendChild(wrap);
+      }
+
+      /* Custom Time Request */
+      var toggleCustomBtn = document.getElementById('toggleCustomSlotBtn');
+      var customPanel = document.getElementById('customTimePanel');
+      if (toggleCustomBtn && customPanel) {
+        toggleCustomBtn.addEventListener('click', function () {
+          var open = customPanel.hidden;
+          customPanel.hidden = !open;
+          toggleCustomBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      }
+
+      var applyCustomBtn = document.getElementById('applyCustomWindowBtn');
+      if (applyCustomBtn) {
+        applyCustomBtn.addEventListener('click', function () {
+          var startVal = document.getElementById('customStartInput').value;
+          var endVal = document.getElementById('customEndInput').value;
+          if (!startVal || !endVal || startVal >= endVal) {
+            showToast('Enter a valid start and end time.');
+            return;
+          }
+          var prof = scheduleMap[state.profId];
+          var customId = 'custom-' + state.activeDate + '-' + startVal.replace(':', '');
+          state.selectedSlots = state.selectedSlots.filter(function (s) { return s.id.indexOf('custom-') !== 0; });
+          state.selectedSlots.push({
+            id: customId,
+            date: state.activeDate,
+            date_label: formatDisplayDate(state.activeDate),
+            start: startVal,
+            end: endVal,
+            start_label: formatTime12(startVal),
+            end_label: formatTime12(endVal),
+            location: prof ? prof.location : 'Faculty Consultation Room',
+            modality: 'In-Person'
+          });
+          renderSelectionSummary();
+          if (prof) renderTimeSlots(prof);
+        });
+      }
+
+      document.getElementById('calPrevBtn').addEventListener('click', function () {
+        state.calMonth -= 1;
+        if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
+        renderCalendar(scheduleMap[state.profId]);
+      });
+
+      document.getElementById('calNextBtn').addEventListener('click', function () {
+        state.calMonth += 1;
+        if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
+        renderCalendar(scheduleMap[state.profId]);
+      });
+
+      document.getElementById('calTodayBtn').addEventListener('click', function () {
+        state.activeDate = todayIso;
+        state.calYear = Number(todayIso.slice(0, 4));
+        state.calMonth = Number(todayIso.slice(5, 7)) - 1;
+        renderStep2();
+      });
+
+      document.getElementById('changeFacultyBtn').addEventListener('click', function () { goToStep(1); });
+      document.getElementById('step2BackBtn').addEventListener('click', function () { goToStep(1); });
+      document.getElementById('step2NextBtn').addEventListener('click', function () { goToStep(3); });
+
+      /* Step 3: Populate Summary & Form Inputs */
+      function renderStep3() {
+        var prof = scheduleMap[state.profId];
+        if (!prof || state.selectedSlots.length === 0) return;
+
+        var count = state.selectedSlots.length;
+        var primary = state.selectedSlots[0];
+
+        document.getElementById('step3Monogram').textContent = prof.initials;
+        document.getElementById('step3AdvisorName').textContent = prof.name;
+        document.getElementById('step3WindowCountPill').textContent = count + ' Window' + (count === 1 ? '' : 's') + ' Selected';
+
+        var summaryText = state.selectedSlots.map(function (s) {
+          return s.date_label + ' (' + s.start_label + ' – ' + s.end_label + ')';
+        }).join(' · ');
+        document.getElementById('step3DateTimeSummary').textContent = summaryText;
+        document.getElementById('step3LocationSummary').textContent = primary.location + ' · ' + primary.modality;
+
+        document.getElementById('booking_professor_id').value = state.profId;
+        document.getElementById('booking_date').value = primary.date;
+        document.getElementById('booking_start').value = primary.start;
+        document.getElementById('booking_end').value = primary.end;
+        document.getElementById('selected_slots_json').value = JSON.stringify(state.selectedSlots.map(function (s) {
+          return { date: s.date, start_time: s.start, end_time: s.end };
+        }));
+
+        document.getElementById('submitBtnLabel').textContent = 'Confirm & Lock ' + count + ' Slot' + (count === 1 ? '' : 's');
+      }
+
+      document.getElementById('changeSlotsBtn').addEventListener('click', function () { goToStep(2); });
+      document.getElementById('step3BackBtn').addEventListener('click', function () { goToStep(2); });
+
+      /* Stepper Clicks */
+      [1, 2, 3].forEach(function (num) {
+        stepBtns[num].addEventListener('click', function () {
+          goToStep(num);
+        });
+      });
+
+      /* Group / Thesis Roster */
+      var rosterRows = document.getElementById('rosterRows');
+      var rosterCountBadge = document.getElementById('rosterCountBadge');
+      var addRosterBtn = document.getElementById('addRosterBtn');
+
+      function updateRosterCount() {
+        var rows = rosterRows.querySelectorAll('.sb-roster-row');
+        var count = rows.length;
+        rosterCountBadge.textContent = count + ' Member' + (count === 1 ? '' : 's');
+        rows.forEach(function (row, idx) {
+          var rm = row.querySelector('.sb-row-remove');
+          if (rm) rm.hidden = (idx === 0 && count === 1);
+        });
+      }
+
+      if (addRosterBtn) {
+        addRosterBtn.addEventListener('click', function () {
+          var row = document.createElement('div');
+          row.className = 'sb-roster-row';
+          row.innerHTML =
+            '<input type="text" name="roster_name" class="sb-input" placeholder="Member full name" aria-label="Member full name">' +
+            '<input type="text" name="roster_id" class="sb-input" placeholder="Student number (optional)" aria-label="Student number">' +
+            '<button type="button" class="sb-row-remove" aria-label="Remove member">' +
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+            '</button>';
+          row.querySelector('.sb-row-remove').addEventListener('click', function () {
+            row.parentNode.removeChild(row);
+            updateRosterCount();
+          });
+          rosterRows.appendChild(row);
+          updateRosterCount();
+        });
+      }
+
+      /* Supporting Document Upload */
+      var docInput = document.getElementById('supportingDocInput');
+      var chooseFileBtn = document.getElementById('chooseFileBtn');
+      var selectedFileName = document.getElementById('selectedFileName');
+      var clearFileBtn = document.getElementById('clearFileBtn');
+      var dropzone = document.getElementById('docDropzone');
+
+      function syncFileDisplay(file) {
+        if (!file) {
+          selectedFileName.textContent = '';
+          selectedFileName.hidden = true;
+          clearFileBtn.hidden = true;
+          return;
+        }
+        if (file.size > 15 * 1024 * 1024) {
+          showToast('File exceeds the 15 MB limit.');
+          docInput.value = '';
+          syncFileDisplay(null);
+          return;
+        }
+        selectedFileName.textContent = file.name;
+        selectedFileName.hidden = false;
+        clearFileBtn.hidden = false;
+      }
+
+      if (chooseFileBtn && docInput) {
+        chooseFileBtn.addEventListener('click', function () { docInput.click(); });
+        docInput.addEventListener('change', function () {
+          syncFileDisplay(this.files && this.files[0]);
+        });
+      }
+      if (clearFileBtn && docInput) {
+        clearFileBtn.addEventListener('click', function () {
+          docInput.value = '';
+          syncFileDisplay(null);
+        });
+      }
+      if (dropzone && docInput) {
+        dropzone.addEventListener('dragover', function (e) {
+          e.preventDefault();
+          dropzone.classList.add('is-dragover');
+        });
+        dropzone.addEventListener('dragleave', function () {
+          dropzone.classList.remove('is-dragover');
+        });
+        dropzone.addEventListener('drop', function (e) {
+          e.preventDefault();
+          dropzone.classList.remove('is-dragover');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            docInput.files = e.dataTransfer.files;
+            syncFileDisplay(e.dataTransfer.files[0]);
+          }
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
+          if (notifyPanel && !notifyPanel.hidden) {
+            notifyPanel.hidden = true;
+            if (notifyBtn) notifyBtn.setAttribute('aria-expanded', 'false');
+          }
         }
       });
-    }
-  });
-</script>
 
-{% if selected_professor %}
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const calendarEl = document.getElementById('student_calendar');
-    if (!calendarEl) return;
-
-    const isMobile = window.innerWidth < 768;
-
-    const calendar = new FullCalendar.Calendar(calendarEl, {
-      initialView: isMobile ? 'timeGridDay' : 'timeGridWeek',
-      headerToolbar: {
-        left: 'prev,next today',
-        center: 'title',
-        right: isMobile ? 'timeGridDay,dayGridMonth' : 'timeGridWeek,timeGridDay,dayGridMonth'
-      },
-      buttonText: {
-        today: 'Today',
-        month: 'Month',
-        week: 'Week',
-        day: 'Day'
-      },
-      allDaySlot: false,
-      slotMinTime: '07:00:00',
-      slotMaxTime: '22:00:00',
-      expandRows: true,
-      height: 'auto',
-      selectable: true,
-      selectMirror: true,
-      select: function(info) {
-        const start = info.start;
-        const end = info.end;
-
-        const year = start.getFullYear();
-        const month = String(start.getMonth() + 1).padStart(2, '0');
-        const day = String(start.getDate()).padStart(2, '0');
-        const dateStr = `${year}-${month}-${day}`;
-
-        const startHours = String(start.getHours()).padStart(2, '0');
-        const startMinutes = String(start.getMinutes()).padStart(2, '0');
-        const startTimeStr = `${startHours}:${startMinutes}`;
-
-        const endHours = String(end.getHours()).padStart(2, '0');
-        const endMinutes = String(end.getMinutes()).padStart(2, '0');
-        const endTimeStr = `${endHours}:${endMinutes}`;
-
-        const dateInput = document.getElementById('booking_date');
-        const startInput = document.getElementById('booking_start');
-        const endInput = document.getElementById('booking_end');
-        const purposeInput = document.getElementById('booking_purpose');
-
-        if (dateInput) dateInput.value = dateStr;
-        if (startInput) startInput.value = startTimeStr;
-        if (endInput) endInput.value = endTimeStr;
-        if (purposeInput) purposeInput.focus();
-      },
-      events: [
-        // Layer 1: Open Availability Windows (Green Background)
-        {% for slot in slots %}
-        {
-          id: 'slot-{{ slot.id }}',
-          start: '{{ slot.date|date:"Y-m-d" }}T{{ slot.start_time|time:"H:i:s" }}',
-          end: '{{ slot.date|date:"Y-m-d" }}T{{ slot.end_time|time:"H:i:s" }}',
-          display: 'background',
-          color: '#86efac'
-        },
-        {% endfor %}
-
-        // Layer 2: Reserved Times (Gray Busy Blocks - Strictly Privacy Protected)
-        {% for appt in busy_appointments %}
-        {
-          id: 'busy-{{ appt.id }}',
-          title: 'Busy',
-          start: '{{ appt.date|date:"Y-m-d" }}T{{ appt.start_time|time:"H:i:s" }}',
-          end: '{{ appt.date|date:"Y-m-d" }}T{{ appt.end_time|time:"H:i:s" }}',
-          backgroundColor: '#94a3b8',
-          borderColor: '#64748b',
-          textColor: '#ffffff'
-        },
-        {% endfor %}
-      ]
-    });
-
-    calendar.render();
-  });
-</script>
-{% endif %}
-{% endblock %}
+      /* Initialize if ?professor=ID was provided */
+      if (initialProfId && scheduleMap[initialProfId]) {
+        selectProfessor(initialProfId);
+      } else {
+        updateStepperUI();
+      }
+    })();
+  </script>
+</body>
+</html>

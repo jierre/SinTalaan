@@ -70,7 +70,7 @@
     <div class="auth-field-group">
       <div class="auth-field-label-row">
         <label for="password" class="auth-field-label">Password</label>
-        <a href="#" class="auth-forgot-link" id="forgotPasswordLink">Forgot password?</a>
+        <a href="{% url 'forgot_password' %}" class="auth-forgot-link" id="forgotPasswordLink">FORGOT PASSWORD?</a>
       </div>
       <div class="auth-password-wrap">
         <input type="password"
@@ -166,15 +166,6 @@
           eyeHide.style.display = 'none';
           togglePasswordBtn.setAttribute('aria-label', 'Show password');
         }
-      });
-    }
-
-    // 3. Forgot Password Alert Handler (PUP ICTO Support Helpdesk)
-    var forgotPasswordLink = document.getElementById('forgotPasswordLink');
-    if (forgotPasswordLink) {
-      forgotPasswordLink.addEventListener('click', function(e) {
-        e.preventDefault();
-        alert('For password reset assistance, please contact PUP ICTO Support at icto.support@pup.edu.ph or visit the ICTO Helpdesk in the Main Building.');
       });
     }
   })();

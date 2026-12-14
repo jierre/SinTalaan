@@ -38,6 +38,8 @@ class User(AbstractUser):
         related_name='professors',
     )
     section = models.CharField(max_length=50, blank=True)
+    default_room = models.CharField(max_length=150, blank=True, default='')
+    is_faculty_admin = models.BooleanField(default=False)
 
     @property
     def display_identity(self):
@@ -65,6 +67,7 @@ class AvailabilitySlot(models.Model):
     start_time = models.TimeField()
     end_time = models.TimeField()
     location = models.CharField(max_length=150, blank=True, default='')
+    is_blocked = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['date', 'start_time']
@@ -113,6 +116,7 @@ class Appointment(models.Model):
         PENDING = 'PENDING', 'Pending'
         APPROVED = 'APPROVED', 'Approved'
         SUGGESTED = 'SUGGESTED', 'Suggested'
+        COMPLETED = 'COMPLETED', 'Completed'
         DECLINED = 'DECLINED', 'Declined'
         CANCELLED = 'CANCELLED', 'Cancelled'
 
@@ -196,6 +200,8 @@ class Appointment(models.Model):
         - 'Finished' (if past end_time on date or date is in the past)
         - None for upcoming sessions
         """
+        if self.status == self.Status.COMPLETED:
+            return 'Finished'
         if not self.date or not self.start_time or not self.end_time:
             return None
 
@@ -252,3 +258,108 @@ class PendingRegistration(models.Model):
 
     def __str__(self):
         return f"{self.email} ({self.username})"
+
+
+class PasswordResetOTP(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='password_reset_otp',
+    )
+    otp_hash = models.CharField(max_length=128)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    is_verified = models.BooleanField(default=False)
+    expires_at = models.DateTimeField()
+    last_sent_at = models.DateTimeField()
+
+    @staticmethod
+    def hash_otp(user_id, code):
+        payload = f"{user_id}:{code}:{settings.SECRET_KEY}".encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
+
+    def verify_otp(self, code):
+        expected = self.hash_otp(self.user_id, code)
+        return hmac.compare_digest(self.otp_hash, expected)
+
+    def is_expired(self):
+        return timezone.now() > self.expires_at
+
+    def __str__(self):
+        return f"PasswordResetOTP(user_id={self.user_id}, verified={self.is_verified})"
+
+
+class ConsultationMessage(models.Model):
+    appointment = models.ForeignKey(
+        Appointment,
+        on_delete=models.CASCADE,
+        related_name='chat_messages',
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='sent_consultation_messages',
+    )
+    body = models.TextField(blank=True)
+    attachment = models.FileField(upload_to='consultation_attachments/%Y/%m/', null=True, blank=True)
+    attachment_name = models.CharField(max_length=255, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        indexes = [
+            models.Index(fields=['appointment', 'id']),
+        ]
+
+    def __str__(self):
+        return f"Msg({self.appointment_id}) by {self.sender.username}"
+
+
+class DocumentRequest(models.Model):
+    class Status(models.TextChoices):
+        UNDER_REVIEW = 'UNDER_REVIEW', 'Under Review'
+        SIGNED = 'SIGNED', 'Signed / Ready'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='document_requests',
+        limit_choices_to={'role': User.Role.STUDENT},
+    )
+    signatory = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='signatory_document_requests',
+        limit_choices_to={'role': User.Role.PROFESSOR},
+    )
+    document_type = models.CharField(max_length=120)
+    custom_title = models.CharField(max_length=200, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.UNDER_REVIEW,
+    )
+    signed_file = models.FileField(upload_to='signed_documents/', null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    @property
+    def tracking_code(self):
+        return f"DOC-{self.id:05d}"
+
+    @property
+    def document_title(self):
+        if self.document_type == 'Other' and self.custom_title.strip():
+            return self.custom_title.strip()
+        return self.document_type
+
+    @property
+    def signatory_name(self):
+        return f"Prof. {self.signatory.display_identity}"
+
+    def __str__(self):
+        return f"{self.tracking_code} | {self.document_title} ({self.student.display_identity})"

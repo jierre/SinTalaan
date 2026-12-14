@@ -1,0 +1,256 @@
+{% extends 'sinta/base_professor.html' %}
+{% load static %}
+
+{% block title %}Student Messages &mdash; SINTALAAN by PUP{% endblock %}
+{% block topbar_eyebrow %}STUDENT MESSAGES{% endblock %}
+{% block topbar_title %}Advising Threads &amp; Files{% endblock %}
+{% block main_class %} portal-main--locked{% endblock %}
+
+{% block content %}
+<div class="cc-shell-inner">
+  <div class="cc-grid">
+    <!-- Left Card: Student Threads -->
+    <aside class="cc-threads-card" aria-label="Student Threads">
+      <div class="cc-threads-head">
+        <h1 class="cc-threads-title">Student Threads</h1>
+        <span class="cc-threads-count" id="pmThreadCounter" data-thread-counter>{{ filtered_count }}/{{ total_count }}</span>
+      </div>
+
+      <div class="cc-search-wrap">
+        <svg class="cc-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="pmThreadSearch" data-thread-search class="cc-search-input" placeholder="Search student, ref ID, topic..." aria-label="Search student threads" autocomplete="off">
+      </div>
+
+      <div class="cc-threads-list" id="pmThreadsList">
+        {% for thread in threads %}
+          <a href="{% url 'professor_messages' %}?thread={{ thread.ref_code }}"
+             class="cc-thread-card{% if active_thread and active_thread.id == thread.id %} is-active{% endif %}"
+             data-search="{{ thread.ref_code }} {{ thread.student_name }} {{ thread.student_section }} {{ thread.topic }}">
+            <div class="cc-thread-top">
+              <span class="cc-thread-ref">{{ thread.ref_code }}{% if thread.unread_count %}<span class="cc-unread-badge" aria-label="{{ thread.unread_count }} unread">{{ thread.unread_count }}</span>{% endif %}</span>
+              <span class="ma-status-pill ma-status-pill--{{ thread.chat_status_kind }}">
+                {% if thread.chat_status_kind == 'confirmed' %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                  </svg>
+                {% else %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                {% endif %}
+                <span>{{ thread.chat_status }}</span>
+              </span>
+            </div>
+            <div class="cc-thread-advisor">{{ thread.student_name }}</div>
+            <div class="cc-thread-topic">{% if thread.student_section %}{{ thread.student_section }} &bull; {% endif %}{{ thread.topic }}</div>
+            <div class="cc-thread-date">{{ thread.date|date:"M d, Y" }}</div>
+          </a>
+        {% empty %}
+          <div class="cc-empty-dashed">
+            <p class="cc-empty-copy">No student consultation threads yet.</p>
+          </div>
+        {% endfor %}
+
+        <div id="pmThreadsEmptyFilter" class="cc-empty-dashed" hidden>
+          <p class="cc-empty-copy">No matching threads found.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Card: Active Student Thread & Composer -->
+    <section class="cc-chat-card" aria-label="Active Student Thread">
+      {% if active_thread %}
+        <div class="cc-chat-header">
+          <div class="cc-chat-header-info">
+            <div class="cc-chat-meta">{{ active_thread.ref_code }} &bull; {{ active_thread.date|date:"D, M d, Y"|upper }} &bull; {{ active_thread.start_time|time:"h:i A" }} &ndash; {{ active_thread.end_time|time:"h:i A" }}</div>
+            <h2 class="cc-chat-advisor">{{ active_thread.student_name }}</h2>
+            <div class="cc-chat-topic">{% if active_thread.student_section %}{{ active_thread.student_section }} &bull; {% endif %}{{ active_thread.topic }}</div>
+          </div>
+
+          <div class="cc-chat-header-actions">
+            <div class="cc-chat-search-wrap">
+              <svg class="cc-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="pmMessageSearch" data-chat-search class="cc-chat-search-input" placeholder="Search in chat..." aria-label="Search messages in current thread" autocomplete="off">
+            </div>
+            <button type="button" class="cc-slip-btn" id="pmOpenSlipBtn">View Slip</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Message Stream -->
+        <div class="cc-stream"
+             id="message-stream"
+             data-chat-stream
+             data-poll-url="{% url 'chat_poll_messages' active_thread.ref_code %}"
+             data-send-url="{% url 'chat_send_message' active_thread.ref_code %}"
+             data-last-id="{{ last_message_id|default:0 }}"
+             aria-live="polite">
+          {% for msg in chat_messages %}
+            <div class="cc-msg-row {% if msg.is_mine %}is-outgoing{% else %}is-incoming{% endif %}" data-msg-id="{{ msg.id }}" data-msg-text="{{ msg.body }} {{ msg.attachment_name }}">
+              <div class="cc-bubble">
+                {% if not msg.is_mine and msg.sender_name %}
+                  <div class="cc-bubble-sender">{{ msg.sender_name }}</div>
+                {% endif %}
+                {% if msg.body %}
+                  <div class="cc-bubble-body">{{ msg.body }}</div>
+                {% endif %}
+                {% if msg.attachment_name %}
+                  <a href="{{ msg.attachment_url }}" class="cc-attachment-card">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span class="cc-attachment-name">{{ msg.attachment_name }}</span>
+                  </a>
+                {% endif %}
+                <div class="cc-bubble-time">{{ msg.timestamp }}</div>
+              </div>
+            </div>
+          {% empty %}
+            <div class="cc-stream-empty" id="pmStreamEmpty" data-chat-empty>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <p>No messages in this thread yet.</p>
+            </div>
+          {% endfor %}
+        </div>
+
+        <!-- Composer Footer -->
+        <form method="POST"
+              action="{% url 'professor_messages_thread' active_thread.id %}"
+              enctype="multipart/form-data"
+              class="cc-composer"
+              id="pmComposerForm"
+              data-chat-composer>
+          {% csrf_token %}
+          <div class="cc-composer-error" data-chat-error hidden></div>
+          <div class="cc-quick-chips" aria-label="Professor quick message templates">
+            <button type="button" class="cc-quick-chip" data-insert-text="Confirmed - bring all group members">Confirmed &mdash; bring all group members</button>
+            <button type="button" class="cc-quick-chip" data-insert-text="Signed endorsement attached for pickup">Signed endorsement attached for pickup</button>
+            <button type="button" class="cc-quick-chip" data-insert-text="Please upload your latest draft PDF">Please upload your latest draft PDF</button>
+          </div>
+
+          <div class="cc-selected-file-row" id="pmFilePreviewRow" data-chat-file-preview hidden>
+            <span class="cc-selected-file-pill">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+              <span id="pmFileNameText" data-chat-file-name></span>
+              <button type="button" id="pmClearFileBtn" data-chat-file-clear class="cc-file-remove" aria-label="Remove attached file">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </span>
+          </div>
+
+          <div class="cc-composer-row">
+            <input type="file" name="attachment" id="pmFileInput" data-chat-file accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" hidden>
+            <button type="button" class="cc-attach-btn" id="pmAttachBtn" data-chat-attach>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+              </svg>
+              <span>Attach File</span>
+            </button>
+
+            <input type="text" name="body" id="pmMessageInput" data-chat-input class="cc-message-input" placeholder="Write a message to student..." aria-label="Write a message to student" autocomplete="off">
+
+            <button type="submit" class="cc-send-btn" id="pmSendBtn" data-chat-send>
+              <span>Send</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </div>
+        </form>
+      {% else %}
+        <div class="cc-stream cc-stream--empty-only">
+          <div class="cc-stream-empty">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <p>Select a student thread to review messages and files.</p>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{% if active_thread %}
+<!-- View Slip Modal -->
+<div id="pmSlipModal" class="ma-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pmSlipHeading" hidden>
+  <div class="ma-modal-card">
+    <div class="ma-modal-head">
+      <div>
+        <div class="dr-eyebrow">CONSULTATION REFERENCE SLIP</div>
+        <h2 id="pmSlipHeading" class="ma-modal-title">{{ active_thread.ref_code }}</h2>
+      </div>
+      <button type="button" class="ma-modal-close" id="pmCloseSlipBtn" aria-label="Close modal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="ma-slip-grid">
+      <div class="ma-slip-row"><span>Status</span><strong>{{ active_thread.chat_status }}</strong></div>
+      <div class="ma-slip-row"><span>Topic</span><strong>{{ active_thread.topic }}</strong></div>
+      <div class="ma-slip-row"><span>Student</span><strong>{{ active_thread.student_name }}{% if active_thread.student_section %} ({{ active_thread.student_section }}){% endif %}</strong></div>
+      <div class="ma-slip-row"><span>Schedule</span><strong>{{ active_thread.date|date:"D, M d, Y" }} &bull; {{ active_thread.start_time|time:"h:i A" }} &ndash; {{ active_thread.end_time|time:"h:i A" }}</strong></div>
+      <div class="ma-slip-row"><span>Location &amp; Mode</span><strong>{{ active_thread.meeting_location }} ({{ active_thread.modality }})</strong></div>
+      <div class="ma-slip-row"><span>Roster</span><strong>{{ active_thread.roster_items|join:", " }}</strong></div>
+    </div>
+    <div class="ma-modal-actions">
+      <a href="{% url 'appointment_detail' active_thread.id %}" class="ma-outline-btn">Full Record</a>
+      <button type="button" class="ma-primary-btn" id="pmPrintSlipBtn">Print Slip</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    /* View Slip Modal */
+    var openSlipBtn = document.getElementById('pmOpenSlipBtn');
+    var closeSlipBtn = document.getElementById('pmCloseSlipBtn');
+    var printSlipBtn = document.getElementById('pmPrintSlipBtn');
+    var slipModal = document.getElementById('pmSlipModal');
+
+    if (openSlipBtn && slipModal) {
+      openSlipBtn.addEventListener('click', function () { slipModal.hidden = false; });
+    }
+    if (closeSlipBtn && slipModal) {
+      closeSlipBtn.addEventListener('click', function () { slipModal.hidden = true; });
+    }
+    if (slipModal) {
+      slipModal.addEventListener('click', function (e) {
+        if (e.target === slipModal) slipModal.hidden = true;
+      });
+    }
+    if (printSlipBtn) {
+      printSlipBtn.addEventListener('click', function () { window.print(); });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && slipModal) {
+        slipModal.hidden = true;
+      }
+    });
+  })();
+</script>
+<script src="{% static 'sinta/js/chat.js' %}"></script>
+{% endblock %}

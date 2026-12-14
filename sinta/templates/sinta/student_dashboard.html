@@ -1,390 +1,613 @@
-{% extends 'sinta/base.html' %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard — SINTALAAN by PUP</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+</head>
+<body class="sd-body">
 
-{% block title %}My Appointments - SinTalaan{% endblock %}
+  <div class="sd-shell">
+    <!-- Mobile Top Header (<= 900px) -->
+    <header class="sd-mobile-header" aria-label="Mobile Navigation">
+      <a href="{% url 'home' %}" class="sd-mobile-brand">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+        <span class="sd-mobile-brand-name">SINTALAAN</span>
+      </a>
+      <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="studentSidebar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </header>
 
-{% block content %}
-<!-- Page Header -->
-<div class="page-header">
-  <div class="page-header-left">
-    <div class="eyebrow">STUDENT PORTAL</div>
-    <div class="header-accent-rule" aria-hidden="true"></div>
-    <h1 class="page-header-title">My Appointments</h1>
-    <p class="page-header-subtitle">Track your consultation requests and confirmed sessions.</p>
-  </div>
-  <div class="page-header-actions">
-    <a href="{% url 'student_book' %}" class="btn btn-primary">+ Book Consultation</a>
-  </div>
-</div>
+    <div class="sd-backdrop" id="sdBackdrop" aria-hidden="true"></div>
 
-<div class="portal-layout-2col">
-  <!-- Left Main Column -->
-  <div class="portal-main-col">
-    <!-- Upcoming Consultations (.surface-flat, padding: 20px) -->
-    <section class="surface-flat" style="padding: 20px;">
-      <div class="card-header-clean" style="display: flex; align-items: center; justify-content: space-between;">
-        <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0;">Upcoming Consultations</h2>
-        <span class="count-pill count-pill-maroon">{{ active_appointments|length }}</span>
+    <!-- Left Deep Maroon Sidebar -->
+    <aside class="sd-sidebar" id="studentSidebar" aria-label="Student Portal Navigation">
+      <div class="sd-sidebar-top">
+        <div class="sd-brand-row">
+          <a href="{% url 'home' %}" class="sd-brand">
+            <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="sd-brand-seal">
+            <span class="sd-brand-text">
+              <span class="sd-brand-name">SINTALAAN</span>
+              <span class="sd-brand-sub">PUP Advising Hub</span>
+            </span>
+          </a>
+          <button type="button" class="sd-sidebar-close" id="sdSidebarClose" aria-label="Close navigation menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="sd-role-row">
+          <span class="sd-role-label">ROLE</span>
+          <span class="sd-role-badge">STUDENT</span>
+        </div>
+
+        <nav class="sd-nav" aria-label="Portal Sections">
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">SCHEDULING</div>
+            <a href="{% url 'student_dashboard' %}" class="sd-nav-link is-active" aria-current="page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+              </svg>
+              <span>Dashboard</span>
+            </a>
+            <a href="{% url 'student_book' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Book Consultation</span>
+            </a>
+            <a href="{% url 'my_appointments' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+              <span>My Appointments</span>
+            </a>
+          </div>
+
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">ADVISING</div>
+            <a href="{% url 'consultation_chat' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>Consultation Chat</span>
+            </a>
+            <a href="{% url 'document_requests' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Document Requests</span>
+            </a>
+          </div>
+
+          <div class="sd-nav-group">
+            <div class="sd-nav-group-label">PORTAL</div>
+            <a href="{% url 'home' %}#about" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>About Sintalaan</span>
+            </a>
+            <a href="{% url 'help_center' %}" class="sd-nav-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Help Center</span>
+            </a>
+          </div>
+        </nav>
       </div>
 
-      {% if active_appointments %}
-        <div class="hairline-list">
-          {% for appt in active_appointments %}
-          <div class="hairline-row status-accent-{% if appt.live_session_state == 'Ongoing' or appt.status == 'APPROVED' %}approved{% elif appt.status == 'PENDING' or appt.status == 'SUGGESTED' %}pending{% else %}finished{% endif %}" data-href="{% url 'appointment_detail' appt.id %}">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
-              <div>
-                <span class="fw-semibold" style="font-size: 0.9rem; color: var(--text-primary);">Prof. {{ appt.professor.display_identity }}</span>
-                {% if appt.professor.department %}
-                  <span class="muted" style="font-size: 0.78rem; margin-left: 6px;">&bull; {{ appt.professor.department.name }}</span>
-                {% endif %}
+      <div class="sd-account-footer">
+        <div class="sd-account-row" title="{{ request.user.display_identity }}">
+          <span class="sd-avatar" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span>
+          <div class="sd-account-meta">
+            <div class="sd-account-name">{{ request.user.last_name|default:request.user.username }}</div>
+            <div class="sd-account-sub">{{ request.user.section|default:"BSCS 1-1" }}{% if request.user.university_id %} &bull; {{ request.user.university_id }}{% endif %}</div>
+          </div>
+        </div>
+        <div class="sd-account-actions">
+          <a href="{% url 'forgot_password' %}" class="sd-footer-btn">Password</a>
+          <a href="{% url 'logout' %}" class="sd-footer-btn">Sign Out</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="sd-workspace">
+      <!-- Editorial Maroon Top Bar -->
+      <header class="sd-topbar">
+        <div class="sd-topbar-brand">
+          <span class="sd-topbar-eyebrow">STUDENT PORTAL // AY 2026&ndash;2027</span>
+          <span class="sd-topbar-title">Student Dashboard</span>
+        </div>
+        <div class="sd-topbar-right">
+          <button type="button" class="sd-theme-btn" id="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
+            <svg class="sd-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="sd-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="4"></line>
+              <line x1="12" y1="20" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+              <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4" y2="12"></line>
+              <line x1="20" y1="12" x2="22" y2="12"></line>
+              <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+              <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+            </svg>
+          </button>
+          <div class="sd-notify-wrap">
+            <button type="button" class="sd-bell-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              {% if pending_count > 0 %}
+                <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
+              {% endif %}
+            </button>
+            <div id="sdNotifyPanel" class="sd-notify-panel" hidden>
+              <div class="sd-notify-title">Notifications</div>
+              {% if pending_count > 0 %}
+                <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
+              {% elif next_confirmed %}
+                <p class="sd-notify-copy">Confirmed session with Prof. {{ next_confirmed.professor.display_identity }} on {{ next_confirmed.date|date:"M d, Y" }}.</p>
+              {% else %}
+                <p class="sd-notify-copy">No new advising alerts right now.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="notification-stack" aria-live="polite">
+          {% for message in messages %}
+            <div class="notification-banner" data-level="{{ message.tags }}">
+              <div class="notification-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
               </div>
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <span class="tabular-nums fw-semibold schedule-timestamp" style="color: var(--text-secondary);">
-                  {{ appt.date|date:"M d, Y" }} &middot; {{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}
+              <p class="notification-text">{{ message }}</p>
+              <button type="button" class="notification-dismiss">Dismiss</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main class="sd-main">
+        <div class="sd-dashboard-inner">
+          <!-- Maroon Welcome Hero Banner -->
+          <section class="sd-hero-banner" aria-label="Welcome">
+            <div class="sd-hero-copy">
+              <div class="sd-hero-eyebrow">YOUR CAMPUS, CONNECTED</div>
+              <h1 class="sd-hero-title">Welcome, {{ request.user.last_name|default:request.user.first_name|default:request.user.username }}.</h1>
+              <p class="sd-hero-subtitle">Make time for your next academic consultation.</p>
+            </div>
+            <a href="{% url 'student_book' %}" class="sd-hero-cta">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>Book consultation</span>
+            </a>
+          </section>
+
+          <!-- Three Separate Elevated Metric Cards -->
+          <section class="sd-metrics-grid" aria-label="Consultation Summary">
+            <div class="sd-metric-card">
+              <div class="sd-metric-top">
+                <span class="sd-metric-icon sd-metric-icon--maroon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <polyline points="9 15 11 17 15 13"></polyline>
+                  </svg>
                 </span>
-                <div class="status-stack" style="display: inline-flex; align-items: center; gap: 4px;">
-                  <span class="badge badge-{{ appt.status }}">{{ appt.get_status_display }}</span>
-                  {% if appt.live_session_state == 'Ongoing' %}
-                    <span class="status-pill status-ongoing"><span class="status-dot"></span> Ongoing</span>
-                  {% elif appt.live_session_state == 'Finished' %}
-                    <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
+                <span class="sd-metric-label">Upcoming consultations</span>
+              </div>
+              <div class="sd-metric-value">{{ upcoming_count|default:0|stringformat:"02d" }}</div>
+              <div class="sd-metric-caption">Confirmed and awaiting a reply</div>
+            </div>
+
+            <div class="sd-metric-card">
+              <div class="sd-metric-top">
+                <span class="sd-metric-icon sd-metric-icon--gold" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                </span>
+                <span class="sd-metric-label">Pending requests</span>
+              </div>
+              <div class="sd-metric-value">{{ pending_count|default:0|stringformat:"02d" }}</div>
+              <div class="sd-metric-caption">Waiting for a faculty response</div>
+            </div>
+
+            <div class="sd-metric-card">
+              <div class="sd-metric-top">
+                <span class="sd-metric-icon sd-metric-icon--maroon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                  </svg>
+                </span>
+                <span class="sd-metric-label">Ready documents</span>
+              </div>
+              <div class="sd-metric-value">{{ ready_docs_count|default:0|stringformat:"02d" }}</div>
+              <div class="sd-metric-caption">Available to collect or review</div>
+            </div>
+          </section>
+
+          <!-- Two-Column Layout -->
+          <div class="sd-content-grid">
+            <div class="sd-left-col">
+              <!-- Left Card: Your active schedule -->
+              <section id="active-schedule" class="sd-card sd-schedule-card" aria-labelledby="activeScheduleTitle">
+                <div class="sd-card-head">
+                  <div>
+                    <h2 id="activeScheduleTitle" class="sd-card-title">Your active schedule</h2>
+                    <p class="sd-card-sub">Appointments and requests in one place</p>
+                  </div>
+                  <a href="#history" class="sd-card-link">View all</a>
+                </div>
+
+                {% if active_appointments %}
+                  <div class="sd-schedule-list">
+                    {% for appt in active_appointments %}
+                      <article class="sd-appt-row" data-href="{% url 'appointment_detail' appt.id %}">
+                        <div class="sd-appt-meta">
+                          <span class="sd-appt-datetime">{{ appt.date|date:"D, M d, Y"|upper }} &bull; {{ appt.start_time|time:"g:i A" }} &ndash; {{ appt.end_time|time:"g:i A" }}</span>
+                          {% if appt.status == 'APPROVED' %}
+                            <span class="sd-status-pill sd-status-pill--confirmed">{% if appt.live_session_state == 'Ongoing' %}Ongoing{% else %}Confirmed{% endif %}</span>
+                          {% elif appt.status == 'SUGGESTED' %}
+                            <span class="sd-status-pill sd-status-pill--pending">Suggested</span>
+                          {% else %}
+                            <span class="sd-status-pill sd-status-pill--pending">{{ appt.get_status_display }}</span>
+                          {% endif %}
+                        </div>
+
+                        <div class="sd-appt-advisor">Prof. {{ appt.professor.display_identity }}</div>
+                        <div class="sd-appt-topic">
+                          {% if appt.professor.department %}{{ appt.professor.department.name }} Advising &middot; {% endif %}{{ appt.request_type }}
+                        </div>
+
+                        <div class="sd-appt-actions">
+                          <a href="{% url 'appointment_detail' appt.id %}" class="sd-outline-btn">Open consultation &amp; chat</a>
+                          <a href="{% url 'appointment_detail' appt.id %}#details" class="sd-outline-btn">View appointment</a>
+                        </div>
+
+                        <div class="sd-appt-footer">
+                          {% with loc_lower=appt.display_location|lower %}
+                            <span class="sd-modality-pill">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <circle cx="12" cy="10" r="3"></circle>
+                              </svg>
+                              <span>{% if 'online' in loc_lower or 'zoom' in loc_lower or 'teams' in loc_lower or 'meet' in loc_lower or 'virtual' in loc_lower %}Online{% else %}In-Person{% endif %}</span>
+                            </span>
+                          {% endwith %}
+                          <span class="sd-appt-location">{% if appt.meeting_location %}{{ appt.meeting_location }}{% elif appt.display_location %}{{ appt.display_location }}{% else %}Venue to be announced{% endif %}</span>
+                        </div>
+                      </article>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <div class="sd-empty-box">
+                    <p class="sd-empty-text">No active consultations scheduled.</p>
+                    <a href="{% url 'student_book' %}" class="sd-card-link">Book a slot</a>
+                  </div>
+                {% endif %}
+              </section>
+
+              <!-- Compact Consultation History -->
+              <section id="history" class="sd-card sd-history-card" aria-labelledby="historyTitle">
+                <div class="sd-card-head sd-history-head">
+                  <div class="sd-history-title-wrap">
+                    <h2 id="historyTitle" class="sd-card-title">Consultation History</h2>
+                    <span class="sd-history-count">{{ history_appointments|length }}</span>
+                  </div>
+                  {% if history_appointments %}
+                    <div class="sd-history-filters" role="tablist" aria-label="Filter consultation history">
+                      <button type="button" class="sd-filter-btn is-active" data-filter="all" role="tab" aria-selected="true">All</button>
+                      <button type="button" class="sd-filter-btn" data-filter="finished" role="tab" aria-selected="false">Finished</button>
+                      <button type="button" class="sd-filter-btn" data-filter="cancelled" role="tab" aria-selected="false">Cancelled</button>
+                      <button type="button" class="sd-filter-btn" data-filter="declined" role="tab" aria-selected="false">Declined</button>
+                    </div>
                   {% endif %}
                 </div>
-              </div>
-            </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px;">
-              <div style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px;">
-                {% if appt.location %}
-                  <span class="location-tag-soft">
-                    <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                    {{ appt.location }}
-                  </span>
-                {% elif appt.slot and appt.slot.location %}
-                  <span class="location-tag-soft">
-                    <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                    {{ appt.slot.location }}
-                  </span>
+                {% if history_appointments %}
+                  <div class="sd-history-list" id="sdHistoryList">
+                    {% for appt in history_appointments|slice:":3" %}
+                      <div class="sd-history-row" data-href="{% url 'appointment_detail' appt.id %}" data-status="{% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}finished{% elif appt.status == 'CANCELLED' %}cancelled{% elif appt.status == 'DECLINED' %}declined{% else %}{{ appt.status|lower }}{% endif %}">
+                        <div class="sd-history-left">
+                          <div class="sd-history-advisor">Prof. {{ appt.professor.display_identity }}</div>
+                          <div class="sd-history-date">{{ appt.date|date:"M d, Y" }} &bull; {{ appt.start_time|time:"g:i A" }} &ndash; {{ appt.end_time|time:"g:i A" }}</div>
+                        </div>
+                        <div class="sd-history-right">
+                          {% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}
+                            <span class="sd-status-pill sd-status-pill--muted">Finished</span>
+                          {% else %}
+                            <span class="sd-status-pill sd-status-pill--muted">{{ appt.get_status_display }}</span>
+                          {% endif %}
+                          <a href="{% url 'appointment_detail' appt.id %}" class="sd-row-action">
+                            <span>Details</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                          </a>
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                  <p id="sdHistoryEmptyFilter" class="sd-empty-text" hidden>No consultation records match the selected filter.</p>
                 {% else %}
-                  <span class="muted" style="font-size: 0.78rem;">Location pending</span>
+                  <p class="sd-empty-text">No past consultation history recorded.</p>
                 {% endif %}
-              </div>
-
-              <div style="display: inline-flex; align-items: center; gap: 8px; margin-left: auto;">
-                {% if appt.status == 'SUGGESTED' %}
-                  <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'accept' %}" style="margin: 0; display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-approve">Accept</button>
-                  </form>
-                  <form method="POST" action="{% url 'respond_to_suggestion' appt.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');" style="margin: 0; display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-danger-subtle">Decline</button>
-                  </form>
-                {% elif appt.status == 'PENDING' or appt.status == 'APPROVED' %}
-                  <form method="POST" action="{% url 'cancel_appointment' appt.id %}" onsubmit="return confirm('Are you sure you want to cancel this consultation?');" style="margin: 0; display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-danger-subtle">Cancel</button>
-                  </form>
-                {% endif %}
-                <a href="{% url 'appointment_detail' appt.id %}" class="btn btn-sm btn-secondary">Details</a>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p class="muted" style="margin: 0; padding: 8px 0; font-size: 0.8125rem;">You have no active or upcoming consultations scheduled.</p>
-      {% endif %}
-    </section>
-
-    <!-- Past Consultations (margin-top: 20px, .surface-flat, padding: 20px) -->
-    <section class="surface-flat" style="margin-top: 20px; padding: 20px;">
-      <div class="card-header-clean" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <h2 style="font-size: 1rem; font-weight: 600; color: var(--maroon-dark); margin: 0;">Consultation History</h2>
-          <span class="count-pill count-pill-muted">{{ history_appointments|length }}</span>
-        </div>
-
-        {% if history_appointments %}
-        <nav class="filter-tabs-underline" role="tablist" aria-label="Filter consultation history">
-          <button type="button" class="filter-tab-underline active" data-filter="all" role="tab" aria-selected="true">All</button>
-          <button type="button" class="filter-tab-underline" data-filter="finished" role="tab" aria-selected="false">Finished</button>
-          <button type="button" class="filter-tab-underline" data-filter="cancelled" role="tab" aria-selected="false">Cancelled</button>
-          <button type="button" class="filter-tab-underline" data-filter="declined" role="tab" aria-selected="false">Declined</button>
-        </nav>
-        {% endif %}
-      </div>
-
-      {% if history_appointments %}
-        <div class="hairline-list history-list-container">
-          {% for appt in history_appointments %}
-          <div class="hairline-row history-row status-accent-{% if appt.live_session_state == 'Finished' or appt.status == 'CANCELLED' or appt.status == 'DECLINED' %}finished{% elif appt.live_session_state == 'Ongoing' or appt.status == 'APPROVED' %}approved{% else %}pending{% endif %}" data-href="{% url 'appointment_detail' appt.id %}" data-status="{% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}finished{% elif appt.status == 'CANCELLED' %}cancelled{% elif appt.status == 'DECLINED' %}declined{% else %}{{ appt.status|lower }}{% endif %}" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <div style="display: flex; flex-direction: column; gap: 2px;">
-              <span class="fw-semibold" style="font-size: 0.875rem; color: var(--text-primary);">Prof. {{ appt.professor.display_identity }}</span>
-              <span class="tabular-nums schedule-timestamp" style="color: var(--text-secondary);">
-                {{ appt.date|date:"M d, Y" }} &middot; {{ appt.start_time|time:"g:i A" }} – {{ appt.end_time|time:"g:i A" }}
-              </span>
+              </section>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              {% if appt.location %}
-                <span class="location-tag-soft">
-                  <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                  {{ appt.location }}
-                </span>
-              {% elif appt.slot and appt.slot.location %}
-                <span class="location-tag-soft">
-                  <svg class="icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                  {{ appt.slot.location }}
-                </span>
+            <!-- Right Card: UP NEXT -->
+            <aside class="sd-card sd-upnext-card" aria-labelledby="upNextTitle">
+              <div id="upNextTitle" class="sd-upnext-eyebrow">UP NEXT</div>
+              {% if next_appointment %}
+                <h2 class="sd-upnext-title">
+                  {% if next_appointment.professor.department %}{{ next_appointment.professor.department.name }} Advising{% else %}{{ next_appointment.request_type }}{% endif %}
+                </h2>
+                <p class="sd-upnext-advisor">Prof. {{ next_appointment.professor.display_identity }}</p>
+                <p class="sd-upnext-datetime">
+                  {{ next_appointment.date|date:"D, M d, Y" }} &middot; {{ next_appointment.start_time|time:"g:i A" }} &ndash; {{ next_appointment.end_time|time:"g:i A" }}
+                </p>
+
+                <div class="sd-upnext-pills">
+                  {% if next_appointment.status == 'APPROVED' %}
+                    <span class="sd-status-pill sd-status-pill--confirmed">{% if next_appointment.live_session_state == 'Ongoing' %}Ongoing{% else %}Confirmed{% endif %}</span>
+                  {% elif next_appointment.status == 'SUGGESTED' %}
+                    <span class="sd-status-pill sd-status-pill--pending">Suggested</span>
+                  {% else %}
+                    <span class="sd-status-pill sd-status-pill--pending">{{ next_appointment.get_status_display }}</span>
+                  {% endif %}
+
+                  {% with loc_lower=next_appointment.display_location|lower %}
+                    {% if 'online' in loc_lower or 'zoom' in loc_lower or 'teams' in loc_lower or 'meet' in loc_lower or 'virtual' in loc_lower %}
+                      <span class="sd-modality-pill">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                        </svg>
+                        <span>Online</span>
+                      </span>
+                    {% else %}
+                      <span class="sd-modality-pill">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                          <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <span>In-Person</span>
+                      </span>
+                    {% endif %}
+                  {% endwith %}
+                </div>
+
+                <a href="{% url 'appointment_detail' next_appointment.id %}" class="sd-upnext-cta">Open consultation</a>
               {% else %}
-                <span class="muted" style="font-size: 0.78rem;">—</span>
+                <h2 class="sd-upnext-title">No upcoming session</h2>
+                <p class="sd-upnext-advisor">Select a faculty advisor and reserve an open 30-minute window.</p>
+                <a href="{% url 'student_book' %}" class="sd-upnext-cta">Book consultation</a>
               {% endif %}
 
-              {% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}
-                <span class="status-pill status-finished"><span class="status-dot"></span> Finished</span>
-              {% elif appt.status == 'CANCELLED' %}
-                <span class="status-pill status-cancelled"><span class="status-dot"></span> Cancelled</span>
-              {% elif appt.status == 'DECLINED' %}
-                <span class="status-pill status-declined"><span class="status-dot"></span> Declined</span>
-              {% else %}
-                <span class="status-pill status-finished"><span class="status-dot"></span> {{ appt.get_status_display }}</span>
-              {% endif %}
+              <div class="sd-upnext-divider"></div>
 
-              <a href="{% url 'appointment_detail' appt.id %}" class="btn btn-sm btn-secondary">Details</a>
-            </div>
+              <div class="sd-prep-block">
+                <h3 class="sd-prep-title">Prepare before you meet</h3>
+                <ol class="sd-prep-list">
+                  <li>Review your consultation purpose.</li>
+                  <li>Attach relevant questions or drafts.</li>
+                  <li>Check your time and meeting details.</li>
+                </ol>
+              </div>
+
+              <div class="sd-upnext-bottom">
+                <a href="{% url 'document_requests' %}" class="sd-docs-badge">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                  </svg>
+                  <span>{{ ready_docs_count|default:0 }} documents ready</span>
+                </a>
+              </div>
+            </aside>
           </div>
-          {% endfor %}
         </div>
-        <p id="historyEmptyFilterMsg" class="muted" style="display: none; padding: 1.25rem 0; text-align: center; font-size: 0.8125rem;">No consultation records match the selected status filter.</p>
-        <div id="historySeeMoreWrap" style="text-align: center; padding-top: 14px; border-top: 1px solid #F1F1ED; margin-top: 10px; display: none;">
-          <button type="button" id="historySeeMoreBtn" class="btn btn-sm btn-secondary" style="font-size: 0.8125rem; font-weight: 500;">See more &darr;</button>
-        </div>
-      {% else %}
-        <p class="muted" style="margin: 0; padding: 8px 0; font-size: 0.8125rem;">No past consultation history recorded.</p>
-      {% endif %}
-    </section>
+
+        <!-- Compact Portal Footer -->
+        <footer class="sd-footer">
+          <span>Sintalaan &bull; Polytechnic University of the Philippines, Sta. Mesa</span>
+          <div class="sd-footer-links">
+            <a href="{% url 'home' %}#about">About</a>
+            <a href="{% url 'help_center' %}">Help Center</a>
+            <span>AY 2026&ndash;2027</span>
+          </div>
+        </footer>
+      </main>
+    </div>
   </div>
 
-  <!-- Right Side Rail (310px) -->
-  <aside class="portal-side-rail">
-    <!-- Compact Vanilla-JS Mini Month Calendar (.surface-flat, padding: 16px) -->
-    <div class="surface-flat mini-cal-card" id="studentMiniCalendar" data-active-dates="{{ active_dates_json }}">
-      <div class="mini-cal-header">
-        <span class="mini-cal-title tabular-nums"></span>
-        <div style="display: inline-flex; gap: 4px;">
-          <button type="button" class="btn-mini-cal-nav btn-mini-cal-prev" aria-label="Previous month">&lt;</button>
-          <button type="button" class="btn-mini-cal-nav btn-mini-cal-next" aria-label="Next month">&gt;</button>
-        </div>
-      </div>
-      <div class="mini-cal-weekdays">
-        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
-      </div>
-      <div class="mini-cal-days"></div>
-    </div>
-
-    <!-- Next Confirmed Session Card (.surface-tint, padding: 18px) -->
-    <div class="surface-tint" style="padding: 18px;">
-      <div class="card-header-clean">
-        <h3 style="font-size: 0.8125rem; font-weight: 700; color: var(--maroon-dark); text-transform: uppercase; letter-spacing: 0.06em; margin: 0;">Next Confirmed Session</h3>
-      </div>
-
-      {% if next_confirmed %}
-        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
-          <div>
-            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Professor</span>
-            <div class="fw-semibold" style="font-size: 0.9375rem; color: var(--text-primary); margin-top: 2px;">Prof. {{ next_confirmed.professor.display_identity }}</div>
-          </div>
-          <div>
-            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Schedule</span>
-            <div class="tabular-nums fw-semibold schedule-timestamp" style="color: var(--text-primary); margin-top: 2px;">
-              {{ next_confirmed.date|date:"l, M d, Y" }}
-            </div>
-            <div class="tabular-nums schedule-timestamp" style="color: var(--text-secondary);">
-              {{ next_confirmed.start_time|time:"g:i A" }} – {{ next_confirmed.end_time|time:"g:i A" }}
-            </div>
-          </div>
-          <div>
-            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.05em;">Location</span>
-            <div style="font-size: 0.8125rem; color: var(--text-primary); margin-top: 2px;">
-              {% if next_confirmed.location %}
-                <span class="location-tag-soft">{{ next_confirmed.location }}</span>
-              {% elif next_confirmed.slot and next_confirmed.slot.location %}
-                <span class="location-tag-soft">{{ next_confirmed.slot.location }}</span>
-              {% else %}
-                <span class="muted">Location pending</span>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-        <a href="{% url 'appointment_detail' next_confirmed.id %}" class="btn btn-secondary btn-block" style="font-size: 0.8125rem; justify-content: center;">View Details</a>
-      {% else %}
-        <div style="text-align: center; padding: 14px 6px;">
-          <p class="muted" style="font-size: 0.8125rem; margin-bottom: 12px; line-height: 1.45;">No confirmed sessions scheduled yet. Book an open consultation window with your professor.</p>
-          <a href="{% url 'student_book' %}" class="inline-browse-link">Browse faculty hours &rarr;</a>
-        </div>
-      {% endif %}
-    </div>
-  </aside>
-</div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-  function setupMiniCalendar(containerId) {
-    var container = document.getElementById(containerId);
-    if (!container) return;
-    var titleEl = container.querySelector('.mini-cal-title');
-    var daysEl = container.querySelector('.mini-cal-days');
-    var prevBtn = container.querySelector('.btn-mini-cal-prev');
-    var nextBtn = container.querySelector('.btn-mini-cal-next');
-
-    var activeDates = [];
-    try {
-      activeDates = JSON.parse(container.getAttribute('data-active-dates') || '[]');
-    } catch (e) {
-      activeDates = [];
-    }
-    var activeSet = new Set(activeDates);
-
-    var today = new Date();
-    var todayYear = today.getFullYear();
-    var todayMonth = today.getMonth();
-    var todayDay = today.getDate();
-    var todayKey = todayYear + '-' + String(todayMonth + 1).padStart(2, '0') + '-' + String(todayDay).padStart(2, '0');
-
-    var currentYear = todayYear;
-    var currentMonth = todayMonth;
-
-    var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-    function render() {
-      titleEl.textContent = monthNames[currentMonth] + ' ' + currentYear;
-      daysEl.innerHTML = '';
-
-      var firstDay = new Date(currentYear, currentMonth, 1).getDay();
-      var daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-      var daysInPrevMonth = new Date(currentYear, currentMonth, 0).getDate();
-
-      for (var i = firstDay - 1; i >= 0; i--) {
-        var cell = document.createElement('div');
-        cell.className = 'mini-cal-day-cell is-other-month';
-        cell.textContent = daysInPrevMonth - i;
-        daysEl.appendChild(cell);
-      }
-
-      for (var d = 1; d <= daysInMonth; d++) {
-        var cell = document.createElement('div');
-        cell.className = 'mini-cal-day-cell';
-        cell.textContent = d;
-
-        var dateKey = currentYear + '-' + String(currentMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        if (dateKey === todayKey) {
-          cell.classList.add('is-today');
-        }
-        if (activeSet.has(dateKey)) {
-          cell.classList.add('has-appointment');
-        }
-        daysEl.appendChild(cell);
-      }
-
-      var total = firstDay + daysInMonth;
-      var padding = total % 7 === 0 ? 0 : 7 - (total % 7);
-      for (var n = 1; n <= padding; n++) {
-        var cell = document.createElement('div');
-        cell.className = 'mini-cal-day-cell is-other-month';
-        cell.textContent = n;
-        daysEl.appendChild(cell);
-      }
-    }
-
-    prevBtn.addEventListener('click', function () {
-      currentMonth--;
-      if (currentMonth < 0) {
-        currentMonth = 11;
-        currentYear--;
-      }
-      render();
-    });
-
-    nextBtn.addEventListener('click', function () {
-      currentMonth++;
-      if (currentMonth > 11) {
-        currentMonth = 0;
-        currentYear++;
-      }
-      render();
-    });
-
-    render();
-  }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    setupMiniCalendar('studentMiniCalendar');
-
-    var filterTabs = document.querySelectorAll('.filter-tabs-underline .filter-tab-underline');
-    var historyRows = document.querySelectorAll('.history-list-container .history-row');
-    var emptyFilterMsg = document.getElementById('historyEmptyFilterMsg');
-    var seeMoreBtn = document.getElementById('historySeeMoreBtn');
-    var seeMoreWrap = document.getElementById('historySeeMoreWrap');
-
-    var currentFilter = 'all';
-    var isExpanded = false;
-
-    function updateHistoryVisibility() {
-      var matchingCount = 0;
-      historyRows.forEach(function (row) {
-        var rowStatus = row.getAttribute('data-status');
-        if (currentFilter === 'all' || rowStatus === currentFilter) {
-          matchingCount++;
-          if (isExpanded || matchingCount <= 3) {
-            row.style.display = '';
-          } else {
-            row.style.display = 'none';
-          }
-        } else {
-          row.style.display = 'none';
-        }
-      });
-
-      if (emptyFilterMsg) {
-        emptyFilterMsg.style.display = matchingCount === 0 ? '' : 'none';
-      }
-
-      if (seeMoreWrap && seeMoreBtn) {
-        if (matchingCount > 3) {
-          seeMoreWrap.style.display = 'block';
-          seeMoreBtn.innerHTML = isExpanded ? 'See less &uarr;' : 'See more &darr;';
-        } else {
-          seeMoreWrap.style.display = 'none';
-        }
-      }
-    }
-
-    if (seeMoreBtn) {
-      seeMoreBtn.addEventListener('click', function () {
-        isExpanded = !isExpanded;
-        updateHistoryVisibility();
-      });
-    }
-
-    if (filterTabs.length && historyRows.length) {
-      filterTabs.forEach(function (tab) {
-        tab.addEventListener('click', function () {
-          filterTabs.forEach(function (t) {
-            t.classList.remove('active');
-            t.setAttribute('aria-selected', 'false');
-          });
-          this.classList.add('active');
-          this.setAttribute('aria-selected', 'true');
-
-          currentFilter = this.getAttribute('data-filter') || 'all';
-          isExpanded = false;
-          updateHistoryVisibility();
+  <script>
+    (function () {
+      /* Theme Toggle */
+      var themeBtn = document.getElementById('theme-toggle-btn');
+      if (themeBtn) {
+        var syncThemeState = function (theme) {
+          themeBtn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        };
+        syncThemeState(document.documentElement.getAttribute('data-theme') || 'light');
+        themeBtn.addEventListener('click', function () {
+          var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          var nextTheme = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', nextTheme);
+          syncThemeState(nextTheme);
+          try {
+            localStorage.setItem('sinta-theme', nextTheme);
+          } catch (e) {}
         });
-      });
-    }
+      }
 
-    updateHistoryVisibility();
-  });
-</script>
-{% endblock %}
+      /* Mobile Sidebar Drawer */
+      var toggleBtn = document.getElementById('sdSidebarToggle');
+      var closeBtn = document.getElementById('sdSidebarClose');
+      var sidebar = document.getElementById('studentSidebar');
+      var backdrop = document.getElementById('sdBackdrop');
+
+      function openDrawer() {
+        if (!sidebar || !backdrop || !toggleBtn) return;
+        sidebar.classList.add('is-open');
+        backdrop.classList.add('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDrawer() {
+        if (!sidebar || !backdrop || !toggleBtn) return;
+        sidebar.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+      }
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
+          else openDrawer();
+        });
+      }
+      if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+      if (backdrop) backdrop.addEventListener('click', closeDrawer);
+
+      /* Notification Bell Popover */
+      var notifyBtn = document.getElementById('sdNotifyBtn');
+      var notifyPanel = document.getElementById('sdNotifyPanel');
+      if (notifyBtn && notifyPanel) {
+        notifyBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var willOpen = notifyPanel.hidden;
+          notifyPanel.hidden = !willOpen;
+          notifyBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (e) {
+          if (!notifyPanel.hidden && !notifyPanel.contains(e.target) && e.target !== notifyBtn) {
+            notifyPanel.hidden = true;
+            notifyBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
+          if (notifyPanel && !notifyPanel.hidden) {
+            notifyPanel.hidden = true;
+            if (notifyBtn) notifyBtn.setAttribute('aria-expanded', 'false');
+          }
+        }
+      });
+
+      /* Clickable Appointment Rows */
+      document.addEventListener('click', function (e) {
+        var row = e.target.closest('[data-href]');
+        if (!row || e.target.closest('a, button, form, input, details, summary')) return;
+        var href = row.getAttribute('data-href');
+        if (href) window.location.href = href;
+      });
+
+      /* History Filter Tabs */
+      var filterBtns = document.querySelectorAll('.sd-filter-btn');
+      var historyRows = document.querySelectorAll('.sd-history-row');
+      var emptyFilter = document.getElementById('sdHistoryEmptyFilter');
+
+      for (var i = 0; i < filterBtns.length; i++) {
+        filterBtns[i].addEventListener('click', function () {
+          for (var k = 0; k < filterBtns.length; k++) {
+            filterBtns[k].classList.remove('is-active');
+            filterBtns[k].setAttribute('aria-selected', 'false');
+          }
+          this.classList.add('is-active');
+          this.setAttribute('aria-selected', 'true');
+          var filter = this.getAttribute('data-filter') || 'all';
+          var visible = 0;
+          for (var j = 0; j < historyRows.length; j++) {
+            var rowStatus = historyRows[j].getAttribute('data-status');
+            var show = filter === 'all' || rowStatus === filter;
+            historyRows[j].hidden = !show;
+            if (show) visible++;
+          }
+          if (emptyFilter) emptyFilter.hidden = visible > 0;
+        });
+      }
+
+      /* Notification Dismiss */
+      var dismissBtns = document.querySelectorAll('.notification-dismiss');
+      for (var d = 0; d < dismissBtns.length; d++) {
+        dismissBtns[d].addEventListener('click', function () {
+          var banner = this.closest('.notification-banner');
+          if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
