@@ -6737,12 +6737,39 @@ body.auth-unified-body {
   text-decoration: underline;
 }
 
+.sd-schedule-list {
+  max-height: 142px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--portal-border-strong) transparent;
+}
+
+.sd-schedule-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sd-schedule-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sd-schedule-list::-webkit-scrollbar-thumb {
+  background: var(--portal-border-strong);
+  border-radius: 999px;
+}
+
 .sd-appt-row {
   background: var(--portal-surface-subtle);
   border: 1px solid var(--portal-border);
-  border-radius: 14px;
-  padding: 18px 20px;
-  margin-top: 16px;
+  border-radius: 12px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -6797,17 +6824,18 @@ body.auth-unified-body {
 }
 
 .sd-appt-advisor {
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--portal-text);
-  margin-top: 8px;
+  margin-top: 2px;
+  line-height: 1.25;
 }
 
 .sd-appt-topic {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--portal-text-muted);
-  margin-top: 2px;
-  line-height: 1.45;
+  margin-top: 0;
+  line-height: 1.35;
 }
 
 .sd-modality-pill {
@@ -6855,12 +6883,89 @@ body.auth-unified-body {
 
 .sd-appt-footer {
   border-top: 1px solid var(--portal-border);
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 2px;
+  padding-top: 6px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sd-history-more-wrap {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.sd-history-more-btn {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--portal-text-muted);
+  background: var(--portal-surface-subtle);
+  border: 1px solid var(--portal-border);
+  border-radius: 9999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.sd-history-more-btn:hover {
+  border-color: #8C0000;
+  color: #8C0000;
+}
+
+[data-theme="dark"] .sd-history-more-btn:hover {
+  border-color: #F4C44E;
+  color: #F4C44E;
+}
+
+.sd-appt-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sd-appt-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.sd-appt-footer-actions .sd-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.sd-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-subtle, transparent);
+  color: var(--portal-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.sd-icon-btn:hover {
+  border-color: #8C0000;
+  color: #8C0000;
+  background: rgba(140, 0, 0, 0.06);
+}
+
+[data-theme="dark"] .sd-icon-btn:hover {
+  border-color: #F4C44E;
+  color: #F4C44E;
+  background: rgba(244, 196, 78, 0.1);
 }
 
 .sd-appt-location {
@@ -7660,8 +7765,17 @@ body.auth-unified-body {
 .sb-filter-pills {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.sb-filter-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .sb-college-pill {
@@ -7672,6 +7786,8 @@ body.auth-unified-body {
   padding: 6px 12px;
   font-size: 0.76rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -12944,18 +13060,31 @@ select.dr-control {
   background: var(--portal-surface);
   border: 1px solid var(--portal-border);
   border-radius: 16px;
-  padding: 24px;
+  padding: 16px 20px;
   box-shadow: var(--card-shadow);
   min-width: 0;
+}
+
+.pfd-queue-card .sd-card-head {
+  margin-bottom: 10px;
 }
 
 .pfd-queue-item {
   background: var(--portal-surface-subtle);
   border: 1px solid var(--portal-border);
   border-radius: 14px;
-  padding: 18px 20px;
-  margin-top: 16px;
+  padding: 11px 16px;
+  margin-top: 0;
+  margin-bottom: 10px;
   min-width: 0;
+}
+
+.pfd-queue-item:last-of-type {
+  margin-bottom: 0;
+}
+
+.pfd-queue-item[hidden] {
+  display: none;
 }
 
 .pfd-queue-item .ma-ref-id,
@@ -12963,12 +13092,22 @@ select.dr-control {
   font-size: 0.72rem;
 }
 
+.pfd-queue-item .ma-card-top {
+  margin-bottom: 4px;
+}
+
 .pfd-queue-item .ma-card-title {
-  font-size: 1.04rem;
+  font-size: 1.02rem;
+  margin: 4px 0 2px;
 }
 
 .pfd-queue-item .ma-card-subline {
   font-size: 0.82rem;
+  margin: 0;
+}
+
+.pfd-queue-card .sd-history-more-wrap {
+  margin-top: 8px;
 }
 
 .pfd-roster-box {
@@ -12981,8 +13120,8 @@ select.dr-control {
 
 .pfd-action-footer {
   border-top: 1px solid var(--portal-border);
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 8px;
+  padding-top: 8px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -13000,6 +13139,39 @@ select.dr-control {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.pfd-decision-group .cr-inline-form,
+.ma-secondary-group .cr-inline-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.pfd-decision-group .ma-primary-btn,
+.pfd-decision-group .ma-outline-btn,
+.ma-secondary-group .ma-primary-btn,
+.ma-secondary-group .ma-outline-btn {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.pfd-decision-group .ma-outline-btn,
+.ma-secondary-group .ma-outline-btn {
+  border-color: var(--portal-border);
+}
+
+.pfd-decision-group .ma-primary-btn,
+.ma-secondary-group .ma-primary-btn {
+  border-color: #8C0000;
 }
 
 .pfd-empty-box {

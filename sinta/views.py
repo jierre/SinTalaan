@@ -1644,7 +1644,15 @@ def student_book(request):
         .select_related('department')
         .order_by('last_name', 'first_name', 'username')
     )
-    departments = Department.objects.all().order_by('name')
+    active_dept_ids = {p.department_id for p in professors if p.department_id}
+    student_dept_id = getattr(request.user, 'department_id', None)
+    all_depts = list(Department.objects.all().order_by('name'))
+    all_depts.sort(key=lambda d: (
+        0 if d.id == student_dept_id else 1,
+        0 if d.id in active_dept_ids else 1,
+        d.name,
+    ))
+    departments = all_depts[:6]
 
     now = timezone.localtime()
     today = now.date()

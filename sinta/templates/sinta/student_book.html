@@ -911,33 +911,6 @@
       var collegePills = Array.from(document.querySelectorAll('#deptQuickChips .sb-college-pill'));
       var activeDeptFilter = '';
 
-      if (deptContainer && collegePills.length > 5) {
-        var activeDepts = new Set(
-          profCards.map(function (c) { return (c.getAttribute('data-department') || '').trim().toLowerCase(); }).filter(Boolean)
-        );
-        var deptPillsOnly = collegePills.slice(1);
-        deptPillsOnly.sort(function (a, b) {
-          var aHas = activeDepts.has((a.getAttribute('data-dept') || '').trim().toLowerCase()) ? 0 : 1;
-          var bHas = activeDepts.has((b.getAttribute('data-dept') || '').trim().toLowerCase()) ? 0 : 1;
-          return aHas - bHas;
-        });
-        deptPillsOnly.forEach(function (pill, idx) {
-          deptContainer.appendChild(pill);
-          if (idx >= 4) pill.classList.add('sb-college-pill--extra');
-        });
-        var moreBtn = document.createElement('button');
-        moreBtn.type = 'button';
-        moreBtn.className = 'sb-college-more-btn';
-        moreBtn.setAttribute('aria-expanded', 'false');
-        moreBtn.textContent = '+ More';
-        moreBtn.addEventListener('click', function () {
-          var expanded = deptContainer.classList.toggle('is-expanded');
-          moreBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-          moreBtn.textContent = expanded ? 'Less' : '+ More';
-        });
-        deptContainer.appendChild(moreBtn);
-      }
-
       function filterDirectory() {
         var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
         var visible = 0;

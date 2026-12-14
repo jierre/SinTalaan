@@ -169,21 +169,11 @@
           <p class="cr-prep-notes">{{ req.prep_notes }}</p>
         {% endif %}
 
-        <div class="pfd-roster-box">
-          <div class="ma-roster-eyebrow">ATTENDANCE ROSTER ({{ req.roster_count }})</div>
-          <div class="ma-roster-chips">
-            {% for member in req.roster_items %}
-              <span class="ma-roster-chip">{{ member }}</span>
-            {% endfor %}
-          </div>
-        </div>
-
         <div class="pfd-action-footer">
-          <a href="{% url 'professor_messages_thread' req.id %}" class="ma-outline-btn pfd-msg-btn">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <a href="{% url 'professor_messages_thread' req.id %}" class="sd-icon-btn" title="Message &amp; Files" aria-label="Message &amp; Files">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
             </svg>
-            <span>Message &amp; Files</span>
           </a>
 
           <div class="pfd-decision-group">
@@ -327,6 +317,11 @@
         <span>No pending or upcoming consultations in queue.</span>
       </div>
     {% endfor %}
+    {% if queue_requests|length > 2 %}
+      <div class="sd-history-more-wrap" id="pfdQueueMoreWrap">
+        <button type="button" class="sd-history-more-btn" id="pfdQueueMoreBtn" aria-expanded="false">See more ({{ queue_requests|length|add:"-2" }})</button>
+      </div>
+    {% endif %}
   </section>
 </div>
 
@@ -492,6 +487,34 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeAllModals();
     });
+
+    /* Queue 2-Card Cap & See More Toggle */
+    var queueItems = document.querySelectorAll('.pfd-queue-item');
+    var queueMoreBtn = document.getElementById('pfdQueueMoreBtn');
+    var QUEUE_CAP = 2;
+    var queueExpanded = false;
+
+    function syncQueueCap() {
+      for (var q = 0; q < queueItems.length; q++) {
+        queueItems[q].hidden = !queueExpanded && q >= QUEUE_CAP;
+      }
+      if (queueMoreBtn && queueItems.length > QUEUE_CAP) {
+        queueMoreBtn.setAttribute('aria-expanded', queueExpanded ? 'true' : 'false');
+        queueMoreBtn.textContent = queueExpanded
+          ? 'Show less'
+          : ('See more (' + (queueItems.length - QUEUE_CAP) + ')');
+      }
+    }
+
+    if (queueItems.length > QUEUE_CAP) {
+      syncQueueCap();
+      if (queueMoreBtn) {
+        queueMoreBtn.addEventListener('click', function () {
+          queueExpanded = !queueExpanded;
+          syncQueueCap();
+        });
+      }
+    }
   })();
 </script>
 {% endblock %}

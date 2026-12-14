@@ -340,7 +340,7 @@
                     <h2 id="activeScheduleTitle" class="sd-card-title">Your active schedule</h2>
                     <p class="sd-card-sub">Appointments and requests in one place</p>
                   </div>
-                  <a href="#history" class="sd-card-link">View all</a>
+                  <a href="{% url 'my_appointments' %}" class="sd-card-link">View all</a>
                 </div>
 
                 {% if active_appointments %}
@@ -363,35 +363,44 @@
                           {% if appt.professor.department %}{{ appt.professor.department.name }} Advising &middot; {% endif %}{{ appt.request_type }}
                         </div>
 
-                        <div class="sd-appt-actions">
-                          <a href="{% url 'appointment_detail' appt.id %}" class="sd-outline-btn">Open consultation &amp; chat</a>
-                          <a href="{% url 'appointment_detail' appt.id %}#details" class="sd-outline-btn">View appointment</a>
-                        </div>
-
                         <div class="sd-appt-footer">
-                          {% if appt.is_online %}
-                            <span class="sd-modality-pill">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                              </svg>
-                              <span>Online</span>
-                            </span>
-                            {% if appt.status == 'APPROVED' and appt.meeting_link_url %}
-                              <a href="{{ appt.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="sd-card-link">Join Online Meeting</a>
+                          <div class="sd-appt-footer-left">
+                            {% if appt.is_online %}
+                              <span class="sd-modality-pill">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                                </svg>
+                                <span>Online</span>
+                              </span>
+                              {% if appt.status == 'APPROVED' and appt.meeting_link_url %}
+                                <a href="{{ appt.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="sd-card-link">Join Online Meeting</a>
+                              {% else %}
+                                <span class="sd-appt-location">Online &bull; Meeting link pending from advisor</span>
+                              {% endif %}
                             {% else %}
-                              <span class="sd-appt-location">Online &bull; Meeting link pending from advisor</span>
+                              <span class="sd-modality-pill">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                  <circle cx="12" cy="10" r="3"></circle>
+                                </svg>
+                                <span>In-Person</span>
+                              </span>
+                              <span class="sd-appt-location">{% if appt.meeting_location %}{{ appt.meeting_location }}{% elif appt.display_location %}{{ appt.display_location }}{% else %}Venue to be announced{% endif %}</span>
                             {% endif %}
-                          {% else %}
-                            <span class="sd-modality-pill">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                                <circle cx="12" cy="10" r="3"></circle>
+                          </div>
+                          <div class="sd-appt-footer-actions">
+                            <a href="{% url 'consultation_chat_thread' appt.id %}" class="sd-icon-btn" title="Open consultation &amp; chat" aria-label="Open consultation &amp; chat">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                               </svg>
-                              <span>In-Person</span>
-                            </span>
-                            <span class="sd-appt-location">{% if appt.meeting_location %}{{ appt.meeting_location }}{% elif appt.display_location %}{{ appt.display_location }}{% else %}Venue to be announced{% endif %}</span>
-                          {% endif %}
+                            </a>
+                            <a href="{% url 'appointment_detail' appt.id %}" class="sd-icon-btn" title="View appointment" aria-label="View appointment">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 17L17 7M9 7h8v8"></path>
+                              </svg>
+                            </a>
+                          </div>
                         </div>
                       </article>
                     {% endfor %}
@@ -423,7 +432,7 @@
 
                 {% if history_appointments %}
                   <div class="sd-history-list" id="sdHistoryList">
-                    {% for appt in history_appointments|slice:":3" %}
+                    {% for appt in history_appointments %}
                       <div class="sd-history-row" data-href="{% url 'appointment_detail' appt.id %}" data-status="{% if appt.live_session_state == 'Finished' or appt.status == 'APPROVED' %}finished{% elif appt.status == 'CANCELLED' %}cancelled{% elif appt.status == 'DECLINED' %}declined{% else %}{{ appt.status|lower }}{% endif %}">
                         <div class="sd-history-left">
                           <div class="sd-history-advisor">Prof. {{ appt.professor.display_identity }}</div>
@@ -444,6 +453,9 @@
                         </div>
                       </div>
                     {% endfor %}
+                  </div>
+                  <div class="sd-history-more-wrap" id="sdHistoryMoreWrap" hidden>
+                    <button type="button" class="sd-history-more-btn" id="sdHistoryMoreBtn" aria-expanded="false"></button>
                   </div>
                   <p id="sdHistoryEmptyFilter" class="sd-empty-text" hidden>No consultation records match the selected filter.</p>
                 {% else %}
@@ -650,10 +662,43 @@
         if (href) window.location.href = href;
       });
 
-      /* History Filter Tabs */
+      /* History Filter Tabs & See More Toggle */
       var filterBtns = document.querySelectorAll('.sd-filter-btn');
       var historyRows = document.querySelectorAll('.sd-history-row');
       var emptyFilter = document.getElementById('sdHistoryEmptyFilter');
+      var moreWrap = document.getElementById('sdHistoryMoreWrap');
+      var moreBtn = document.getElementById('sdHistoryMoreBtn');
+      var activeHistoryFilter = 'all';
+      var historyExpanded = false;
+      var HISTORY_CAP = 1;
+
+      function applyHistoryFilterAndCap() {
+        var matching = [];
+        for (var j = 0; j < historyRows.length; j++) {
+          var row = historyRows[j];
+          var rowStatus = row.getAttribute('data-status');
+          if (activeHistoryFilter === 'all' || rowStatus === activeHistoryFilter) {
+            matching.push(row);
+          } else {
+            row.hidden = true;
+          }
+        }
+        for (var m = 0; m < matching.length; m++) {
+          matching[m].hidden = !historyExpanded && m >= HISTORY_CAP;
+        }
+        if (emptyFilter) emptyFilter.hidden = matching.length > 0;
+        if (moreWrap && moreBtn) {
+          if (matching.length > HISTORY_CAP) {
+            moreWrap.hidden = false;
+            moreBtn.setAttribute('aria-expanded', historyExpanded ? 'true' : 'false');
+            moreBtn.textContent = historyExpanded
+              ? 'Show less'
+              : ('See more (' + (matching.length - HISTORY_CAP) + ')');
+          } else {
+            moreWrap.hidden = true;
+          }
+        }
+      }
 
       for (var i = 0; i < filterBtns.length; i++) {
         filterBtns[i].addEventListener('click', function () {
@@ -663,17 +708,20 @@
           }
           this.classList.add('is-active');
           this.setAttribute('aria-selected', 'true');
-          var filter = this.getAttribute('data-filter') || 'all';
-          var visible = 0;
-          for (var j = 0; j < historyRows.length; j++) {
-            var rowStatus = historyRows[j].getAttribute('data-status');
-            var show = filter === 'all' || rowStatus === filter;
-            historyRows[j].hidden = !show;
-            if (show) visible++;
-          }
-          if (emptyFilter) emptyFilter.hidden = visible > 0;
+          activeHistoryFilter = this.getAttribute('data-filter') || 'all';
+          historyExpanded = false;
+          applyHistoryFilterAndCap();
         });
       }
+
+      if (moreBtn) {
+        moreBtn.addEventListener('click', function () {
+          historyExpanded = !historyExpanded;
+          applyHistoryFilterAndCap();
+        });
+      }
+
+      applyHistoryFilterAndCap();
 
       /* Notification Dismiss */
       var dismissBtns = document.querySelectorAll('.notification-dismiss');
