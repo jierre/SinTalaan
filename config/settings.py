@@ -98,8 +98,7 @@ if DATABASE_URL:
         DATABASES = {
             'default': dj_database_url.parse(
                 DATABASE_URL,
-                conn_max_age=60,
-                conn_health_checks=True,
+                conn_max_age=0,
                 disable_server_side_cursors=True,
                 ssl_require=True,
             ),
@@ -115,14 +114,16 @@ if DATABASE_URL:
                 'PASSWORD': unquote(_parsed.password or ''),
                 'HOST': _parsed.hostname or 'localhost',
                 'PORT': str(_parsed.port or 5432),
-                'CONN_MAX_AGE': 60,
-                'CONN_HEALTH_CHECKS': True,
+                'CONN_MAX_AGE': 0,
                 'DISABLE_SERVER_SIDE_CURSORS': True,
                 'OPTIONS': {
                     'sslmode': 'require',
                 },
             }
         }
+    DATABASES['default']['CONN_MAX_AGE'] = 0
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+    DATABASES['default'].setdefault('OPTIONS', {})['prepare_threshold'] = None
 else:
     DATABASES = {
         'default': {
