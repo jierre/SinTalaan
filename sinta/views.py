@@ -854,7 +854,7 @@ def my_appointments(request):
 
             with transaction.atomic():
                 appointment = get_object_or_404(
-                    Appointment.objects.select_for_update(),
+                    Appointment.objects.select_for_update(of=('self',)),
                     id=appt_id,
                     student=request.user,
                 )
@@ -1751,7 +1751,7 @@ def respond_to_suggestion(request, appointment_id, action):
 
     with transaction.atomic():
         appointment = get_object_or_404(
-            Appointment.objects.select_for_update(),
+            Appointment.objects.select_for_update(of=('self',)),
             id=appointment_id,
             student=request.user,
         )
@@ -1807,7 +1807,7 @@ def cancel_appointment(request, appointment_id):
 
     with transaction.atomic():
         appointment = get_object_or_404(
-            Appointment.objects.select_for_update(),
+            Appointment.objects.select_for_update(of=('self',)),
             id=appointment_id,
             student=request.user,
         )
@@ -2825,7 +2825,7 @@ def update_appointment_status(request, appointment_id, action):
         # Lock professor row to serialize concurrent checks
         User.objects.select_for_update().get(id=request.user.id, role=User.Role.PROFESSOR)
         appointment = get_object_or_404(
-            Appointment.objects.select_for_update().select_related('slot', 'student'),
+            Appointment.objects.select_for_update(of=('self',)).select_related('slot', 'student'),
             id=appointment_id,
             professor=request.user,
         )
