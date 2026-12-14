@@ -1079,6 +1079,34 @@ def _enrich_chat_threads(threads, viewer, is_student):
             t.last_msg_time = t.date.strftime('%b %d')
 
 
+def _build_threads_payload(threads, viewer, max_per_thread=50):
+    """Preload messages for all visible threads in one bulk query, keyed by APT ref code."""
+    payload = {
+        t.ref_code: {'last_message_id': 0, 'messages': []}
+        for t in threads
+    }
+    if not threads:
+        return payload
+
+    grouped = {}
+    for msg in (
+        ConsultationMessage.objects.filter(appointment__in=threads)
+        .select_related('sender')
+        .order_by('id')
+    ):
+        ref_code = f"APT-{msg.appointment_id:05d}"
+        grouped.setdefault(ref_code, []).append(_serialize_chat_message(msg, viewer))
+
+    for ref_code, msgs in grouped.items():
+        if max_per_thread and len(msgs) > max_per_thread:
+            msgs = msgs[-max_per_thread:]
+        payload[ref_code] = {
+            'last_message_id': msgs[-1]['id'] if msgs else 0,
+            'messages': msgs,
+        }
+    return payload
+
+
 def _build_thread_json_payload(appt, viewer, is_student):
     """Build compact JSON payload for instant in-place chat thread switching."""
     topic, roster_items = _extract_topic_and_roster(appt, viewer if is_student else appt.student)
@@ -1257,15 +1285,15 @@ def consultation_chat(request, appointment_id=None):
         )
         return redirect('consultation_chat_thread', appointment_id=active_thread.id)
 
+    threads_payload = _build_threads_payload(threads, request.user)
     chat_messages = []
     last_message_id = 0
     if active_thread is not None:
         active_thread.chat_messages.exclude(sender=request.user).filter(is_read=False).update(is_read=True)
         active_thread.unread_count = 0
-        raw_msgs = active_thread.chat_messages.select_related('sender').order_by('created_at', 'id')
-        chat_messages = [_serialize_chat_message(m, request.user) for m in raw_msgs]
-        if chat_messages:
-            last_message_id = chat_messages[-1]['id']
+        active_entry = threads_payload.get(active_thread.ref_code, {})
+        chat_messages = active_entry.get('messages', [])
+        last_message_id = active_entry.get('last_message_id', 0)
 
     total_count = len(threads)
     return render(request, 'sinta/consultation_chat.html', {
@@ -1273,6 +1301,7 @@ def consultation_chat(request, appointment_id=None):
         'active_thread': active_thread,
         'chat_messages': chat_messages,
         'last_message_id': last_message_id,
+        'threads_payload': threads_payload,
         'filtered_count': total_count,
         'total_count': total_count,
         'pending_count': pending_count,
@@ -2846,17 +2875,15 @@ def professor_messages(request, appointment_id=None):
         )
         return redirect('professor_messages_thread', appointment_id=active_thread.id)
 
+    threads_payload = _build_threads_payload(threads, request.user)
     chat_messages = []
     last_message_id = 0
     if active_thread:
         active_thread.chat_messages.exclude(sender=request.user).filter(is_read=False).update(is_read=True)
         active_thread.unread_count = 0
-        chat_messages = [
-            _serialize_chat_message(m, request.user)
-            for m in active_thread.chat_messages.select_related('sender').order_by('created_at', 'id')
-        ]
-        if chat_messages:
-            last_message_id = chat_messages[-1]['id']
+        active_entry = threads_payload.get(active_thread.ref_code, {})
+        chat_messages = active_entry.get('messages', [])
+        last_message_id = active_entry.get('last_message_id', 0)
 
     total_count = len(threads)
     return render(request, 'sinta/professor_messages.html', {
@@ -2864,6 +2891,7 @@ def professor_messages(request, appointment_id=None):
         'active_thread': active_thread,
         'chat_messages': chat_messages,
         'last_message_id': last_message_id,
+        'threads_payload': threads_payload,
         'filtered_count': total_count,
         'total_count': total_count,
         'pending_count': pending_count,

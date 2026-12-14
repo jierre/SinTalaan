@@ -279,5 +279,6 @@
     });
   })();
 </script>
+{{ threads_payload|json_script:"sinta-threads-data" }}
 <script src="{% static 'sinta/js/chat.js' %}"></script>
 {% endblock %}

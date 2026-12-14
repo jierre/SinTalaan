@@ -389,13 +389,16 @@
     });
   }
 
-  var threadCache = new Map();
+  var threadStore = new Map();
   var threadAbortController = null;
 
   function syncMessageIntoCache(refId, msg) {
     if (!refId || !msg || typeof msg.id !== 'number') return;
-    var entry = threadCache.get(refId);
-    if (!entry) return;
+    var entry = threadStore.get(refId);
+    if (!entry) {
+      entry = { messages: [], lastMessageId: 0 };
+      threadStore.set(refId, entry);
+    }
     for (var i = 0; i < entry.messages.length; i++) {
       if (entry.messages[i].id === msg.id) return;
     }
@@ -404,6 +407,23 @@
   }
 
   function seedInitialThreadCache() {
+    var scriptEl = document.getElementById('sinta-threads-data');
+    if (scriptEl) {
+      try {
+        var preloaded = JSON.parse(scriptEl.textContent || '{}');
+        var keys = Object.keys(preloaded);
+        for (var k = 0; k < keys.length; k++) {
+          var key = keys[k];
+          var item = preloaded[key] || {};
+          threadStore.set(key, {
+            messages: Array.isArray(item.messages) ? item.messages : [],
+            lastMessageId: parseInt(item.last_message_id || '0', 10) || 0
+          });
+        }
+        return;
+      } catch (e) {}
+    }
+
     var activeRow = document.querySelector('.cc-thread-row.is-active');
     var streamEl = document.querySelector('[data-chat-stream]');
     if (!activeRow || !streamEl) return;
@@ -435,7 +455,7 @@
         timestamp: timeEl ? timeEl.textContent : ''
       });
     }
-    threadCache.set(refId, { messages: msgs, lastMessageId: maxId });
+    threadStore.set(refId, { messages: msgs, lastMessageId: maxId });
   }
 
   function renderEmptyStream(streamEl) {
@@ -609,12 +629,24 @@
     if (badge) badge.remove();
   }
 
+  function extractThreadRef(row, opts) {
+    if (opts && opts.refId) return opts.refId;
+    var ref = row.getAttribute('data-ref-id');
+    if (ref) return ref;
+    try {
+      var u = new URL(row.href, window.location.origin);
+      var q = u.searchParams.get('thread');
+      if (q) return q;
+    } catch (e) {}
+    return row.getAttribute('data-thread-id') || row.getAttribute('href') || '';
+  }
+
   function switchThread(row, opts) {
     var href = row.getAttribute('href');
     if (!href || !chatCardEl) return;
     var skipPushState = Boolean(opts && opts.skipPushState);
 
-    var refId = row.getAttribute('data-ref-id') || row.getAttribute('data-thread-id') || href;
+    var refId = extractThreadRef(row, opts);
     var messagesUrl = row.getAttribute('data-messages-url') || '';
     var isSame = row.classList.contains('is-active');
     if (!skipPushState && isSame && window.innerWidth <= 900 && stageEl) {
@@ -646,31 +678,11 @@
     }
 
     var streamEl = chatCardEl.querySelector('[data-chat-stream]');
-    var cached = threadCache.get(refId);
+    var cached = threadStore.get(refId);
 
     if (cached) {
       renderMessagesIntoStream(streamEl, cached.messages, cached.lastMessageId);
       bindActiveChatPane();
-      if (!messagesUrl) return;
-
-      threadAbortController = typeof AbortController === 'function' ? new AbortController() : null;
-      var deltaOpts = { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } };
-      if (threadAbortController) deltaOpts.signal = threadAbortController.signal;
-
-      fetch(messagesUrl + '?after_id=' + encodeURIComponent(String(cached.lastMessageId || 0)), deltaOpts)
-        .then(function (resp) { return resp.ok ? resp.json() : null; })
-        .then(function (data) {
-          if (!data || !Array.isArray(data.messages) || data.messages.length === 0) return;
-          for (var i = 0; i < data.messages.length; i++) {
-            syncMessageIntoCache(refId, data.messages[i]);
-          }
-          if (row.classList.contains('is-active')) {
-            var updated = threadCache.get(refId);
-            renderMessagesIntoStream(streamEl, updated.messages, updated.lastMessageId);
-            bindActiveChatPane();
-          }
-        })
-        .catch(function () {});
       return;
     }
 
@@ -693,7 +705,7 @@
       .then(function (data) {
         var msgs = (data && Array.isArray(data.messages)) ? data.messages : [];
         var maxId = msgs.length ? msgs[msgs.length - 1].id : 0;
-        threadCache.set(refId, { messages: msgs, lastMessageId: maxId });
+        threadStore.set(refId, { messages: msgs, lastMessageId: maxId });
         if (row.classList.contains('is-active')) {
           renderMessagesIntoStream(streamEl, msgs, maxId);
           bindActiveChatPane();
@@ -706,6 +718,20 @@
   }
 
   document.addEventListener('click', function (e) {
+    var threadLink = e.target.closest('a[href*="thread="]');
+    if (threadLink) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      var refId = '';
+      try {
+        refId = threadLink.dataset.refId || new URL(threadLink.href, window.location.origin).searchParams.get('thread') || threadLink.dataset.threadId || '';
+      } catch (err) {
+        refId = threadLink.getAttribute('data-ref-id') || threadLink.getAttribute('data-thread-id') || '';
+      }
+      switchThread(threadLink, { refId: refId });
+      return;
+    }
+
     var navLink = e.target.closest('.sd-nav a, .portal-nav a');
     if (navLink) {
       if (activeCleanup) {
@@ -732,14 +758,6 @@
             window.history.pushState({ mobileChatOpen: false }, '', baseUrl);
           }
         }, 280);
-        return;
-      }
-
-      var threadRow = e.target.closest('.cc-thread-row, .cc-thread-card');
-      if (threadRow) {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        switchThread(threadRow);
       }
     });
   }
