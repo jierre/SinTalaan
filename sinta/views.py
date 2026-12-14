@@ -1079,10 +1079,104 @@ def _enrich_chat_threads(threads, viewer, is_student):
             t.last_msg_time = t.date.strftime('%b %d')
 
 
+def _build_thread_json_payload(appt, viewer, is_student):
+    """Build compact JSON payload for instant in-place chat thread switching."""
+    topic, roster_items = _extract_topic_and_roster(appt, viewer if is_student else appt.student)
+    loc = appt.display_location or 'Venue to be announced'
+    is_online = _is_online_modality(appt)
+    modality = 'Online' if is_online else 'In-Person'
+    meeting_link = _resolve_meeting_link(appt) if (not is_student or appt.status == Appointment.Status.APPROVED) else ''
+
+    if appt.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
+        chat_status = appt.get_status_display()
+        status_dot = 'muted'
+    elif appt.status == Appointment.Status.COMPLETED or appt.live_session_state == 'Finished':
+        chat_status = 'Completed'
+        status_dot = 'muted'
+    elif appt.status == Appointment.Status.APPROVED:
+        chat_status = 'Ongoing' if appt.live_session_state == 'Ongoing' else 'Confirmed'
+        status_dot = 'confirmed'
+    elif appt.status == Appointment.Status.SUGGESTED:
+        chat_status = 'Suggested'
+        status_dot = 'pending'
+    else:
+        chat_status = 'Pending'
+        status_dot = 'pending'
+
+    other = appt.professor if is_student else appt.student
+    full_name = (other.get_full_name() or other.username or '').strip()
+    participant_name = f"Prof. {full_name}" if is_student else full_name
+    counterpart_meta = ''
+    if not is_student:
+        sec = getattr(appt.student, 'section', '') or ''
+        counterpart_meta = f"{participant_name} ({sec})" if sec else participant_name
+    else:
+        counterpart_meta = f"Prof. {appt.professor.display_identity}"
+
+    appt.chat_messages.exclude(sender=viewer).filter(is_read=False).update(is_read=True)
+    raw_msgs = appt.chat_messages.select_related('sender').order_by('created_at', 'id')
+    serialized = [_serialize_chat_message(m, viewer) for m in raw_msgs]
+    last_message_id = serialized[-1]['id'] if serialized else 0
+
+    ref_code = f"APT-{appt.id:05d}"
+    date_short = appt.date.strftime('%a, %b %d')
+    date_long = appt.date.strftime('%a, %b %d, %Y')
+    time_range = f"{appt.start_time.strftime('%I:%M %p')} \u2013 {appt.end_time.strftime('%I:%M %p')}"
+    form_action = (
+        reverse('consultation_chat_thread', args=[appt.id])
+        if is_student
+        else reverse('professor_messages_thread', args=[appt.id])
+    )
+
+    return JsonResponse({
+        'thread': {
+            'id': appt.id,
+            'ref_code': ref_code,
+            'topic': topic,
+            'status': appt.status,
+            'chat_status': chat_status,
+            'status_dot': status_dot,
+            'modality': modality,
+            'is_online': is_online,
+            'meeting_link': meeting_link,
+            'meeting_location': loc,
+            'participant_name': participant_name,
+            'initials': _user_initials(other),
+            'counterpart_meta': counterpart_meta,
+            'date_short': date_short,
+            'date_long': date_long,
+            'time_range': time_range,
+            'roster_display': ', '.join(roster_items),
+            'detail_url': reverse('appointment_detail', args=[appt.id]),
+            'poll_url': reverse('chat_poll_messages', args=[ref_code]),
+            'send_url': reverse('chat_send_message', args=[ref_code]),
+            'form_action': form_action,
+            'last_message_id': last_message_id,
+        },
+        'messages': serialized,
+    })
+
+
 @login_required
 def consultation_chat(request, appointment_id=None):
     if request.user.role != User.Role.STUDENT:
         return HttpResponseForbidden("Access denied: Students only.")
+
+    if request.method == 'GET' and (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.GET.get('format') == 'json'
+    ):
+        target_id = _parse_ref_id(appointment_id or request.GET.get('thread'))
+        if not target_id:
+            return JsonResponse({'error': 'Thread not specified.'}, status=400)
+        appt = (
+            Appointment.objects.select_related('professor', 'professor__department', 'student', 'slot')
+            .filter(id=target_id, student=request.user)
+            .first()
+        )
+        if not appt:
+            return JsonResponse({'error': 'Thread not found.'}, status=404)
+        return _build_thread_json_payload(appt, request.user, is_student=True)
 
     threads = list(
         Appointment.objects.filter(student=request.user)
@@ -2652,6 +2746,22 @@ def professor_calendar(request):
 def professor_messages(request, appointment_id=None):
     if request.user.role != User.Role.PROFESSOR:
         return HttpResponseForbidden("Access denied: Professors only.")
+
+    if request.method == 'GET' and (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.GET.get('format') == 'json'
+    ):
+        target_id = _parse_ref_id(appointment_id or request.GET.get('thread'))
+        if not target_id:
+            return JsonResponse({'error': 'Thread not specified.'}, status=400)
+        appt = (
+            Appointment.objects.select_related('professor', 'student', 'slot')
+            .filter(id=target_id, professor=request.user)
+            .first()
+        )
+        if not appt:
+            return JsonResponse({'error': 'Thread not found.'}, status=404)
+        return _build_thread_json_payload(appt, request.user, is_student=False)
 
     threads = list(
         Appointment.objects.filter(professor=request.user)
