@@ -398,8 +398,16 @@
                 </span>
 
                 <span class="slip-modality-pill">
-                  <span class="slip-modality-dot {% if is_online %}is-online{% else %}is-inperson{% endif %}" aria-hidden="true"></span>
-                  <span>{% if is_online %}Online{% else %}In-Person{% endif %}</span>
+                  {% if is_online %}
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                    </svg>
+                    <span>Online</span>
+                  {% else %}
+                    <span class="slip-modality-dot is-inperson" aria-hidden="true"></span>
+                    <span>In-Person</span>
+                  {% endif %}
                 </span>
               </div>
 
@@ -440,8 +448,8 @@
                 <div class="slip-strip-label">
                   {% if is_online %}
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                      <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
                     </svg>
                   {% else %}
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -451,8 +459,20 @@
                   {% endif %}
                   <span>VENUE / LINK</span>
                 </div>
-                <div class="slip-strip-val">{{ loc_display }}</div>
-                <div class="slip-strip-sub">{% if appointment.slot %}Posted Slot Window{% else %}Custom Request{% endif %}</div>
+                {% if is_online %}
+                  {% if meeting_link_url %}
+                    <div class="slip-strip-val">Online Session</div>
+                    <div class="slip-strip-sub" style="margin-top:6px;">
+                      <a href="{{ meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="slip-action-btn slip-action-btn--maroon">Join Online Meeting</a>
+                    </div>
+                  {% else %}
+                    <div class="slip-strip-val">Online &bull; Meeting link pending from advisor</div>
+                    <div class="slip-strip-sub">{% if appointment.slot %}Posted Slot Window{% else %}Custom Request{% endif %}</div>
+                  {% endif %}
+                {% else %}
+                  <div class="slip-strip-val">{{ loc_display }}</div>
+                  <div class="slip-strip-sub">{% if appointment.slot %}Posted Slot Window{% else %}Custom Request{% endif %}</div>
+                {% endif %}
               </div>
             </div>
           </section>
@@ -519,88 +539,117 @@
             <div class="slip-col-right">
               <!-- Card C: Role-Aware Actions -->
               <section class="slip-card slip-actions-card" aria-labelledby="adActionsHeading">
-                <div class="slip-eyebrow">ACTIONS</div>
-                <h2 class="slip-card-title" id="adActionsHeading">Consultation Controls</h2>
-
-                <a href="{{ chat_url }}" class="slip-chat-btn">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                  <span>Open Consultation Chat</span>
-                </a>
+                <div class="slip-actions-head">
+                  <div>
+                    <div class="slip-eyebrow">ACTIONS</div>
+                    <h2 class="slip-card-title" id="adActionsHeading">Consultation Controls</h2>
+                  </div>
+                  <a href="{{ chat_url }}" class="slip-chat-icon-btn" title="Open Consultation Chat" aria-label="Open Consultation Chat">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                  </a>
+                </div>
 
                 <div class="slip-action-stack">
                   {% if is_student %}
                     {% if appointment.status == 'SUGGESTED' and appointment.live_session_state != 'Finished' %}
-                      <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'accept' %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button type="submit" class="slip-action-btn slip-action-btn--maroon">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                          </svg>
-                          <span>Accept Suggested Time</span>
-                        </button>
-                      </form>
-                      <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'decline' %}" onsubmit="return confirm('Decline this suggested time?');">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button type="submit" class="slip-action-btn">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                          </svg>
-                          <span>Decline Suggestion</span>
-                        </button>
-                      </form>
-                    {% elif appointment.status == 'PENDING' or appointment.status == 'APPROVED' %}
-                      {% if appointment.live_session_state != 'Finished' %}
-                        <a href="{% url 'student_book' %}?advisor={{ appointment.professor_id }}" class="slip-action-btn">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                          </svg>
-                          <span>Request Reschedule</span>
-                        </a>
-                        <form method="POST" action="{% url 'cancel_appointment' appointment.id %}" onsubmit="return confirm('Cancel this consultation appointment?');">
+                      <div class="slip-btn-pair">
+                        <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'accept' %}">
                           {% csrf_token %}
                           <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                          <button type="submit" class="slip-action-btn">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <button type="submit" class="slip-action-btn slip-action-btn--maroon slip-action-btn--compact">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <span>Accept</span>
+                          </button>
+                        </form>
+                        <form method="POST" action="{% url 'respond_to_suggestion' appointment.id 'decline' %}" data-confirm-title="Decline Suggested Time?" data-confirm-message="This will decline the proposed schedule and close the request." data-confirm-cta="Yes, Decline">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button type="submit" class="slip-action-btn slip-action-btn--compact">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <circle cx="12" cy="12" r="10"></circle>
                               <line x1="15" y1="9" x2="9" y2="15"></line>
                               <line x1="9" y1="9" x2="15" y2="15"></line>
                             </svg>
-                            <span>Cancel Appointment</span>
+                            <span>Decline</span>
                           </button>
                         </form>
+                      </div>
+                    {% elif appointment.status == 'PENDING' or appointment.status == 'APPROVED' %}
+                      {% if appointment.live_session_state != 'Finished' %}
+                        <div class="slip-btn-pair">
+                          <a href="{% url 'student_book' %}?advisor={{ appointment.professor_id }}" class="slip-action-btn slip-action-btn--compact">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                              <line x1="16" y1="2" x2="16" y2="6"></line>
+                              <line x1="8" y1="2" x2="8" y2="6"></line>
+                              <line x1="3" y1="10" x2="21" y2="10"></line>
+                            </svg>
+                            <span>Reschedule</span>
+                          </a>
+                          <form method="POST" action="{% url 'cancel_appointment' appointment.id %}" data-confirm-title="Cancel Consultation?" data-confirm-message="This will notify the participant and close the scheduled session." data-confirm-cta="Yes, Cancel">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="slip-action-btn slip-action-btn--compact">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                              </svg>
+                              <span>Cancel Request</span>
+                            </button>
+                          </form>
+                        </div>
                       {% endif %}
                     {% endif %}
                   {% endif %}
 
                   {% if is_professor %}
                     {% if appointment.status == 'PENDING' and appointment.live_session_state != 'Finished' %}
-                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'approve' %}" class="slip-inline-form">
+                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'approve' %}" id="adApproveForm" class="slip-inline-form">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <label for="adLocationInput" class="slip-field-label">Room / Meeting Link</label>
-                        <input type="text" id="adLocationInput" name="location" class="slip-input" value="{{ appointment.display_location }}" placeholder="Main Bldg. Rm. S-304 or Meet URL" required>
-                        <button type="submit" class="slip-action-btn slip-action-btn--maroon">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        {% if is_online %}
+                          <input type="hidden" name="location" value="{{ appointment.display_location|default:'Online Meeting' }}">
+                          <label for="adMeetingLinkInput" class="slip-field-label">Meeting Link</label>
+                          <div class="slip-link-row">
+                            <input type="url" id="adMeetingLinkInput" name="meeting_link" class="slip-input slip-link-input" value="{{ meeting_link_url }}" placeholder="https://meet.google.com/..." pattern="https?://.+">
+                          </div>
+                        {% else %}
+                          <label for="adLocationInput" class="slip-field-label">Room / Location</label>
+                          <input type="text" id="adLocationInput" name="location" class="slip-input" value="{{ appointment.display_location }}" placeholder="Main Bldg. Rm. S-304" required>
+                        {% endif %}
+                      </form>
+
+                      <div class="slip-btn-pair">
+                        <button type="submit" form="adApproveForm" class="slip-action-btn slip-action-btn--maroon slip-action-btn--compact">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                             <polyline points="22 4 12 14.01 9 11.01"></polyline>
                           </svg>
-                          <span>Confirm Schedule</span>
+                          <span>Confirm</span>
                         </button>
-                      </form>
+                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" data-confirm-title="Decline Consultation Request?" data-confirm-message="This will notify the student and close the consultation request." data-confirm-cta="Yes, Decline">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button type="submit" class="slip-action-btn slip-action-btn--compact">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="10"></circle>
+                              <line x1="15" y1="9" x2="9" y2="15"></line>
+                              <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                            <span>Decline</span>
+                          </button>
+                        </form>
+                      </div>
 
                       <details class="slip-suggest-box">
-                        <summary class="slip-action-btn">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <summary class="slip-action-btn slip-action-btn--compact">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect x="3" y="4" width="18" height="18" rx="2"></rect>
                             <line x1="16" y1="2" x2="16" y2="6"></line>
                             <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -618,54 +667,59 @@
                             <input type="time" name="end_time" value="{{ appointment.end_time|time:'H:i' }}" class="slip-input" required>
                           </div>
                           <input type="text" name="location" value="{{ appointment.display_location }}" placeholder="Location / Link (optional)" class="slip-input">
-                          <button type="submit" class="slip-action-btn slip-action-btn--maroon">Send Proposal</button>
+                          <button type="submit" class="slip-action-btn slip-action-btn--maroon slip-action-btn--compact">Send Proposal</button>
                         </form>
                       </details>
-
-                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" onsubmit="return confirm('Decline this consultation request?');">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button type="submit" class="slip-action-btn">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                          </svg>
-                          <span>Decline</span>
-                        </button>
-                      </form>
                     {% elif appointment.status == 'APPROVED' %}
+                      {% if is_online %}
+                        <label for="adUpdateLinkInput" class="slip-field-label">Meeting Link</label>
+                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'update_link' %}" class="slip-link-row">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <input type="url" id="adUpdateLinkInput" name="meeting_link" class="slip-input slip-link-input" value="{{ meeting_link_url }}" placeholder="https://meet.google.com/..." pattern="https?://.+" required>
+                          <button type="submit" id="adUpdateLinkSaveBtn" class="slip-action-btn slip-action-btn--maroon slip-link-save">Save</button>
+                        </form>
+                        {% if meeting_link_url %}
+                          <form method="POST" action="{% url 'update_appointment_status' appointment.id 'clear_link' %}" style="display:flex;justify-content:flex-end;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="slip-action-btn slip-link-save">Clear Link</button>
+                          </form>
+                        {% endif %}
+                      {% endif %}
                       {% if appointment.live_session_state != 'Finished' %}
-                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'complete' %}">
-                          {% csrf_token %}
-                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                          <button type="submit" class="slip-action-btn slip-action-btn--maroon">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                              <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                            </svg>
-                            <span>Mark Completed</span>
-                          </button>
-                        </form>
-                        <form method="POST" action="{% url 'update_appointment_status' appointment.id 'cancel' %}" onsubmit="return confirm('Cancel this confirmed consultation?');">
-                          {% csrf_token %}
-                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                          <button type="submit" class="slip-action-btn">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                              <circle cx="12" cy="12" r="10"></circle>
-                              <line x1="15" y1="9" x2="9" y2="15"></line>
-                              <line x1="9" y1="9" x2="15" y2="15"></line>
-                            </svg>
-                            <span>Cancel Consultation</span>
-                          </button>
-                        </form>
+                        <div class="slip-btn-pair">
+                          <form method="POST" action="{% url 'update_appointment_status' appointment.id 'complete' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="slip-action-btn slip-action-btn--maroon slip-action-btn--compact">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                              </svg>
+                              <span>Mark Completed</span>
+                            </button>
+                          </form>
+                          <form method="POST" action="{% url 'update_appointment_status' appointment.id 'cancel' %}" data-confirm-title="Cancel Consultation?" data-confirm-message="This will notify the participant and close the scheduled session." data-confirm-cta="Yes, Cancel">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="slip-action-btn slip-action-btn--compact">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                              </svg>
+                              <span>Cancel</span>
+                            </button>
+                          </form>
+                        </div>
                       {% endif %}
                     {% elif appointment.status == 'SUGGESTED' and appointment.live_session_state != 'Finished' %}
-                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" onsubmit="return confirm('Withdraw suggestion and decline request?');">
+                      <form method="POST" action="{% url 'update_appointment_status' appointment.id 'decline' %}" data-confirm-title="Withdraw Suggestion & Decline?" data-confirm-message="This will withdraw your proposed time and close the consultation request." data-confirm-cta="Yes, Decline">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button type="submit" class="slip-action-btn">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <button type="submit" class="slip-action-btn slip-action-btn--compact">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="10"></circle>
                             <line x1="15" y1="9" x2="9" y2="15"></line>
                             <line x1="9" y1="9" x2="15" y2="15"></line>
@@ -723,6 +777,8 @@
       </main>
     </div>
   </div>
+
+  {% include 'sinta/partials/confirm_modal.html' %}
 
   <script>
     (function () {
@@ -805,6 +861,17 @@
           if (b) b.remove();
         });
       });
+
+      var updateLinkInput = document.getElementById('adUpdateLinkInput');
+      var updateLinkSaveBtn = document.getElementById('adUpdateLinkSaveBtn');
+      if (updateLinkInput && updateLinkSaveBtn) {
+        function syncSaveLinkBtn() {
+          var val = updateLinkInput.value.trim();
+          updateLinkSaveBtn.disabled = !val || !updateLinkInput.checkValidity();
+        }
+        syncSaveLinkBtn();
+        updateLinkInput.addEventListener('input', syncSaveLinkBtn);
+      }
     })();
   </script>
 </body>

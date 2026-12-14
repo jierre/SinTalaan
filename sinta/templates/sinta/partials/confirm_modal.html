@@ -1,0 +1,93 @@
+<div class="sinta-confirm-backdrop" id="sintaConfirmModal" role="dialog" aria-modal="true" aria-labelledby="sintaConfirmTitle" aria-describedby="sintaConfirmMessage" hidden>
+  <div class="sinta-confirm-card">
+    <p class="sinta-confirm-eyebrow" id="sintaConfirmEyebrow">CONFIRM ACTION</p>
+    <h2 class="sinta-confirm-title" id="sintaConfirmTitle">Cancel Consultation?</h2>
+    <p class="sinta-confirm-message" id="sintaConfirmMessage">This will notify the participant and close the scheduled session.</p>
+    <div class="sinta-confirm-footer">
+      <button type="button" class="sinta-confirm-btn sinta-confirm-btn--cancel" id="sintaConfirmCancel">Keep Session</button>
+      <button type="button" class="sinta-confirm-btn sinta-confirm-btn--danger" id="sintaConfirmProceed">Yes, Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var modal = document.getElementById('sintaConfirmModal');
+    if (!modal || modal.dataset.bound === 'true') return;
+    modal.dataset.bound = 'true';
+
+    var titleEl = document.getElementById('sintaConfirmTitle');
+    var messageEl = document.getElementById('sintaConfirmMessage');
+    var cancelBtn = document.getElementById('sintaConfirmCancel');
+    var proceedBtn = document.getElementById('sintaConfirmProceed');
+
+    var pendingForm = null;
+    var lastTrigger = null;
+
+    function openConfirmModal(form, trigger) {
+      pendingForm = form;
+      lastTrigger = trigger || document.activeElement;
+
+      if (titleEl) {
+        titleEl.textContent = form.getAttribute('data-confirm-title') || 'Confirm Action?';
+      }
+      if (messageEl) {
+        messageEl.textContent = form.getAttribute('data-confirm-message') || 'Are you sure you want to proceed?';
+      }
+      if (cancelBtn) {
+        cancelBtn.textContent = form.getAttribute('data-confirm-cancel') || 'Keep Session';
+      }
+      if (proceedBtn) {
+        proceedBtn.textContent = form.getAttribute('data-confirm-cta') || 'Yes, Cancel';
+      }
+
+      modal.hidden = false;
+      if (cancelBtn) cancelBtn.focus();
+    }
+
+    function closeConfirmModal() {
+      modal.hidden = true;
+      pendingForm = null;
+      if (lastTrigger && typeof lastTrigger.focus === 'function') {
+        lastTrigger.focus();
+      }
+      lastTrigger = null;
+    }
+
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      if (!form || !form.matches || !form.matches('form[data-confirm-message]')) return;
+      if (form.dataset.sintaConfirmed === 'true') return;
+
+      e.preventDefault();
+      openConfirmModal(form, e.submitter || document.activeElement);
+    });
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', closeConfirmModal);
+    }
+
+    if (proceedBtn) {
+      proceedBtn.addEventListener('click', function () {
+        if (!pendingForm) return;
+        var targetForm = pendingForm;
+        targetForm.dataset.sintaConfirmed = 'true';
+        modal.hidden = true;
+        pendingForm = null;
+        HTMLFormElement.prototype.submit.call(targetForm);
+      });
+    }
+
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) {
+        closeConfirmModal();
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.hidden) {
+        closeConfirmModal();
+      }
+    });
+  })();
+</script>

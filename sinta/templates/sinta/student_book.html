@@ -524,6 +524,17 @@
                         <input type="time" id="customEndInput">
                       </div>
                     </div>
+                    <div class="sb-modality-choice" role="radiogroup" aria-label="Consultation format" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px;">
+                      <label class="sb-slot-select-pill is-selected" style="cursor:pointer;">
+                        <input type="radio" name="custom_modality" value="In-Person" checked style="position:absolute;opacity:0;pointer-events:none;">
+                        <span>In-Person</span>
+                      </label>
+                      <label class="sb-slot-select-pill" style="cursor:pointer;">
+                        <input type="radio" name="custom_modality" value="Online" style="position:absolute;opacity:0;pointer-events:none;">
+                        <span>Online</span>
+                      </label>
+                    </div>
+                    <p id="customOnlineHelper" class="sb-helper-note" hidden style="font-size:0.78rem;color:var(--portal-text-muted);margin:4px 0 8px;">Meeting link will be provided by your faculty advisor upon confirmation.</p>
                     <button type="button" class="sb-outline-action sb-custom-add-btn" id="applyCustomWindowBtn">Use Custom Window</button>
                   </div>
                 </div>
@@ -572,6 +583,7 @@
                   </svg>
                   <span id="step3LocationSummary">Faculty Consultation Room &middot; In-Person</span>
                 </div>
+                <p id="step3OnlineHelper" hidden style="font-size:0.78rem;color:var(--portal-text-muted);margin:6px 0 0;">Meeting link will be provided by your faculty advisor upon confirmation.</p>
               </div>
 
               <form method="POST" action="{% url 'student_book' %}" id="consultation_form" enctype="multipart/form-data">
@@ -580,6 +592,7 @@
                 <input type="hidden" name="date" id="booking_date" value="">
                 <input type="hidden" name="start_time" id="booking_start" value="">
                 <input type="hidden" name="end_time" id="booking_end" value="">
+                <input type="hidden" name="modality" id="booking_modality" value="IN_PERSON">
                 <input type="hidden" name="selected_slots_json" id="selected_slots_json" value="">
 
                 <div class="sb-form-section">
@@ -1225,6 +1238,24 @@
         });
       }
 
+      var customModalityInputs = document.querySelectorAll('input[name="custom_modality"]');
+      var customOnlineHelper = document.getElementById('customOnlineHelper');
+      function getSelectedCustomModality() {
+        for (var i = 0; i < customModalityInputs.length; i++) {
+          if (customModalityInputs[i].checked) return customModalityInputs[i].value;
+        }
+        return 'In-Person';
+      }
+      for (var cm = 0; cm < customModalityInputs.length; cm++) {
+        customModalityInputs[cm].addEventListener('change', function () {
+          for (var j = 0; j < customModalityInputs.length; j++) {
+            var lbl = customModalityInputs[j].closest('label');
+            if (lbl) lbl.classList.toggle('is-selected', customModalityInputs[j].checked);
+          }
+          if (customOnlineHelper) customOnlineHelper.hidden = (getSelectedCustomModality() !== 'Online');
+        });
+      }
+
       var applyCustomBtn = document.getElementById('applyCustomWindowBtn');
       if (applyCustomBtn) {
         applyCustomBtn.addEventListener('click', function () {
@@ -1235,6 +1266,7 @@
             return;
           }
           var prof = scheduleMap[state.profId];
+          var chosenModality = getSelectedCustomModality();
           var customId = 'custom-' + state.activeDate + '-' + startVal.replace(':', '');
           state.selectedSlots = state.selectedSlots.filter(function (s) { return s.id.indexOf('custom-') !== 0; });
           state.selectedSlots.push({
@@ -1245,8 +1277,8 @@
             end: endVal,
             start_label: formatTime12(startVal),
             end_label: formatTime12(endVal),
-            location: prof ? prof.location : 'Faculty Consultation Room',
-            modality: 'In-Person'
+            location: chosenModality === 'Online' ? 'Online Meeting' : (prof ? prof.location : 'Faculty Consultation Room'),
+            modality: chosenModality
           });
           renderSelectionSummary();
           if (prof) renderTimeSlots(prof);
@@ -1293,11 +1325,15 @@
         }).join(' · ');
         document.getElementById('step3DateTimeSummary').textContent = summaryText;
         document.getElementById('step3LocationSummary').textContent = primary.location + ' · ' + primary.modality;
+        var isOnlinePrimary = primary.modality === 'Online';
+        var step3Helper = document.getElementById('step3OnlineHelper');
+        if (step3Helper) step3Helper.hidden = !isOnlinePrimary;
 
         document.getElementById('booking_professor_id').value = state.profId;
         document.getElementById('booking_date').value = primary.date;
         document.getElementById('booking_start').value = primary.start;
         document.getElementById('booking_end').value = primary.end;
+        document.getElementById('booking_modality').value = isOnlinePrimary ? 'ONLINE' : 'IN_PERSON';
         document.getElementById('selected_slots_json').value = JSON.stringify(state.selectedSlots.map(function (s) {
           return { date: s.date, start_time: s.start, end_time: s.end };
         }));

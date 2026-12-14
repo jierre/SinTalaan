@@ -4,6 +4,7 @@ import math
 import os
 import secrets
 import urllib.error
+from urllib.parse import urlparse
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -565,6 +566,9 @@ def student_dashboard(request):
 
     for appt in all_appointments:
         appt.meeting_location = appt.display_location or 'Venue to be announced'
+        appt.is_online = _is_online_modality(appt)
+        appt.modality = 'Online' if appt.is_online else 'In-Person'
+        appt.meeting_link_url = _resolve_meeting_link(appt) if appt.status == Appointment.Status.APPROVED else ''
         if appt.status in [Appointment.Status.DECLINED, Appointment.Status.CANCELLED]:
             history_appointments.append(appt)
         elif appt.live_session_state == 'Finished':
@@ -906,14 +910,15 @@ def my_appointments(request):
     for appt in all_appointments:
         topic, roster_items = _extract_topic_and_roster(appt, request.user)
         loc = appt.display_location or 'Venue to be announced'
-        loc_lower = loc.lower()
-        is_online = any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual'))
+        is_online = _is_online_modality(appt)
 
         appt.ref_code = f"APT-{appt.id:05d}"
         appt.topic = topic
         appt.professor_name = f"Prof. {appt.professor.display_identity}"
         appt.meeting_location = loc
+        appt.is_online = is_online
         appt.modality = 'Online' if is_online else 'In-Person'
+        appt.meeting_link_url = _resolve_meeting_link(appt) if appt.status == Appointment.Status.APPROVED else ''
         appt.roster_items = roster_items
         appt.roster_count = len(roster_items)
 
@@ -1085,14 +1090,15 @@ def consultation_chat(request, appointment_id=None):
     for t in threads:
         topic, roster_items = _extract_topic_and_roster(t, request.user)
         loc = t.display_location or 'Venue to be announced'
-        loc_lower = loc.lower()
-        is_online = any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual'))
+        is_online = _is_online_modality(t)
 
         t.ref_code = f"APT-{t.id:05d}"
         t.topic = topic
         t.professor_name = f"Prof. {t.professor.display_identity}"
         t.meeting_location = loc
+        t.is_online = is_online
         t.modality = 'Online' if is_online else 'In-Person'
+        t.meeting_link_url = _resolve_meeting_link(t) if t.status == Appointment.Status.APPROVED else ''
         t.roster_items = roster_items
 
         if t.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED] and t.live_session_state != 'Finished':
@@ -1315,8 +1321,7 @@ def _split_slot_windows(slot, busy_ranges, today, now_time):
 
         is_occupied = any(b_start < win_end and b_end > win_start for b_start, b_end in busy_ranges)
         loc = (slot.location or '').strip()
-        loc_lower = loc.lower()
-        is_online = any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual'))
+        is_online = (slot.modality == AvailabilitySlot.Modality.ONLINE) or _is_online_location(loc)
         windows.append({
             'id': f"{slot.id}-{win_start.strftime('%H%M')}",
             'slot_id': slot.id,
@@ -1326,8 +1331,9 @@ def _split_slot_windows(slot, busy_ranges, today, now_time):
             'end': win_end.strftime('%H:%M'),
             'start_label': win_start.strftime('%I:%M %p').lstrip('0'),
             'end_label': win_end.strftime('%I:%M %p').lstrip('0'),
-            'location': loc or 'Faculty Consultation Room',
+            'location': 'Online Session' if is_online else (loc or 'Faculty Consultation Room'),
             'modality': 'Online' if is_online else 'In-Person',
+            'is_online': is_online,
             'occupied': is_occupied,
         })
     return windows
@@ -1345,6 +1351,12 @@ def student_book(request):
         end_time_str = request.POST.get('end_time', '').strip()
         purpose = request.POST.get('purpose', '').strip()
         selected_slots_raw = request.POST.get('selected_slots_json', '').strip()
+        raw_modality = (request.POST.get('modality') or '').strip().upper()
+        requested_modality = (
+            Appointment.Modality.ONLINE
+            if raw_modality in ('ONLINE', Appointment.Modality.ONLINE)
+            else Appointment.Modality.IN_PERSON
+        )
 
         roster_names = request.POST.getlist('roster_name')
         roster_ids = request.POST.getlist('roster_id')
@@ -1446,7 +1458,18 @@ def student_book(request):
                         end_time__gte=req_end,
                     ).first()
 
-                    initial_location = matching_slot.location if (matching_slot and matching_slot.location) else ''
+                    if matching_slot and (matching_slot.modality == AvailabilitySlot.Modality.ONLINE or _is_online_location(matching_slot.location)):
+                        appt_modality = Appointment.Modality.ONLINE
+                        initial_location = matching_slot.location or 'Online Meeting'
+                        initial_meeting_link = matching_slot.meeting_link or ''
+                    elif matching_slot:
+                        appt_modality = Appointment.Modality.IN_PERSON
+                        initial_location = matching_slot.location or ''
+                        initial_meeting_link = ''
+                    else:
+                        appt_modality = requested_modality
+                        initial_location = 'Online Meeting' if appt_modality == Appointment.Modality.ONLINE else ''
+                        initial_meeting_link = ''
 
                     appointment = Appointment.objects.create(
                         student=request.user,
@@ -1455,7 +1478,9 @@ def student_book(request):
                         slot=matching_slot,
                         start_time=req_start,
                         end_time=req_end,
+                        modality=appt_modality,
                         location=initial_location,
+                        meeting_link=initial_meeting_link,
                         purpose=full_purpose,
                         status=Appointment.Status.PENDING,
                     )
@@ -1655,7 +1680,8 @@ def appointment_detail(request, appointment_id):
 
     ref_id = f"APT-{appointment.id:05d}"
     loc_display = (appointment.display_location or '').strip()
-    is_online = _is_online_location(loc_display)
+    is_online = _is_online_modality(appointment)
+    meeting_link_url = _resolve_meeting_link(appointment) if (is_professor or appointment.status == Appointment.Status.APPROVED) else ''
 
     if appointment.status in [Appointment.Status.CANCELLED, Appointment.Status.DECLINED]:
         status_label = appointment.get_status_display()
@@ -1700,6 +1726,7 @@ def appointment_detail(request, appointment_id):
         'attachments': attachments,
         'loc_display': loc_display or 'To be specified / assigned',
         'is_online': is_online,
+        'meeting_link_url': meeting_link_url,
         'status_label': status_label,
         'status_kind': status_kind,
         'time_window': time_window,
@@ -1831,7 +1858,7 @@ def professor_dashboard(request):
     for appt in queue_requests:
         topic, roster_items = _extract_topic_and_roster(appt, appt.student)
         loc = appt.display_location or 'Venue to be announced'
-        is_online = _is_online_location(loc)
+        is_online = _is_online_modality(appt)
 
         appt.ref_code = f"APT-{appt.id:05d}"
         appt.topic = topic
@@ -1839,7 +1866,9 @@ def professor_dashboard(request):
         appt.student_section = appt.student.section or ''
         appt.location_display = loc
         appt.raw_location = appt.location or (appt.slot.location if appt.slot else '') or ''
+        appt.is_online = is_online
         appt.modality = 'Online' if is_online else 'In-Person'
+        appt.meeting_link_url = _resolve_meeting_link(appt)
         appt.roster_items = roster_items
         appt.roster_count = len(roster_items)
         appt.prep_notes = _extract_prep_notes(appt)
@@ -1929,7 +1958,7 @@ def professor_requests(request):
     for appt in all_appts:
         topic, roster_items = _extract_topic_and_roster(appt, appt.student)
         loc = appt.display_location or 'Venue to be announced'
-        is_online = _is_online_location(loc)
+        is_online = _is_online_modality(appt)
 
         appt.ref_code = f"APT-{appt.id:05d}"
         appt.topic = topic
@@ -1937,7 +1966,9 @@ def professor_requests(request):
         appt.student_section = appt.student.section or ''
         appt.location_display = loc
         appt.raw_location = appt.location or (appt.slot.location if appt.slot else '') or ''
+        appt.is_online = is_online
         appt.modality = 'Online' if is_online else 'In-Person'
+        appt.meeting_link_url = _resolve_meeting_link(appt)
         appt.roster_items = roster_items
         appt.roster_count = len(roster_items)
         appt.prep_notes = _extract_prep_notes(appt)
@@ -1990,7 +2021,8 @@ def professor_availability(request):
     if request.method == 'POST':
         date_str = request.POST.get('date', '').strip()
         location = request.POST.get('location', '').strip()
-        modality = request.POST.get('modality', '').strip()
+        modality_raw = request.POST.get('modality', '').strip()
+        raw_meeting_link = request.POST.get('meeting_link', '').strip()
         repeat_weekly = request.POST.get('repeat_weekly') in ('on', 'true', '1', 'yes')
         repeat_days_raw = request.POST.getlist('repeat_days')
 
@@ -2013,11 +2045,19 @@ def professor_availability(request):
             messages.error(request, 'Cannot post availability for past dates.')
             return _publish_error_redirect()
 
-        if modality == 'Online':
+        is_online_slot = modality_raw.lower() == 'online' or modality_raw.upper() == AvailabilitySlot.Modality.ONLINE
+        slot_modality = AvailabilitySlot.Modality.ONLINE if is_online_slot else AvailabilitySlot.Modality.IN_PERSON
+        if is_online_slot:
+            meeting_link = _validate_meeting_link(raw_meeting_link)
+            if meeting_link is None:
+                messages.error(request, 'Meeting link must be a valid http:// or https:// URL.')
+                return _publish_error_redirect()
             if not location:
                 location = 'Online Meeting'
             elif not _is_online_location(location):
                 location = f"Online - {location}"
+        else:
+            meeting_link = ''
 
         raw_pairs = []
         custom_windows_raw = (request.POST.get('custom_windows') or '').strip()
@@ -2107,7 +2147,9 @@ def professor_availability(request):
                         date=target_date,
                         start_time=req_start,
                         end_time=req_end,
+                        modality=slot_modality,
                         location=location,
+                        meeting_link=meeting_link,
                     )
                     existing_ranges.append((req_start, req_end))
                     created_slots.append(created)
@@ -2182,7 +2224,7 @@ def professor_availability(request):
         student_label = surnames[0] if len(surnames) == 1 else (f"{surnames[0]} +{len(surnames) - 1}" if surnames else '')
 
         loc_display = slot.location or default_room
-        is_online = _is_online_location(loc_display)
+        is_online = (slot.modality == AvailabilitySlot.Modality.ONLINE) or _is_online_location(loc_display)
         modality = 'Online' if is_online else 'In-Person'
 
         d_iso = slot.date.strftime('%Y-%m-%d')
@@ -2213,6 +2255,7 @@ def professor_availability(request):
             'end_hm': slot.end_time.strftime('%H:%M'),
             'location': loc_display,
             'raw_location': slot.location or '',
+            'meeting_link': slot.meeting_link or '',
             'modality': modality,
             'is_online': is_online,
             'is_blocked': slot.is_blocked,
@@ -2296,6 +2339,24 @@ def edit_slot(request, slot_id):
     start_str = request.POST.get('start_time', '').strip()
     end_str = request.POST.get('end_time', '').strip()
     location = request.POST.get('location', '').strip()
+    modality_raw = request.POST.get('modality', '').strip()
+    raw_meeting_link = request.POST.get('meeting_link', '').strip()
+
+    if modality_raw:
+        is_online_slot = modality_raw.lower() == 'online' or modality_raw.upper() == AvailabilitySlot.Modality.ONLINE
+    else:
+        is_online_slot = (slot.modality == AvailabilitySlot.Modality.ONLINE) or _is_online_location(location)
+
+    slot_modality = AvailabilitySlot.Modality.ONLINE if is_online_slot else AvailabilitySlot.Modality.IN_PERSON
+    if is_online_slot:
+        meeting_link = _validate_meeting_link(raw_meeting_link)
+        if meeting_link is None:
+            messages.error(request, 'Meeting link must be a valid http:// or https:// URL.')
+            return get_safe_redirect(request, 'professor_calendar')
+        if not location:
+            location = 'Online Meeting'
+    else:
+        meeting_link = ''
 
     try:
         new_date = datetime.strptime(date_str, '%Y-%m-%d').date()
@@ -2325,7 +2386,9 @@ def edit_slot(request, slot_id):
         slot.date = new_date
         slot.start_time = new_start
         slot.end_time = new_end
+        slot.modality = slot_modality
         slot.location = location
+        slot.meeting_link = meeting_link
         slot.save()
         messages.success(
             request,
@@ -2356,6 +2419,35 @@ def toggle_block_slot(request, slot_id):
 def _is_online_location(loc):
     loc_lower = (loc or '').lower()
     return any(k in loc_lower for k in ('online', 'zoom', 'teams', 'meet', 'virtual', 'http://', 'https://'))
+
+
+def _is_online_modality(obj):
+    if getattr(obj, 'modality', '') == AvailabilitySlot.Modality.ONLINE:
+        return True
+    loc = getattr(obj, 'display_location', None)
+    if loc is None:
+        loc = getattr(obj, 'location', '')
+    return _is_online_location(loc)
+
+
+def _validate_meeting_link(raw_url):
+    url = (raw_url or '').strip()
+    if not url:
+        return ''
+    parsed = urlparse(url)
+    if parsed.scheme.lower() not in ('http', 'https') or not parsed.netloc:
+        return None
+    return url
+
+
+def _resolve_meeting_link(appt):
+    link = (getattr(appt, 'meeting_link', '') or '').strip()
+    if link:
+        return link
+    slot = getattr(appt, 'slot', None)
+    if slot and getattr(slot, 'meeting_link', ''):
+        return slot.meeting_link.strip()
+    return ''
 
 
 @login_required
@@ -2578,7 +2670,9 @@ def professor_messages(request, appointment_id=None):
         t.student_name = t.student.get_full_name() or t.student.username
         t.student_section = t.student.section or ''
         t.meeting_location = loc
-        t.modality = 'Online' if _is_online_location(loc) else 'In-Person'
+        t.is_online = _is_online_modality(t)
+        t.modality = 'Online' if t.is_online else 'In-Person'
+        t.meeting_link_url = _resolve_meeting_link(t)
         t.roster_items = roster_items
 
         if t.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED] and t.live_session_state != 'Finished':
@@ -2739,12 +2833,48 @@ def update_appointment_status(request, appointment_id, action):
         )
 
         location = request.POST.get('location', '').strip()
+        raw_meeting_link = request.POST.get('meeting_link', '').strip()
+        validated_link = _validate_meeting_link(raw_meeting_link) if raw_meeting_link else ''
+
+        if action == 'update_link':
+            if not raw_meeting_link or not raw_meeting_link.startswith(('http://', 'https://')) or validated_link is None:
+                messages.error(request, 'Please enter a valid meeting link starting with http:// or https://.')
+                return redirect('appointment_detail', appointment_id=appointment.id)
+            appointment.meeting_link = validated_link
+            if appointment.modality != Appointment.Modality.ONLINE:
+                appointment.modality = Appointment.Modality.ONLINE
+            if not appointment.location:
+                appointment.location = 'Online Meeting'
+            appointment.save(update_fields=['meeting_link', 'modality', 'location'])
+            messages.success(request, 'Online meeting link updated.')
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                return redirect(next_url)
+            return redirect('appointment_detail', appointment_id=appointment.id)
+
+        if action == 'clear_link':
+            appointment.meeting_link = ''
+            appointment.save(update_fields=['meeting_link'])
+            messages.success(request, 'Online meeting link cleared.')
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                return redirect(next_url)
+            return redirect('appointment_detail', appointment_id=appointment.id)
+
+        if raw_meeting_link and validated_link is None:
+            messages.error(request, 'Meeting link must be a valid http:// or https:// URL.')
+            return get_safe_redirect(request, 'professor_dashboard')
 
         if action == 'approve':
             if location:
                 appointment.location = location
             elif not appointment.location and appointment.slot and appointment.slot.location:
                 appointment.location = appointment.slot.location
+
+            if raw_meeting_link:
+                appointment.meeting_link = validated_link
+            elif not appointment.meeting_link and appointment.slot and appointment.slot.meeting_link:
+                appointment.meeting_link = appointment.slot.meeting_link
 
             # Ensure no conflicting approved appointment exists
             has_overlap = Appointment.objects.filter(

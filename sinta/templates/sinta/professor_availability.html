@@ -170,6 +170,8 @@
                           data-start="{{ slot.start_hm }}"
                           data-end="{{ slot.end_hm }}"
                           data-location="{{ slot.raw_location }}"
+                          data-modality="{{ slot.modality }}"
+                          data-meeting-link="{{ slot.meeting_link }}"
                         >
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -233,6 +235,8 @@
                           data-start="{{ slot.start_hm }}"
                           data-end="{{ slot.end_hm }}"
                           data-location="{{ slot.raw_location }}"
+                          data-modality="{{ slot.modality }}"
+                          data-meeting-link="{{ slot.meeting_link }}"
                         >
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -251,7 +255,7 @@
                             <span>{% if slot.is_blocked %}Unblock{% else %}Block{% endif %}</span>
                           </button>
                         </form>
-                        <form method="POST" action="{{ slot.delete_url }}" class="dr-inline-form" onsubmit="return confirm('Delete this availability window?');">
+                        <form method="POST" action="{{ slot.delete_url }}" class="dr-inline-form" data-confirm-title="Delete Availability Window?" data-confirm-message="This will remove the slot from student booking." data-confirm-cancel="Keep Slot" data-confirm-cta="Yes, Delete">
                           {% csrf_token %}
                           <input type="hidden" name="next" value="{% url 'professor_availability' %}?tab=active">
                           <button type="submit" class="pc-slot-action-btn pc-slot-action-btn--danger">
@@ -350,9 +354,13 @@
               <option value="Online">Online</option>
             </select>
           </div>
-          <div class="dr-field">
-            <label for="location" class="dr-label">Location / Meeting Link</label>
-            <input type="text" id="location" name="location" class="dr-control" value="{{ default_room }}" placeholder="Main Bldg. Rm. S-304 or Meet URL">
+          <div class="dr-field" id="paLocationFieldWrap">
+            <label for="location" class="dr-label">Room / Location</label>
+            <input type="text" id="location" name="location" class="dr-control" value="{{ default_room }}" placeholder="Main Bldg. Rm. S-304">
+          </div>
+          <div class="dr-field" id="paMeetingLinkWrap" hidden>
+            <label for="paMeetingLink" class="dr-label">Meeting Link</label>
+            <input type="url" id="paMeetingLink" name="meeting_link" class="dr-control" placeholder="https://meet.google.com/... or Teams/Zoom link">
           </div>
         </div>
 
@@ -484,8 +492,19 @@
           </div>
         </div>
         <div class="dr-field">
-          <label for="paEditLocation" class="dr-label">Room or Meeting Link</label>
-          <input type="text" id="paEditLocation" name="location" class="dr-control" placeholder="Main Bldg. Rm. S-304 or Meet URL">
+          <label for="paEditModality" class="dr-label">Modality</label>
+          <select id="paEditModality" name="modality" class="dr-control">
+            <option value="In-Person">In-Person</option>
+            <option value="Online">Online</option>
+          </select>
+        </div>
+        <div class="dr-field" id="paEditLocationWrap">
+          <label for="paEditLocation" class="dr-label">Room / Location</label>
+          <input type="text" id="paEditLocation" name="location" class="dr-control" placeholder="Main Bldg. Rm. S-304">
+        </div>
+        <div class="dr-field" id="paEditMeetingLinkWrap" hidden>
+          <label for="paEditMeetingLink" class="dr-label">Meeting Link</label>
+          <input type="url" id="paEditMeetingLink" name="meeting_link" class="dr-control" placeholder="https://meet.google.com/... or Teams/Zoom link">
         </div>
       </div>
       <div class="ma-modal-actions">
@@ -590,9 +609,25 @@
     var editDate = document.getElementById('paEditDate');
     var editStart = document.getElementById('paEditStart');
     var editEnd = document.getElementById('paEditEnd');
+    var editModality = document.getElementById('paEditModality');
+    var editLocationWrap = document.getElementById('paEditLocationWrap');
     var editLocation = document.getElementById('paEditLocation');
+    var editLinkWrap = document.getElementById('paEditMeetingLinkWrap');
+    var editLinkInput = document.getElementById('paEditMeetingLink');
     var closeEditBtn = document.getElementById('paCloseEditModal');
     var cancelEditBtn = document.getElementById('paCancelEditModal');
+
+    function syncEditModalityFields() {
+      if (!editModality) return;
+      var isOnline = editModality.value === 'Online';
+      if (editLocationWrap) editLocationWrap.hidden = isOnline;
+      if (editLinkWrap) editLinkWrap.hidden = !isOnline;
+      if (editLinkInput) editLinkInput.required = isOnline;
+    }
+
+    if (editModality) {
+      editModality.addEventListener('change', syncEditModalityFields);
+    }
 
     function closeEditModal() {
       if (editModal) editModal.hidden = true;
@@ -606,7 +641,10 @@
         if (editDate) editDate.value = this.getAttribute('data-slot-date') || '';
         if (editStart) editStart.value = this.getAttribute('data-start') || '';
         if (editEnd) editEnd.value = this.getAttribute('data-end') || '';
+        if (editModality) editModality.value = this.getAttribute('data-modality') || 'In-Person';
         if (editLocation) editLocation.value = this.getAttribute('data-location') || '';
+        if (editLinkInput) editLinkInput.value = this.getAttribute('data-meeting-link') || '';
+        syncEditModalityFields();
         editModal.hidden = false;
       });
     }
@@ -622,25 +660,35 @@
       if (ev.key === 'Escape' && editModal && !editModal.hidden) closeEditModal();
     });
 
-    /* 4. Publish Slots: Modality Placeholder + Repeat Weekly + Custom Time Builder */
+    /* 4. Publish Slots: Modality Toggle + Repeat Weekly + Custom Time Builder */
     var modalitySelect = document.getElementById('slot_modality');
+    var locationWrap = document.getElementById('paLocationFieldWrap');
     var locationInput = document.getElementById('location');
+    var meetingLinkWrap = document.getElementById('paMeetingLinkWrap');
+    var meetingLinkInput = document.getElementById('paMeetingLink');
     var defaultRoom = '{{ default_room|escapejs }}';
 
-    if (modalitySelect && locationInput) {
-      modalitySelect.addEventListener('change', function () {
-        if (this.value === 'Online') {
-          locationInput.placeholder = 'https://meet.google.com/... or MS Teams link';
-          if (locationInput.value.trim() === defaultRoom) {
-            locationInput.value = '';
-          }
-        } else {
-          locationInput.placeholder = 'Main Bldg. Rm. S-304 or faculty room';
-          if (!locationInput.value.trim()) {
-            locationInput.value = defaultRoom;
-          }
+    function syncPublishModalityFields() {
+      if (!modalitySelect) return;
+      var isOnline = modalitySelect.value === 'Online';
+      if (locationWrap) locationWrap.hidden = isOnline;
+      if (meetingLinkWrap) meetingLinkWrap.hidden = !isOnline;
+      if (meetingLinkInput) meetingLinkInput.required = isOnline;
+      if (isOnline) {
+        if (locationInput && locationInput.value.trim() === defaultRoom) {
+          locationInput.value = '';
         }
-      });
+      } else {
+        if (meetingLinkInput) meetingLinkInput.value = '';
+        if (locationInput && !locationInput.value.trim()) {
+          locationInput.value = defaultRoom;
+        }
+      }
+    }
+
+    if (modalitySelect) {
+      syncPublishModalityFields();
+      modalitySelect.addEventListener('change', syncPublishModalityFields);
     }
 
     var repeatCheckbox = document.getElementById('repeat_weekly');

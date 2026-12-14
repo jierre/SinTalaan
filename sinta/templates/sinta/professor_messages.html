@@ -74,7 +74,7 @@
             </span>
             <div class="cc-chat-header-info">
               <h2 class="cc-chat-advisor">{{ active_thread.participant_name }}</h2>
-              <div class="cc-chat-meta">{{ active_thread.date|date:"D, M d" }} &middot; {{ active_thread.start_time|time:"h:i A" }} &ndash; {{ active_thread.end_time|time:"h:i A" }} &middot; {{ active_thread.chat_status }}</div>
+              <div class="cc-chat-meta">{{ active_thread.date|date:"D, M d" }} &middot; {{ active_thread.start_time|time:"h:i A" }} &ndash; {{ active_thread.end_time|time:"h:i A" }} &middot; {{ active_thread.chat_status }}{% if active_thread.is_online %} &middot; {% if active_thread.meeting_link_url %}<a href="{{ active_thread.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="cc-inline-meet-link">Join Online Meeting</a>{% else %}Online &bull; Meeting link pending from advisor{% endif %}{% endif %}</div>
             </div>
           </div>
 

@@ -162,7 +162,7 @@
             {% if prof.is_current_user %}
               <span class="aa-session-tag">Current Session</span>
             {% else %}
-              <form method="POST" action="{% url 'professor_toggle_admin' prof.id %}" class="aa-toggle-form" data-confirm-action="{% if prof.is_faculty_admin %}revoke{% else %}promote{% endif %}" data-prof-name="{{ prof.full_name }}">
+              <form method="POST" action="{% url 'professor_toggle_admin' prof.id %}" class="aa-toggle-form" data-confirm-title="{% if prof.is_faculty_admin %}Revoke Admin Access?{% else %}Grant Admin Access?{% endif %}" data-confirm-message="{% if prof.is_faculty_admin %}Revoke Admin Access from {{ prof.full_name }}?{% else %}Grant Admin Access to {{ prof.full_name }}?{% endif %}" data-confirm-cancel="Cancel" data-confirm-cta="{% if prof.is_faculty_admin %}Yes, Revoke{% else %}Yes, Grant{% endif %}">
                 {% csrf_token %}
                 {% if prof.is_faculty_admin %}
                   <button type="submit" class="aa-revoke-btn">Revoke Admin</button>
@@ -330,21 +330,6 @@
       searchInput.addEventListener('input', updateDirectoryView);
     }
     updateDirectoryView();
-
-    // 5. Confirmation prompt on role toggle
-    var toggleForms = document.querySelectorAll('.aa-toggle-form');
-    toggleForms.forEach(function (form) {
-      form.addEventListener('submit', function (e) {
-        var action = form.getAttribute('data-confirm-action');
-        var name = form.getAttribute('data-prof-name') || 'this faculty member';
-        var msg = action === 'promote'
-          ? 'Grant Admin Access to ' + name + '?'
-          : 'Revoke Admin Access from ' + name + '?';
-        if (!window.confirm(msg)) {
-          e.preventDefault();
-        }
-      });
-    });
   })();
 </script>
 {% endblock %}

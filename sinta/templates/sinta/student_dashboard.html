@@ -369,16 +369,29 @@
                         </div>
 
                         <div class="sd-appt-footer">
-                          {% with loc_lower=appt.display_location|lower %}
+                          {% if appt.is_online %}
+                            <span class="sd-modality-pill">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                              </svg>
+                              <span>Online</span>
+                            </span>
+                            {% if appt.status == 'APPROVED' and appt.meeting_link_url %}
+                              <a href="{{ appt.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="sd-card-link">Join Online Meeting</a>
+                            {% else %}
+                              <span class="sd-appt-location">Online &bull; Meeting link pending from advisor</span>
+                            {% endif %}
+                          {% else %}
                             <span class="sd-modality-pill">
                               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                                 <circle cx="12" cy="10" r="3"></circle>
                               </svg>
-                              <span>{% if 'online' in loc_lower or 'zoom' in loc_lower or 'teams' in loc_lower or 'meet' in loc_lower or 'virtual' in loc_lower %}Online{% else %}In-Person{% endif %}</span>
+                              <span>In-Person</span>
                             </span>
-                          {% endwith %}
-                          <span class="sd-appt-location">{% if appt.meeting_location %}{{ appt.meeting_location }}{% elif appt.display_location %}{{ appt.display_location }}{% else %}Venue to be announced{% endif %}</span>
+                            <span class="sd-appt-location">{% if appt.meeting_location %}{{ appt.meeting_location }}{% elif appt.display_location %}{{ appt.display_location }}{% else %}Venue to be announced{% endif %}</span>
+                          {% endif %}
                         </div>
                       </article>
                     {% endfor %}
@@ -460,28 +473,33 @@
                     <span class="sd-status-pill sd-status-pill--pending">{{ next_appointment.get_status_display }}</span>
                   {% endif %}
 
-                  {% with loc_lower=next_appointment.display_location|lower %}
-                    {% if 'online' in loc_lower or 'zoom' in loc_lower or 'teams' in loc_lower or 'meet' in loc_lower or 'virtual' in loc_lower %}
-                      <span class="sd-modality-pill">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                        </svg>
-                        <span>Online</span>
-                      </span>
-                    {% else %}
-                      <span class="sd-modality-pill">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                          <circle cx="12" cy="10" r="3"></circle>
-                        </svg>
-                        <span>In-Person</span>
-                      </span>
-                    {% endif %}
-                  {% endwith %}
+                  {% if next_appointment.is_online %}
+                    <span class="sd-modality-pill">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                      </svg>
+                      <span>Online</span>
+                    </span>
+                  {% else %}
+                    <span class="sd-modality-pill">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                      </svg>
+                      <span>In-Person</span>
+                    </span>
+                  {% endif %}
                 </div>
 
-                <a href="{% url 'appointment_detail' next_appointment.id %}" class="sd-upnext-cta">Open consultation</a>
+                {% if next_appointment.is_online and next_appointment.status == 'APPROVED' and next_appointment.meeting_link_url %}
+                  <a href="{{ next_appointment.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="sd-upnext-cta">Join Online Meeting</a>
+                {% else %}
+                  {% if next_appointment.is_online %}
+                    <p class="sd-upnext-advisor">Online &bull; Meeting link pending from advisor</p>
+                  {% endif %}
+                  <a href="{% url 'appointment_detail' next_appointment.id %}" class="sd-upnext-cta">Open consultation</a>
+                {% endif %}
               {% else %}
                 <h2 class="sd-upnext-title">No upcoming session</h2>
                 <p class="sd-upnext-advisor">Select a faculty advisor and reserve an open 30-minute window.</p>

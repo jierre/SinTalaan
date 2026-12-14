@@ -128,7 +128,14 @@
               </span>
             {% endif %}
             <span class="ma-modality-pill">
-              <span class="ma-dot {% if req.modality == 'Online' %}ma-dot--gold{% else %}ma-dot--maroon{% endif %}" aria-hidden="true"></span>
+              {% if req.modality == 'Online' %}
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+              {% else %}
+                <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
+              {% endif %}
               <span>{{ req.modality }}</span>
             </span>
           </div>
@@ -139,11 +146,23 @@
         <div class="ma-card-subline">
           <span>{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</span>
           <span class="ma-loc-inline">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-              <circle cx="12" cy="10" r="3"></circle>
-            </svg>
-            <span>{{ req.location_display }}</span>
+            {% if req.is_online %}
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+              </svg>
+              {% if req.meeting_link_url %}
+                <a href="{{ req.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
+              {% else %}
+                <span>Online &bull; Meeting link pending from advisor</span>
+              {% endif %}
+            {% else %}
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+              <span>{{ req.location_display }}</span>
+            {% endif %}
           </span>
         </div>
         {% if req.prep_notes %}

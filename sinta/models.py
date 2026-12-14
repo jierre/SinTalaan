@@ -57,6 +57,10 @@ class User(AbstractUser):
 
 
 class AvailabilitySlot(models.Model):
+    class Modality(models.TextChoices):
+        IN_PERSON = 'IN_PERSON', 'In-Person'
+        ONLINE = 'ONLINE', 'Online'
+
     professor = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -66,7 +70,13 @@ class AvailabilitySlot(models.Model):
     date = models.DateField()
     start_time = models.TimeField()
     end_time = models.TimeField()
+    modality = models.CharField(
+        max_length=20,
+        choices=Modality.choices,
+        default=Modality.IN_PERSON,
+    )
     location = models.CharField(max_length=150, blank=True, default='')
+    meeting_link = models.URLField(max_length=500, blank=True, default='')
     is_blocked = models.BooleanField(default=False)
 
     class Meta:
@@ -120,6 +130,10 @@ class Appointment(models.Model):
         DECLINED = 'DECLINED', 'Declined'
         CANCELLED = 'CANCELLED', 'Cancelled'
 
+    class Modality(models.TextChoices):
+        IN_PERSON = 'IN_PERSON', 'In-Person'
+        ONLINE = 'ONLINE', 'Online'
+
     student = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -142,7 +156,13 @@ class Appointment(models.Model):
     )
     start_time = models.TimeField()
     end_time = models.TimeField()
+    modality = models.CharField(
+        max_length=20,
+        choices=Modality.choices,
+        default=Modality.IN_PERSON,
+    )
     location = models.CharField(max_length=150, blank=True, default='')
+    meeting_link = models.URLField(max_length=500, blank=True, default='')
     purpose = models.TextField()
     status = models.CharField(
         max_length=20,

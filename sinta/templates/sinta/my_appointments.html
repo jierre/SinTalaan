@@ -330,7 +330,14 @@
                         </span>
                       {% endif %}
                       <span class="ma-modality-pill">
-                        <span class="ma-dot {% if appt.modality == 'Online' %}ma-dot--gold{% else %}ma-dot--maroon{% endif %}" aria-hidden="true"></span>
+                        {% if appt.modality == 'Online' %}
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                          </svg>
+                        {% else %}
+                          <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
+                        {% endif %}
                         <span>{{ appt.modality }}</span>
                       </span>
                     </div>
@@ -341,21 +348,24 @@
                   <div class="ma-card-subline">
                     <span>{{ appt.professor_name }}</span>
                     <span class="ma-loc-inline">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                        <circle cx="12" cy="10" r="3"></circle>
-                      </svg>
-                      <span>{{ appt.meeting_location }}</span>
+                      {% if appt.is_online %}
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                        </svg>
+                        {% if appt.status == 'APPROVED' and appt.meeting_link_url %}
+                          <a href="{{ appt.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
+                        {% else %}
+                          <span>Online &bull; Meeting link pending from advisor</span>
+                        {% endif %}
+                      {% else %}
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                          <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <span>{{ appt.meeting_location }}</span>
+                      {% endif %}
                     </span>
-                  </div>
-
-                  <div class="ma-roster-box">
-                    <div class="ma-roster-eyebrow">ATTENDANCE ROSTER ({{ appt.roster_count }})</div>
-                    <div class="ma-roster-chips">
-                      {% for member in appt.roster_items %}
-                        <span class="ma-roster-chip">{{ member }}</span>
-                      {% endfor %}
-                    </div>
                   </div>
 
                   <div class="ma-action-footer">
@@ -449,7 +459,14 @@
                       <span class="ma-ref-id">{{ appt.ref_code }}</span>
                       <span class="ma-status-pill ma-status-pill--muted">{{ appt.get_status_display }}</span>
                       <span class="ma-modality-pill">
-                        <span class="ma-dot {% if appt.modality == 'Online' %}ma-dot--gold{% else %}ma-dot--maroon{% endif %}" aria-hidden="true"></span>
+                        {% if appt.modality == 'Online' %}
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                          </svg>
+                        {% else %}
+                          <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
+                        {% endif %}
                         <span>{{ appt.modality }}</span>
                       </span>
                     </div>
@@ -460,11 +477,23 @@
                   <div class="ma-card-subline">
                     <span>{{ appt.professor_name }}</span>
                     <span class="ma-loc-inline">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                        <circle cx="12" cy="10" r="3"></circle>
-                      </svg>
-                      <span>{{ appt.meeting_location }}</span>
+                      {% if appt.is_online %}
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                        </svg>
+                        {% if appt.status == 'APPROVED' and appt.meeting_link_url %}
+                          <a href="{{ appt.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
+                        {% else %}
+                          <span>Online &bull; Meeting link pending from advisor</span>
+                        {% endif %}
+                      {% else %}
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                          <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <span>{{ appt.meeting_location }}</span>
+                      {% endif %}
                     </span>
                   </div>
 
@@ -561,21 +590,24 @@
                     <div class="ma-card-subline">
                       <span>{{ appt.professor_name }}</span>
                       <span class="ma-loc-inline">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                          <circle cx="12" cy="10" r="3"></circle>
-                        </svg>
-                        <span>{{ appt.meeting_location }}</span>
+                        {% if appt.is_online %}
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                          </svg>
+                          {% if appt.status == 'APPROVED' and appt.meeting_link_url %}
+                            <a href="{{ appt.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
+                          {% else %}
+                            <span>Online &bull; Meeting link pending from advisor</span>
+                          {% endif %}
+                        {% else %}
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                          </svg>
+                          <span>{{ appt.meeting_location }}</span>
+                        {% endif %}
                       </span>
-                    </div>
-
-                    <div class="ma-roster-box">
-                      <div class="ma-roster-eyebrow">ATTENDANCE ROSTER ({{ appt.roster_count }})</div>
-                      <div class="ma-roster-chips">
-                        {% for member in appt.roster_items %}
-                          <span class="ma-roster-chip">{{ member }}</span>
-                        {% endfor %}
-                      </div>
                     </div>
 
                     <div class="ma-action-footer">
