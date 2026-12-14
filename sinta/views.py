@@ -1036,7 +1036,11 @@ def _enrich_chat_threads(threads, viewer, is_student):
     appt_ids = [t.id for t in threads]
     latest_map = {}
     if appt_ids:
-        for m in ConsultationMessage.objects.filter(appointment_id__in=appt_ids).order_by('appointment_id', '-created_at', '-id'):
+        for m in (
+            ConsultationMessage.objects.filter(appointment_id__in=appt_ids)
+            .only('id', 'appointment_id', 'sender_id', 'body', 'attachment_name', 'created_at')
+            .order_by('appointment_id', '-created_at', '-id')
+        ):
             if m.appointment_id not in latest_map:
                 latest_map[m.appointment_id] = m
 
@@ -1884,7 +1888,10 @@ def professor_dashboard(request):
         if a.date == today and a.start_time <= now_time and a.end_time >= now_time
     )
 
-    all_slots = list(AvailabilitySlot.objects.filter(professor=request.user))
+    all_slots = list(
+        AvailabilitySlot.objects.filter(professor=request.user)
+        .prefetch_related('appointments')
+    )
     room_counts = Counter(
         s.location.strip()
         for s in all_slots
@@ -1892,14 +1899,11 @@ def professor_dashboard(request):
     )
     default_room = (room_counts.most_common(1)[0][0] if room_counts else 'MAIN BLDG. RM. S-304').upper()
 
-    upcoming_slots = (
-        AvailabilitySlot.objects.filter(professor=request.user, is_blocked=False)
-        .filter(Q(date__gt=today) | Q(date=today, end_time__gt=now_time))
-        .prefetch_related('appointments')
-    )
     open_slots_count = sum(
-        1 for s in upcoming_slots
-        if not any(
+        1 for s in all_slots
+        if not s.is_blocked
+        and (s.date > today or (s.date == today and s.end_time > now_time))
+        and not any(
             a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED, Appointment.Status.APPROVED]
             for a in s.appointments.all()
         )
@@ -2189,18 +2193,12 @@ def professor_availability(request):
     room_counts = Counter(s.location.strip() for s in my_slots if s.location and s.location.strip() and not _is_online_location(s.location))
     default_room = room_counts.most_common(1)[0][0] if room_counts else 'Main Bldg. Rm. S-304'
 
-    active_slots_count = AvailabilitySlot.objects.filter(
-        professor=request.user
-    ).filter(
-        Q(date__gt=today) | Q(date=today, end_time__gt=now_time)
-    ).count()
-
-    next_slot = (
-        AvailabilitySlot.objects.filter(professor=request.user)
-        .filter(Q(date__gt=today) | Q(date=today, end_time__gt=now_time))
-        .order_by('date', 'start_time')
-        .first()
-    )
+    upcoming_my_slots = [
+        s for s in my_slots
+        if s.date > today or (s.date == today and s.end_time > now_time)
+    ]
+    active_slots_count = len(upcoming_my_slots)
+    next_slot = upcoming_my_slots[0] if upcoming_my_slots else None
 
     total_hours = 0.0
     grouped = {}

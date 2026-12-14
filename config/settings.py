@@ -98,7 +98,9 @@ if DATABASE_URL:
         DATABASES = {
             'default': dj_database_url.parse(
                 DATABASE_URL,
-                conn_max_age=0,
+                conn_max_age=60,
+                conn_health_checks=True,
+                disable_server_side_cursors=True,
                 ssl_require=True,
             ),
         }
@@ -113,7 +115,9 @@ if DATABASE_URL:
                 'PASSWORD': unquote(_parsed.password or ''),
                 'HOST': _parsed.hostname or 'localhost',
                 'PORT': str(_parsed.port or 5432),
-                'CONN_MAX_AGE': 0,
+                'CONN_MAX_AGE': 60,
+                'CONN_HEALTH_CHECKS': True,
+                'DISABLE_SERVER_SIDE_CURSORS': True,
                 'OPTIONS': {
                     'sslmode': 'require',
                 },
@@ -167,6 +171,7 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 WHITENOISE_USE_FINDERS = True
+WHITENOISE_MAX_AGE = 31536000
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
@@ -219,3 +224,17 @@ MAILERS = {
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "")
 BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "SinTalaan PUP Portal")
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'WARNING',
+    },
+}
