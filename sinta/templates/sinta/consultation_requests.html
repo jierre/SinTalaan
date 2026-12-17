@@ -6,422 +6,489 @@
 
 {% block content %}
 <div class="ma-inner">
-  <!-- Header & Filter Card -->
-  <section class="ma-header-card cr-header-card" aria-label="Consultation Requests Header and Filters">
-    <div class="ma-header-top">
-      <div>
-        <h1 class="cr-page-title">Consultation Requests</h1>
-        <p class="ma-page-subtitle">Review incoming student bookings, reschedules, and signed records.</p>
+  <section class="cr-ledger-panel" aria-label="Consultation Requests">
+    <!-- Unified Header & Filter Bar -->
+    <div class="cr-ledger-head">
+      <div class="ma-header-top">
+        <div>
+          <h1 class="cr-page-title">Consultation Requests</h1>
+          <p class="ma-page-subtitle">Review incoming student bookings, reschedules, and signed records.</p>
+        </div>
+
+        <div class="ma-search-wrap cr-search-wrap">
+          <svg class="ma-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="crSearchInput" class="ma-search-input" placeholder="Search student, Ref ID, or topic" aria-label="Search student, Ref ID, or topic" autocomplete="off">
+        </div>
       </div>
 
-      <div class="ma-search-wrap cr-search-wrap">
-        <svg class="ma-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input type="text" id="crSearchInput" class="ma-search-input" placeholder="Search student, Ref ID, topic..." aria-label="Search student, Ref ID, or topic" autocomplete="off">
+      <div class="ma-filter-row">
+        <div class="ma-tabs" role="tablist" aria-label="Filter consultation requests by status">
+          <button type="button" class="ma-tab is-active" data-tab="all" role="tab" aria-selected="true">All ({{ total_count }})</button>
+          <button type="button" class="ma-tab" data-tab="pending" role="tab" aria-selected="false">Pending</button>
+          <button type="button" class="ma-tab" data-tab="confirmed" role="tab" aria-selected="false">Confirmed</button>
+          <button type="button" class="ma-tab" data-tab="completed" role="tab" aria-selected="false">Completed ({{ archived_count }})</button>
+          <button type="button" class="ma-tab" data-tab="cancelled" role="tab" aria-selected="false">Cancelled</button>
+        </div>
       </div>
     </div>
 
-    <div class="ma-filter-row">
-      <div class="ma-tabs" role="tablist" aria-label="Filter consultation requests by status">
-        <button type="button" class="ma-tab is-active" data-tab="all" role="tab" aria-selected="true">All ({{ total_count }})</button>
-        <button type="button" class="ma-tab" data-tab="pending" role="tab" aria-selected="false">Pending</button>
-        <button type="button" class="ma-tab" data-tab="confirmed" role="tab" aria-selected="false">Confirmed</button>
-        <button type="button" class="ma-tab" data-tab="completed" role="tab" aria-selected="false">Completed ({{ archived_count }})</button>
-        <button type="button" class="ma-tab" data-tab="cancelled" role="tab" aria-selected="false">Cancelled</button>
+    <!-- Group 1: Needs Confirmation -->
+    <div id="crNeedsConfirmSection" class="cr-ledger-section" {% if not needs_confirmation_requests %}hidden{% endif %} aria-labelledby="crNeedsConfirmLabel">
+      <div class="cr-section-band">
+        <h2 id="crNeedsConfirmLabel" class="cr-section-title">
+          <span class="cr-status-dot cr-status-dot--amber" aria-hidden="true"></span>
+          <span>Needs Confirmation (<span id="crNeedsConfirmCount">{{ needs_confirmation_count }}</span>)</span>
+        </h2>
       </div>
-    </div>
-  </section>
 
-  <!-- Active Consultation Queue -->
-  <section id="crActiveSection" class="ma-section" aria-labelledby="crActiveLabel">
-    <div class="ma-section-bar">
-      <h2 id="crActiveLabel" class="ma-section-eyebrow">ACTIVE QUEUE ({{ active_count }})</h2>
-    </div>
+      <div class="cr-ledger-list" id="crNeedsConfirmList">
+        {% for req in needs_confirmation_requests %}
+          <article class="cr-ledger-row"
+                   data-section="needs_confirm"
+                   data-status="{{ req.filter_status }}"
+                   data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
+            <div class="pfd-date-rail cr-date-rail" aria-hidden="true">
+              <span class="pfd-date-day">{{ req.date|date:"D"|upper }}</span>
+              <span class="pfd-date-num">{{ req.date|date:"d" }}</span>
+              <span class="pfd-date-mon">{{ req.date|date:"M"|upper }}</span>
+            </div>
 
-    <div class="ma-cards-stack" id="crActiveCardsList">
-      {% for req in active_requests %}
-        <article class="ma-appt-card"
-                 data-section="active"
-                 data-status="{{ req.filter_status }}"
-                 data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
-          <div class="ma-card-meta-row">
-            <div class="ma-meta-left">
-              <span class="ma-ref-id">{{ req.ref_code }}</span>
-              {% if req.status == 'APPROVED' %}
-                <span class="ma-status-pill ma-status-pill--confirmed">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                  </svg>
-                  <span>{% if req.live_session_state == 'Ongoing' %}Ongoing{% else %}Confirmed{% endif %}</span>
-                </span>
-              {% else %}
-                <span class="ma-status-pill ma-status-pill--pending">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                  <span>{% if req.status == 'SUGGESTED' %}Suggested{% else %}Pending{% endif %}</span>
-                </span>
-              {% endif %}
-              <span class="ma-modality-pill">
-                {% if req.modality == 'Online' %}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                  </svg>
-                {% else %}
-                  <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
+            <div class="cr-col-subject">
+              <div class="cr-row-top">
+                <a href="{% url 'appointment_detail' req.id %}" class="cr-row-topic">{{ req.topic }}</a>
+                <span class="cr-ref-plain">{{ req.ref_code }}</span>
+                {% if req.status == 'SUGGESTED' %}
+                  <span class="cr-quiet-state">Reschedule Proposed</span>
                 {% endif %}
-                <span>{{ req.modality }}</span>
-              </span>
-            </div>
-            <div class="ma-datetime">{{ req.date|date:"D, M d, Y"|upper }} &bull; {{ req.start_time|time:"h:i A" }} &ndash; {{ req.end_time|time:"h:i A" }}</div>
-          </div>
-
-          <h3 class="ma-card-title">{{ req.topic }}</h3>
-          <div class="ma-card-subline">
-            <span>{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</span>
-            <span class="ma-loc-inline">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                <circle cx="12" cy="10" r="3"></circle>
-              </svg>
-              <span>{{ req.location_display }}</span>
-            </span>
-          </div>
-          {% if req.prep_notes %}
-            <p class="cr-prep-notes">{{ req.prep_notes }}</p>
-          {% endif %}
-
-          <div class="ma-action-footer">
-            <div class="ma-footer-left">
-              <a href="{% url 'professor_messages_thread' req.id %}" class="sd-icon-btn" title="Message &amp; Files" aria-label="Message &amp; Files">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                </svg>
-              </a>
-              <a href="{% url 'appointment_detail' req.id %}" class="ma-outline-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                  <circle cx="12" cy="12" r="3"></circle>
-                </svg>
-                <span>View appointment</span>
-              </a>
+              </div>
+              <div class="cr-row-student-line">
+                <span class="cr-row-student">{{ req.student_name }}</span>
+                {% if req.student_section %}
+                  <span class="cr-meta-sep" aria-hidden="true"></span>
+                  <span class="cr-section-plain">{{ req.student_section }}</span>
+                {% endif %}
+              </div>
             </div>
 
-            <div class="ma-secondary-group">
+            <div class="cr-col-schedule">
+              <div class="cr-row-time-wrap">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span class="cr-row-time">{{ req.start_time|time:"h:i A" }} - {{ req.end_time|time:"h:i A" }}</span>
+              </div>
+              <div class="cr-row-venue-wrap" title="{{ req.location_display }}">
+                <span class="cr-mod-inline {% if req.is_online %}cr-mod-inline--online{% else %}cr-mod-inline--inperson{% endif %}">
+                  {% if req.is_online %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                    </svg>
+                  {% else %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                  {% endif %}
+                  <span>{{ req.modality }}</span>
+                </span>
+                <span class="cr-meta-sep" aria-hidden="true"></span>
+                <span class="cr-row-loc-text">{{ req.location_display }}</span>
+              </div>
+            </div>
+
+            <div class="cr-row-actions">
               {% if req.status == 'PENDING' %}
                 <form method="POST" action="{% url 'update_appointment_status' req.id 'approve' %}" class="cr-inline-form">
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{% url 'professor_requests' %}">
                   <input type="hidden" name="location" value="{{ req.raw_location }}">
-                  {% if req.is_online %}
-                    <input type="url" name="meeting_link" value="{{ req.meeting_link_url }}" placeholder="https://meet.google.com/... (optional)" aria-label="Online meeting link" class="dr-control" style="min-width:210px;">
-                  {% endif %}
-                  <button type="submit" class="ma-primary-btn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    <span>Confirm</span>
-                  </button>
+                  <button type="submit" class="cr-btn cr-btn-primary">Confirm</button>
                 </form>
-
-                <button type="button"
-                        class="ma-outline-btn"
-                        data-open-reschedule
-                        data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
-                        data-ref="{{ req.ref_code }}"
-                        data-student="{{ req.student_name }}"
-                        data-date="{{ req.date|date:'Y-m-d' }}"
-                        data-start="{{ req.start_time|time:'H:i' }}"
-                        data-end="{{ req.end_time|time:'H:i' }}"
-                        data-location="{{ req.raw_location }}"
-                        data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
-                        data-meeting-link="{{ req.meeting_link_url }}">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                  </svg>
-                  <span>Reschedule</span>
-                </button>
-
-                <button type="button"
-                        class="ma-outline-btn ma-outline-btn--cancel"
-                        data-open-decline
-                        data-action-url="{% url 'update_appointment_status' req.id 'decline' %}"
-                        data-ref="{{ req.ref_code }}"
-                        data-student="{{ req.student_name }}"
-                        data-mode="decline">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="15" y1="9" x2="9" y2="15"></line>
-                    <line x1="9" y1="9" x2="15" y2="15"></line>
-                  </svg>
-                  <span>Decline</span>
-                </button>
-              {% elif req.status == 'SUGGESTED' %}
-                <button type="button"
-                        class="ma-outline-btn"
-                        data-open-reschedule
-                        data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
-                        data-ref="{{ req.ref_code }}"
-                        data-student="{{ req.student_name }}"
-                        data-date="{{ req.date|date:'Y-m-d' }}"
-                        data-start="{{ req.start_time|time:'H:i' }}"
-                        data-end="{{ req.end_time|time:'H:i' }}"
-                        data-location="{{ req.raw_location }}"
-                        data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
-                        data-meeting-link="{{ req.meeting_link_url }}">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                  </svg>
-                  <span>Reschedule</span>
-                </button>
-
-                <button type="button"
-                        class="ma-outline-btn ma-outline-btn--cancel"
-                        data-open-decline
-                        data-action-url="{% url 'update_appointment_status' req.id 'decline' %}"
-                        data-ref="{{ req.ref_code }}"
-                        data-student="{{ req.student_name }}"
-                        data-mode="decline">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="15" y1="9" x2="9" y2="15"></line>
-                    <line x1="9" y1="9" x2="15" y2="15"></line>
-                  </svg>
-                  <span>Decline</span>
-                </button>
-              {% elif req.status == 'APPROVED' %}
-                <form method="POST" action="{% url 'update_appointment_status' req.id 'complete' %}" class="cr-inline-form">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{% url 'professor_requests' %}">
-                  <button type="submit" class="ma-primary-btn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    <span>Mark Completed</span>
-                  </button>
-                </form>
-
-                <button type="button"
-                        class="ma-outline-btn"
-                        data-open-reschedule
-                        data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
-                        data-ref="{{ req.ref_code }}"
-                        data-student="{{ req.student_name }}"
-                        data-date="{{ req.date|date:'Y-m-d' }}"
-                        data-start="{{ req.start_time|time:'H:i' }}"
-                        data-end="{{ req.end_time|time:'H:i' }}"
-                        data-location="{{ req.raw_location }}"
-                        data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
-                        data-meeting-link="{{ req.meeting_link_url }}">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                  </svg>
-                  <span>Reschedule</span>
-                </button>
-
-                <button type="button"
-                        class="ma-outline-btn ma-outline-btn--cancel"
-                        data-open-decline
-                        data-action-url="{% url 'update_appointment_status' req.id 'cancel' %}"
-                        data-ref="{{ req.ref_code }}"
-                        data-student="{{ req.student_name }}"
-                        data-mode="cancel">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="15" y1="9" x2="9" y2="15"></line>
-                    <line x1="9" y1="9" x2="15" y2="15"></line>
-                  </svg>
-                  <span>Decline</span>
-                </button>
               {% endif %}
-            </div>
-          </div>
-        </article>
-      {% endfor %}
 
-      <div id="crActiveEmptyState" class="ma-dashed-empty" {% if active_requests %}hidden{% endif %}>
-        No active consultation requests match this view.
-      </div>
-    </div>
-  </section>
-
-  <!-- Cancelled Section (visible when Cancelled tab is active) -->
-  <section id="crCancelledSection" class="ma-section" hidden aria-labelledby="crCancelledLabel">
-    <div class="ma-section-bar">
-      <h2 id="crCancelledLabel" class="ma-section-eyebrow">CANCELLED &amp; DECLINED ({{ cancelled_count }})</h2>
-    </div>
-
-    <div class="ma-cards-stack" id="crCancelledCardsList">
-      {% for req in cancelled_requests %}
-        <article class="ma-appt-card"
-                 data-section="cancelled"
-                 data-status="cancelled"
-                 data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
-          <div class="ma-card-meta-row">
-            <div class="ma-meta-left">
-              <span class="ma-ref-id">{{ req.ref_code }}</span>
-              <span class="ma-status-pill ma-status-pill--muted">{{ req.get_status_display }}</span>
-              <span class="ma-modality-pill">
-                {% if req.modality == 'Online' %}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                  </svg>
-                {% else %}
-                  <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
-                {% endif %}
-                <span>{{ req.modality }}</span>
-              </span>
-            </div>
-            <div class="ma-datetime">{{ req.date|date:"D, M d, Y"|upper }} &bull; {{ req.start_time|time:"h:i A" }} &ndash; {{ req.end_time|time:"h:i A" }}</div>
-          </div>
-
-          <h3 class="ma-card-title">{{ req.topic }}</h3>
-          <div class="ma-card-subline">
-            <span>{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</span>
-            <span class="ma-loc-inline">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                <circle cx="12" cy="10" r="3"></circle>
-              </svg>
-              <span>{{ req.location_display }}</span>
-            </span>
-          </div>
-
-          <div class="ma-action-footer">
-            <div class="ma-footer-left">
-              <a href="{% url 'professor_messages_thread' req.id %}" class="sd-icon-btn" title="Message &amp; Files" aria-label="Message &amp; Files">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <a href="{% url 'professor_messages_thread' req.id %}" class="cr-icon-btn" title="Message student" aria-label="Message student">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                 </svg>
               </a>
-              <a href="{% url 'appointment_detail' req.id %}" class="ma-outline-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                  <circle cx="12" cy="12" r="3"></circle>
-                </svg>
-                <span>View appointment</span>
-              </a>
-            </div>
-          </div>
-        </article>
-      {% endfor %}
 
-      <div id="crCancelledEmptyState" class="ma-dashed-empty" {% if cancelled_requests %}hidden{% endif %}>
-        No cancelled or declined records found.
-      </div>
-    </div>
-  </section>
-
-  <!-- Completed & Signed Archive Box -->
-  <section id="crArchiveSection" class="ma-archive-card" aria-labelledby="crArchiveHeading">
-    <button type="button" class="ma-archive-toggle" id="crArchiveToggleBtn" aria-expanded="false" aria-controls="crArchiveBody">
-      <div class="ma-archive-left">
-        <div class="ma-archive-tile" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="21 8 21 21 3 21 3 8"></polyline>
-            <rect x="1" y="3" width="22" height="5"></rect>
-            <line x1="10" y1="12" x2="14" y2="12"></line>
-          </svg>
-        </div>
-        <div>
-          <h2 id="crArchiveHeading" class="ma-archive-title">Completed &amp; Signed Archive ({{ archived_count }})</h2>
-          <p class="ma-archive-sub">Signed advising minutes and closed records.</p>
-        </div>
-      </div>
-
-      <div class="ma-archive-right">
-        <span class="ma-verified-badge">VERIFIED ARCHIVE</span>
-        <svg class="ma-archive-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-      </div>
-    </button>
-
-    <div id="crArchiveBody" class="ma-archive-body" hidden>
-      <div class="ma-cards-stack" id="crArchiveCardsList">
-        {% for req in archived_requests %}
-          <article class="ma-appt-card ma-appt-card--archived"
-                   data-section="archive"
-                   data-status="completed"
-                   data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
-            <div class="ma-card-meta-row">
-              <div class="ma-meta-left">
-                <span class="ma-ref-id">{{ req.ref_code }}</span>
-                <span class="ma-status-pill ma-status-pill--confirmed">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              <div class="cr-menu-wrap">
+                <button type="button" class="cr-icon-btn cr-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for {{ req.ref_code }}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1"></circle>
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="12" cy="19" r="1"></circle>
                   </svg>
-                  <span>Completed</span>
-                </span>
-                <span class="ma-modality-pill">
-                  <span class="ma-dot {% if req.modality == 'Online' %}ma-dot--gold{% else %}ma-dot--maroon{% endif %}" aria-hidden="true"></span>
-                  <span>{{ req.modality }}</span>
-                </span>
-              </div>
-              <div class="ma-datetime">{{ req.date|date:"D, M d, Y"|upper }} &bull; {{ req.start_time|time:"h:i A" }} &ndash; {{ req.end_time|time:"h:i A" }}</div>
-            </div>
-
-            <h3 class="ma-card-title">{{ req.topic }}</h3>
-            <div class="ma-card-subline">
-              <span>{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</span>
-              <span class="ma-loc-inline">
-                {% if req.is_online %}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                  </svg>
-                  {% if req.meeting_link_url %}
-                    <a href="{{ req.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
-                  {% else %}
-                    <span>Online &bull; Meeting link pending from advisor</span>
-                  {% endif %}
-                {% else %}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg>
-                  <span>{{ req.location_display }}</span>
-                {% endif %}
-              </span>
-            </div>
-
-            <div class="ma-action-footer">
-              <div class="ma-footer-left">
-                <a href="{% url 'professor_messages_thread' req.id %}" class="sd-icon-btn" title="Message &amp; Files" aria-label="Message &amp; Files">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                </a>
-                <a href="{% url 'appointment_detail' req.id %}" class="ma-outline-btn">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                  <span>View appointment</span>
-                </a>
+                </button>
+                <div class="cr-menu-popover" role="menu" hidden>
+                  <a href="{% url 'appointment_detail' req.id %}" class="cr-menu-item" role="menuitem">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <span>View Full Record</span>
+                  </a>
+                  <button type="button"
+                          class="cr-menu-item"
+                          role="menuitem"
+                          data-open-reschedule
+                          data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
+                          data-ref="{{ req.ref_code }}"
+                          data-student="{{ req.student_name }}"
+                          data-date="{{ req.date|date:'Y-m-d' }}"
+                          data-start="{{ req.start_time|time:'H:i' }}"
+                          data-end="{{ req.end_time|time:'H:i' }}"
+                          data-location="{{ req.raw_location }}"
+                          data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
+                          data-meeting-link="{{ req.meeting_link_url }}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    <span>Reschedule</span>
+                  </button>
+                  <div class="cr-menu-divider" role="separator"></div>
+                  <button type="button"
+                          class="cr-menu-item cr-menu-item--danger"
+                          role="menuitem"
+                          data-open-decline
+                          data-action-url="{% url 'update_appointment_status' req.id 'decline' %}"
+                          data-ref="{{ req.ref_code }}"
+                          data-student="{{ req.student_name }}"
+                          data-mode="decline">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="15" y1="9" x2="9" y2="15"></line>
+                      <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                    <span>Decline</span>
+                  </button>
+                </div>
               </div>
             </div>
           </article>
         {% endfor %}
+      </div>
+    </div>
 
-        <div id="crArchiveEmptyState" class="ma-dashed-empty" {% if archived_requests %}hidden{% endif %}>
-          No completed consultation records found.
+    <!-- Group 2: Confirmed & Upcoming -->
+    <div id="crConfirmedSection" class="cr-ledger-section" {% if not confirmed_upcoming_requests %}hidden{% endif %} aria-labelledby="crConfirmedLabel">
+      <div class="cr-section-band">
+        <h2 id="crConfirmedLabel" class="cr-section-title">
+          <span class="cr-status-dot cr-status-dot--emerald" aria-hidden="true"></span>
+          <span>Confirmed &amp; Upcoming (<span id="crConfirmedCount">{{ confirmed_upcoming_count }}</span>)</span>
+        </h2>
+      </div>
+
+      <div class="cr-ledger-list" id="crConfirmedList">
+        {% for req in confirmed_upcoming_requests %}
+          <article class="cr-ledger-row"
+                   data-section="confirmed_upcoming"
+                   data-status="{{ req.filter_status }}"
+                   data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
+            <div class="pfd-date-rail cr-date-rail" aria-hidden="true">
+              <span class="pfd-date-day">{{ req.date|date:"D"|upper }}</span>
+              <span class="pfd-date-num">{{ req.date|date:"d" }}</span>
+              <span class="pfd-date-mon">{{ req.date|date:"M"|upper }}</span>
+            </div>
+
+            <div class="cr-col-subject">
+              <div class="cr-row-top">
+                <a href="{% url 'appointment_detail' req.id %}" class="cr-row-topic">{{ req.topic }}</a>
+                <span class="cr-ref-plain">{{ req.ref_code }}</span>
+                {% if req.live_session_state == 'Ongoing' %}
+                  <span class="cr-quiet-state cr-quiet-state--ongoing">Ongoing</span>
+                {% endif %}
+              </div>
+              <div class="cr-row-student-line">
+                <span class="cr-row-student">{{ req.student_name }}</span>
+                {% if req.student_section %}
+                  <span class="cr-meta-sep" aria-hidden="true"></span>
+                  <span class="cr-section-plain">{{ req.student_section }}</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="cr-col-schedule">
+              <div class="cr-row-time-wrap">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span class="cr-row-time">{{ req.start_time|time:"h:i A" }} - {{ req.end_time|time:"h:i A" }}</span>
+              </div>
+              <div class="cr-row-venue-wrap" title="{{ req.location_display }}">
+                <span class="cr-mod-inline {% if req.is_online %}cr-mod-inline--online{% else %}cr-mod-inline--inperson{% endif %}">
+                  {% if req.is_online %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                    </svg>
+                  {% else %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                  {% endif %}
+                  <span>{{ req.modality }}</span>
+                </span>
+                <span class="cr-meta-sep" aria-hidden="true"></span>
+                <span class="cr-row-loc-text">{{ req.location_display }}</span>
+              </div>
+            </div>
+
+            <div class="cr-row-actions">
+              <form method="POST" action="{% url 'update_appointment_status' req.id 'complete' %}" class="cr-inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'professor_requests' %}">
+                <button type="submit" class="cr-btn cr-btn-primary">Complete</button>
+              </form>
+
+              <a href="{% url 'professor_messages_thread' req.id %}" class="cr-icon-btn" title="Message student" aria-label="Message student">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </a>
+
+              <div class="cr-menu-wrap">
+                <button type="button" class="cr-icon-btn cr-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for {{ req.ref_code }}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1"></circle>
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="12" cy="19" r="1"></circle>
+                  </svg>
+                </button>
+                <div class="cr-menu-popover" role="menu" hidden>
+                  <a href="{% url 'appointment_detail' req.id %}" class="cr-menu-item" role="menuitem">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <span>View Full Record</span>
+                  </a>
+                  <button type="button"
+                          class="cr-menu-item"
+                          role="menuitem"
+                          data-open-reschedule
+                          data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
+                          data-ref="{{ req.ref_code }}"
+                          data-student="{{ req.student_name }}"
+                          data-date="{{ req.date|date:'Y-m-d' }}"
+                          data-start="{{ req.start_time|time:'H:i' }}"
+                          data-end="{{ req.end_time|time:'H:i' }}"
+                          data-location="{{ req.raw_location }}"
+                          data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
+                          data-meeting-link="{{ req.meeting_link_url }}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    <span>Reschedule</span>
+                  </button>
+                  <div class="cr-menu-divider" role="separator"></div>
+                  <button type="button"
+                          class="cr-menu-item cr-menu-item--danger"
+                          role="menuitem"
+                          data-open-decline
+                          data-action-url="{% url 'update_appointment_status' req.id 'cancel' %}"
+                          data-ref="{{ req.ref_code }}"
+                          data-student="{{ req.student_name }}"
+                          data-mode="cancel">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="15" y1="9" x2="9" y2="15"></line>
+                      <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                    <span>Decline</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Calm Empty State for Active Queue -->
+    <div id="crActiveEmptyState" class="cr-empty-state" {% if active_requests %}hidden{% endif %}>
+      No consultation requests match this view.
+    </div>
+
+    <!-- Cancelled Section (visible when Cancelled tab is active) -->
+    <div id="crCancelledSection" class="cr-ledger-section" hidden aria-labelledby="crCancelledLabel">
+      <div class="cr-section-band">
+        <h2 id="crCancelledLabel" class="cr-section-title">
+          <span class="cr-status-dot cr-status-dot--slate" aria-hidden="true"></span>
+          <span>Cancelled &amp; Declined ({{ cancelled_count }})</span>
+        </h2>
+      </div>
+
+      <div class="cr-ledger-list" id="crCancelledCardsList">
+        {% for req in cancelled_requests %}
+          <article class="cr-ledger-row"
+                   data-section="cancelled"
+                   data-status="cancelled"
+                   data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
+            <div class="pfd-date-rail cr-date-rail" aria-hidden="true">
+              <span class="pfd-date-day">{{ req.date|date:"D"|upper }}</span>
+              <span class="pfd-date-num">{{ req.date|date:"d" }}</span>
+              <span class="pfd-date-mon">{{ req.date|date:"M"|upper }}</span>
+            </div>
+
+            <div class="cr-col-subject">
+              <div class="cr-row-top">
+                <a href="{% url 'appointment_detail' req.id %}" class="cr-row-topic">{{ req.topic }}</a>
+                <span class="cr-ref-plain">{{ req.ref_code }}</span>
+                <span class="cr-quiet-state">{{ req.get_status_display }}</span>
+              </div>
+              <div class="cr-row-student-line">
+                <span class="cr-row-student">{{ req.student_name }}</span>
+                {% if req.student_section %}
+                  <span class="cr-meta-sep" aria-hidden="true"></span>
+                  <span class="cr-section-plain">{{ req.student_section }}</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="cr-col-schedule">
+              <div class="cr-row-time-wrap">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span class="cr-row-time">{{ req.start_time|time:"h:i A" }} - {{ req.end_time|time:"h:i A" }}</span>
+              </div>
+              <div class="cr-row-venue-wrap" title="{{ req.location_display }}">
+                <span class="cr-mod-inline {% if req.is_online %}cr-mod-inline--online{% else %}cr-mod-inline--inperson{% endif %}">
+                  {% if req.is_online %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                    </svg>
+                  {% else %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                  {% endif %}
+                  <span>{{ req.modality }}</span>
+                </span>
+                <span class="cr-meta-sep" aria-hidden="true"></span>
+                <span class="cr-row-loc-text">{{ req.location_display }}</span>
+              </div>
+            </div>
+
+            <div class="cr-row-actions">
+              <a href="{% url 'professor_messages_thread' req.id %}" class="cr-icon-btn" title="Message student" aria-label="Message student">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </a>
+              <a href="{% url 'appointment_detail' req.id %}" class="cr-btn cr-btn-outline">View</a>
+            </div>
+          </article>
+        {% endfor %}
+
+        <div id="crCancelledEmptyState" class="cr-empty-state" {% if cancelled_requests %}hidden{% endif %}>
+          No cancelled or declined records found.
+        </div>
+      </div>
+    </div>
+
+    <!-- Completed & Signed Archive Section -->
+    <div id="crArchiveSection" class="cr-ledger-section" aria-labelledby="crArchiveHeading">
+      <button type="button" class="cr-section-band cr-section-band--toggle" id="crArchiveToggleBtn" aria-expanded="false" aria-controls="crArchiveBody">
+        <span id="crArchiveHeading" class="cr-section-title">
+          <span class="cr-status-dot cr-status-dot--slate" aria-hidden="true"></span>
+          <span>Completed &amp; Signed Archive ({{ archived_count }})</span>
+        </span>
+        <span class="cr-band-right">
+          <span class="cr-verified-tag">VERIFIED ARCHIVE</span>
+          <svg class="cr-band-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </span>
+      </button>
+
+      <div id="crArchiveBody" class="cr-archive-body" hidden>
+        <div class="cr-ledger-list" id="crArchiveCardsList">
+          {% for req in archived_requests %}
+            <article class="cr-ledger-row"
+                     data-section="archive"
+                     data-status="completed"
+                     data-search="{{ req.ref_code }} {{ req.topic }} {{ req.student_name }} {{ req.student_section }} {{ req.location_display }}">
+              <div class="pfd-date-rail cr-date-rail" aria-hidden="true">
+                <span class="pfd-date-day">{{ req.date|date:"D"|upper }}</span>
+                <span class="pfd-date-num">{{ req.date|date:"d" }}</span>
+                <span class="pfd-date-mon">{{ req.date|date:"M"|upper }}</span>
+              </div>
+
+              <div class="cr-col-subject">
+                <div class="cr-row-top">
+                  <a href="{% url 'appointment_detail' req.id %}" class="cr-row-topic">{{ req.topic }}</a>
+                  <span class="cr-ref-plain">{{ req.ref_code }}</span>
+                  <span class="cr-quiet-state">Completed</span>
+                </div>
+                <div class="cr-row-student-line">
+                  <span class="cr-row-student">{{ req.student_name }}</span>
+                  {% if req.student_section %}
+                    <span class="cr-meta-sep" aria-hidden="true"></span>
+                    <span class="cr-section-plain">{{ req.student_section }}</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="cr-col-schedule">
+                <div class="cr-row-time-wrap">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                  <span class="cr-row-time">{{ req.start_time|time:"h:i A" }} - {{ req.end_time|time:"h:i A" }}</span>
+                </div>
+                <div class="cr-row-venue-wrap" title="{{ req.location_display }}">
+                  <span class="cr-mod-inline {% if req.is_online %}cr-mod-inline--online{% else %}cr-mod-inline--inperson{% endif %}">
+                    {% if req.is_online %}
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                      </svg>
+                    {% else %}
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                      </svg>
+                    {% endif %}
+                    <span>{{ req.modality }}</span>
+                  </span>
+                  <span class="cr-meta-sep" aria-hidden="true"></span>
+                  <span class="cr-row-loc-text">{{ req.location_display }}</span>
+                </div>
+              </div>
+
+              <div class="cr-row-actions">
+                <a href="{% url 'professor_messages_thread' req.id %}" class="cr-icon-btn" title="Message student" aria-label="Message student">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                </a>
+                <a href="{% url 'appointment_detail' req.id %}" class="cr-btn cr-btn-outline">View</a>
+              </div>
+            </article>
+          {% endfor %}
+
+          <div id="crArchiveEmptyState" class="cr-empty-state" {% if archived_requests %}hidden{% endif %}>
+            No completed consultation records found.
+          </div>
         </div>
       </div>
     </div>
@@ -532,29 +599,83 @@
         userToggledArchive = true;
         archiveExpandedOnAll = archiveBody.hidden;
         setArchiveExpanded(archiveExpandedOnAll);
+        applyFilters();
       });
     }
+
+    /* Row Overflow Menus */
+    var menuWraps = Array.prototype.slice.call(document.querySelectorAll('.cr-menu-wrap'));
+
+    function closeAllRowMenus(exceptWrap) {
+      for (var i = 0; i < menuWraps.length; i++) {
+        var wrap = menuWraps[i];
+        if (exceptWrap && wrap === exceptWrap) continue;
+        var btn = wrap.querySelector('.cr-menu-trigger');
+        var pop = wrap.querySelector('.cr-menu-popover');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (pop) {
+          pop.hidden = true;
+          pop.classList.remove('is-flip-up');
+        }
+      }
+    }
+
+    for (var mw = 0; mw < menuWraps.length; mw++) {
+      (function (wrap) {
+        var trigger = wrap.querySelector('.cr-menu-trigger');
+        var pop = wrap.querySelector('.cr-menu-popover');
+        if (!trigger || !pop) return;
+
+        trigger.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var wasOpen = !pop.hidden;
+          closeAllRowMenus(wrap);
+          if (wasOpen) {
+            trigger.setAttribute('aria-expanded', 'false');
+            pop.hidden = true;
+            pop.classList.remove('is-flip-up');
+          } else {
+            pop.hidden = false;
+            trigger.setAttribute('aria-expanded', 'true');
+            var rect = trigger.getBoundingClientRect();
+            var popHeight = pop.offsetHeight || 160;
+            var spaceBelow = window.innerHeight - rect.bottom;
+            var spaceAbove = rect.top;
+            pop.classList.toggle('is-flip-up', spaceBelow < popHeight + 12 && spaceAbove > spaceBelow);
+          }
+        });
+      })(menuWraps[mw]);
+    }
+
+    document.addEventListener('click', function (ev) {
+      if (!ev.target.closest('.cr-menu-wrap')) {
+        closeAllRowMenus(null);
+      }
+    });
 
     /* Status Tab & Live Search Filtering */
     var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.ma-tab[data-tab]'));
     var searchInput = document.getElementById('crSearchInput');
-    var activeSection = document.getElementById('crActiveSection');
+    var needsConfirmSection = document.getElementById('crNeedsConfirmSection');
+    var confirmedSection = document.getElementById('crConfirmedSection');
+    var needsConfirmCountEl = document.getElementById('crNeedsConfirmCount');
+    var confirmedCountEl = document.getElementById('crConfirmedCount');
     var cancelledSection = document.getElementById('crCancelledSection');
     var archiveSection = document.getElementById('crArchiveSection');
     var activeEmpty = document.getElementById('crActiveEmptyState');
     var cancelledEmpty = document.getElementById('crCancelledEmptyState');
     var archiveEmpty = document.getElementById('crArchiveEmptyState');
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.ma-appt-card[data-section]'));
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.cr-ledger-row[data-section]'));
     var activeTab = 'all';
 
     function applyFilters() {
+      closeAllRowMenus(null);
       var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
 
-      var showActiveSec = (activeTab === 'all' || activeTab === 'pending' || activeTab === 'confirmed');
+      var showActiveArea = (activeTab === 'all' || activeTab === 'pending' || activeTab === 'confirmed');
       var showCancelledSec = (activeTab === 'cancelled');
       var showArchiveSec = (activeTab === 'all' || activeTab === 'completed');
 
-      if (activeSection) activeSection.hidden = !showActiveSec;
       if (cancelledSection) cancelledSection.hidden = !showCancelledSec;
       if (archiveSection) archiveSection.hidden = !showArchiveSec;
 
@@ -564,12 +685,15 @@
         setArchiveExpanded(userToggledArchive ? archiveExpandedOnAll : false);
       }
 
-      var visibleActive = 0;
+      var visibleNeedsConfirm = 0;
+      var visibleConfirmed = 0;
       var visibleCancelled = 0;
       var visibleArchive = 0;
+      var lastVisibleRow = null;
 
       for (var i = 0; i < cards.length; i++) {
         var card = cards[i];
+        card.classList.remove('is-last-visible');
         var sec = card.getAttribute('data-section');
         var status = card.getAttribute('data-status');
         var hay = (card.getAttribute('data-search') || '').toLowerCase();
@@ -580,13 +704,37 @@
         card.hidden = !show;
 
         if (show) {
-          if (sec === 'active') visibleActive++;
-          else if (sec === 'cancelled') visibleCancelled++;
-          else if (sec === 'archive') visibleArchive++;
+          if (sec === 'needs_confirm') {
+            visibleNeedsConfirm++;
+            if (showActiveArea) lastVisibleRow = card;
+          } else if (sec === 'confirmed_upcoming') {
+            visibleConfirmed++;
+            if (showActiveArea) lastVisibleRow = card;
+          } else if (sec === 'cancelled') {
+            visibleCancelled++;
+            if (showCancelledSec) lastVisibleRow = card;
+          } else if (sec === 'archive') {
+            visibleArchive++;
+            if (showArchiveSec && archiveBody && !archiveBody.hidden) lastVisibleRow = card;
+          }
         }
       }
 
-      if (activeEmpty) activeEmpty.hidden = visibleActive > 0;
+      if (needsConfirmCountEl) needsConfirmCountEl.textContent = String(visibleNeedsConfirm);
+      if (confirmedCountEl) confirmedCountEl.textContent = String(visibleConfirmed);
+
+      if (needsConfirmSection) {
+        needsConfirmSection.hidden = !showActiveArea || visibleNeedsConfirm === 0;
+      }
+      if (confirmedSection) {
+        confirmedSection.hidden = !showActiveArea || visibleConfirmed === 0;
+      }
+
+      if (lastVisibleRow) lastVisibleRow.classList.add('is-last-visible');
+
+      if (activeEmpty) {
+        activeEmpty.hidden = !showActiveArea || (visibleNeedsConfirm + visibleConfirmed > 0);
+      }
       if (cancelledEmpty) cancelledEmpty.hidden = visibleCancelled > 0;
       if (archiveEmpty) archiveEmpty.hidden = visibleArchive > 0;
     }
@@ -659,7 +807,7 @@
         crLocLabel.textContent = nextMod === 'ONLINE' ? 'Meeting Link' : 'Location / Room';
       }
       if (reschedLoc) {
-        reschedLoc.placeholder = nextMod === 'ONLINE' ? 'e.g. https://meet.google.com/...' : 'e.g. Main Bldg. Rm. S-304';
+        reschedLoc.placeholder = nextMod === 'ONLINE' ? 'e.g. https://meet.google.com/abc-defg-hij' : 'e.g. Main Bldg. Rm. S-304';
         var cur = reschedLoc.value.trim();
         if (nextMod === 'ONLINE') {
           if (forceResetVal || !cur || !/^https?:\/\//i.test(cur)) {
@@ -681,10 +829,11 @@
 
     for (var r = 0; r < reschedTriggers.length; r++) {
       reschedTriggers[r].addEventListener('click', function () {
+        closeAllRowMenus(null);
         if (!reschedModal || !reschedForm) return;
         reschedForm.action = this.getAttribute('data-suggest-url') || '';
         if (reschedMeta) {
-          reschedMeta.textContent = (this.getAttribute('data-ref') || '') + ' \u2022 ' + (this.getAttribute('data-student') || '');
+          reschedMeta.textContent = (this.getAttribute('data-ref') || '') + ' / ' + (this.getAttribute('data-student') || '');
         }
         if (reschedDate) reschedDate.value = this.getAttribute('data-date') || '';
         if (reschedStart) reschedStart.value = this.getAttribute('data-start') || '';
@@ -700,6 +849,7 @@
     var declineTriggers = document.querySelectorAll('[data-open-decline]');
     for (var d = 0; d < declineTriggers.length; d++) {
       declineTriggers[d].addEventListener('click', function () {
+        closeAllRowMenus(null);
         if (!declineModal || !declineForm) return;
         var mode = this.getAttribute('data-mode') || 'decline';
         var ref = this.getAttribute('data-ref') || '';
@@ -719,7 +869,10 @@
     }
 
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') closeCrModals();
+      if (ev.key === 'Escape') {
+        closeAllRowMenus(null);
+        closeCrModals();
+      }
     });
 
     applyFilters();

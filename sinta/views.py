@@ -925,6 +925,8 @@ def my_appointments(request):
     )
 
     active_appointments = []
+    pending_appointments = []
+    confirmed_appointments = []
     archived_appointments = []
     cancelled_appointments = []
 
@@ -936,6 +938,7 @@ def my_appointments(request):
         appt.ref_code = f"APT-{appt.id:05d}"
         appt.topic = topic
         appt.professor_name = f"Prof. {appt.professor.display_identity}"
+        appt.professor_department = appt.professor.department.name if appt.professor.department else ''
         appt.meeting_location = loc
         appt.is_online = is_online
         appt.modality = 'Online' if is_online else 'In-Person'
@@ -952,24 +955,29 @@ def my_appointments(request):
         elif appt.status == Appointment.Status.APPROVED:
             appt.filter_status = 'confirmed'
             active_appointments.append(appt)
+            confirmed_appointments.append(appt)
         else:
             appt.filter_status = 'pending'
             active_appointments.append(appt)
+            pending_appointments.append(appt)
 
     archived_appointments.reverse()
     cancelled_appointments.reverse()
 
     active_count = len(active_appointments)
+    pending_appointments_count = len(pending_appointments)
+    confirmed_appointments_count = len(confirmed_appointments)
     archived_count = len(archived_appointments)
     cancelled_count = len(cancelled_appointments)
     total_count = active_count + archived_count + cancelled_count
-    pending_count = sum(
-        1 for a in active_appointments
-        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
-    )
+    pending_count = pending_appointments_count
 
     return render(request, 'sinta/my_appointments.html', {
         'active_appointments': active_appointments,
+        'pending_appointments': pending_appointments,
+        'confirmed_appointments': confirmed_appointments,
+        'pending_appointments_count': pending_appointments_count,
+        'confirmed_appointments_count': confirmed_appointments_count,
         'archived_appointments': archived_appointments,
         'cancelled_appointments': cancelled_appointments,
         'active_count': active_count,
@@ -2145,6 +2153,8 @@ def professor_requests(request):
     )
 
     active_requests = []
+    needs_confirmation_requests = []
+    confirmed_upcoming_requests = []
     archived_requests = []
     cancelled_requests = []
 
@@ -2175,24 +2185,29 @@ def professor_requests(request):
         elif appt.status == Appointment.Status.APPROVED:
             appt.filter_status = 'confirmed'
             active_requests.append(appt)
+            confirmed_upcoming_requests.append(appt)
         else:
             appt.filter_status = 'pending'
             active_requests.append(appt)
+            needs_confirmation_requests.append(appt)
 
     archived_requests.reverse()
     cancelled_requests.reverse()
 
     active_count = len(active_requests)
+    needs_confirmation_count = len(needs_confirmation_requests)
+    confirmed_upcoming_count = len(confirmed_upcoming_requests)
     archived_count = len(archived_requests)
     cancelled_count = len(cancelled_requests)
     total_count = active_count + archived_count + cancelled_count
-    pending_count = sum(
-        1 for a in active_requests
-        if a.status in [Appointment.Status.PENDING, Appointment.Status.SUGGESTED]
-    )
+    pending_count = needs_confirmation_count
 
     return render(request, 'sinta/consultation_requests.html', {
         'active_requests': active_requests,
+        'needs_confirmation_requests': needs_confirmation_requests,
+        'confirmed_upcoming_requests': confirmed_upcoming_requests,
+        'needs_confirmation_count': needs_confirmation_count,
+        'confirmed_upcoming_count': confirmed_upcoming_count,
         'archived_requests': archived_requests,
         'cancelled_requests': cancelled_requests,
         'active_count': active_count,
@@ -2976,6 +2991,8 @@ def professor_documents(request):
     )
     for d in doc_requests:
         d.student_name = d.student.display_identity
+        d.student_display_name = d.student.get_full_name() or d.student.username
+        d.student_section = d.student.section or ''
 
     active_requests = [
         d for d in doc_requests

@@ -318,181 +318,201 @@
             </form>
           </section>
 
-          <!-- Bottom Card: Active Document Requests -->
-          <section id="activeRequestsSection" class="dr-card dr-card--list" aria-labelledby="trackingHeading">
-            <div class="dr-list-head">
-              <div>
-                <div class="dr-eyebrow">ACTIVE REQUESTS (<span id="drActiveCount">{{ active_count|default:0 }}</span>)</div>
-                <h2 id="trackingHeading" class="dr-list-title">Document Requests</h2>
-              </div>
-              <span class="dr-count-pill">{{ requests_count|default:0 }} Total</span>
-            </div>
-
-            <div class="ma-filter-row" style="margin-bottom: 16px;">
-              <div class="ma-tabs" role="tablist" aria-label="Filter document requests by status">
-                <button type="button" class="ma-tab is-active" data-tab="all" role="tab" aria-selected="true">All ({{ requests_count|default:0 }})</button>
-                <button type="button" class="ma-tab" data-tab="pending" role="tab" aria-selected="false">Pending ({{ active_count|default:0 }})</button>
-                <button type="button" class="ma-tab" data-tab="signed" role="tab" aria-selected="false">Signed / Ready</button>
-                <button type="button" class="ma-tab" data-tab="cancelled" role="tab" aria-selected="false">Cancelled</button>
-              </div>
-
-              <div class="ma-search-wrap">
-                <svg class="ma-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input type="text" id="drSearchInput" class="ma-search-input" placeholder="Search Ref ID, faculty, document..." aria-label="Search Ref ID, faculty, or document" autocomplete="off">
-              </div>
-            </div>
-
-            <div class="dr-items-list doc-tracking-list" id="drItemsList">
-              {% for req in active_requests %}
-                <article class="dr-item-card doc-tracking-item doc-filter-item"
-                         data-section="active"
-                         data-status="pending"
-                         data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.signatory_name }} {% if req.signatory.department %}{{ req.signatory.department.name }}{% endif %}">
-                  <div class="dr-item-meta">
-                    <div class="dr-item-meta-left">
-                      <span class="dr-tracking-code">{{ req.tracking_code }}</span>
-                      <span class="dr-status-pill dr-status-pill--pending">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="12" r="10"></circle>
-                          <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                        <span>Under Review</span>
-                      </span>
-                    </div>
-                    <span class="dr-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
-                  </div>
-
-                  <h3 class="dr-item-title">{{ req.document_title }}</h3>
-
-                  <div class="dr-item-footer">
-                    <div class="dr-item-signatory">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="8.5" cy="7" r="4"></circle>
-                        <polyline points="17 11 19 13 23 9"></polyline>
-                      </svg>
-                      <span>Signatory: {{ req.signatory_name }}</span>
-                    </div>
-
-                    <div class="dr-item-actions">
-                      <form method="POST" action="{% url 'cancel_document_request' req.id %}" class="dr-inline-form">
-                        {% csrf_token %}
-                        <button type="submit" class="dr-outline-btn dr-outline-btn--cancel">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                          </svg>
-                          <span>Cancel</span>
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                </article>
-              {% endfor %}
-
-              <div id="activeEmptyState" class="ma-dashed-empty" {% if active_requests %}hidden{% endif %}>
-                No active document requests awaiting review.
-              </div>
-            </div>
-
-            <div class="doc-see-more-wrap" id="drSeeMoreWrap" hidden>
-              <button type="button" class="doc-see-more-btn" id="drSeeMoreBtn" aria-expanded="false" aria-controls="drItemsList">See more</button>
-            </div>
-          </section>
-
-          <!-- Signed & Closed Archive Box -->
-          <section id="archiveSection" class="ma-archive-card" style="margin-top: 20px;" aria-labelledby="archiveHeading">
-            <button type="button" class="ma-archive-toggle" id="archiveToggleBtn" aria-expanded="false" aria-controls="archiveBody">
-              <div class="ma-archive-left">
-                <div class="ma-archive-tile" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="21 8 21 21 3 21 3 8"></polyline>
-                    <rect x="1" y="3" width="22" height="5"></rect>
-                    <line x1="10" y1="12" x2="14" y2="12"></line>
-                  </svg>
-                </div>
+          <!-- Unified Document Requests Ledger Panel -->
+          <section id="activeRequestsSection" class="cr-ledger-panel pd-ledger-panel dr-ledger-panel" aria-labelledby="trackingHeading">
+            <div class="cr-ledger-head">
+              <div class="ma-header-top">
                 <div>
-                  <h2 id="archiveHeading" class="ma-archive-title">Signed &amp; Closed Archive (<span id="drArchiveCount">{{ archive_count|default:0 }}</span>)</h2>
-                  <p class="ma-archive-sub">Signed endorsement slips, declined requests, and closed records.</p>
+                  <h2 id="trackingHeading" class="cr-page-title">Document Requests</h2>
+                  <p class="ma-page-subtitle">Track your endorsement requests, clearances, and signed records.</p>
+                </div>
+
+                <div class="ma-search-wrap pd-search-wrap">
+                  <svg class="ma-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="drSearchInput" class="ma-search-input" placeholder="Search Ref ID, faculty, document" aria-label="Search Ref ID, faculty, or document" autocomplete="off">
                 </div>
               </div>
 
-              <div class="ma-archive-right">
-                <span class="ma-verified-badge">VERIFIED ARCHIVE</span>
-                <svg class="ma-archive-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
+              <div class="ma-filter-row">
+                <div class="ma-tabs" role="tablist" aria-label="Filter document requests by status">
+                  <button type="button" class="ma-tab is-active" data-tab="all" role="tab" aria-selected="true">All ({{ requests_count|default:0 }})</button>
+                  <button type="button" class="ma-tab" data-tab="pending" role="tab" aria-selected="false">Pending ({{ active_count|default:0 }})</button>
+                  <button type="button" class="ma-tab" data-tab="signed" role="tab" aria-selected="false">Signed / Ready</button>
+                  <button type="button" class="ma-tab" data-tab="cancelled" role="tab" aria-selected="false">Cancelled</button>
+                </div>
               </div>
-            </button>
+            </div>
 
-            <div id="archiveBody" class="ma-archive-body" hidden>
-              <div class="dr-items-list" id="archiveCardsList">
-                {% for req in archived_requests %}
-                  <article class="dr-item-card doc-tracking-item doc-filter-item"
-                           data-section="archive"
-                           data-status="{% if req.status == 'SIGNED' %}signed{% else %}cancelled{% endif %}"
-                           data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.signatory_name }} {% if req.signatory.department %}{{ req.signatory.department.name }}{% endif %}">
-                    <div class="dr-item-meta">
-                      <div class="dr-item-meta-left">
-                        <span class="dr-tracking-code">{{ req.tracking_code }}</span>
-                        {% if req.status == 'SIGNED' %}
-                          <span class="dr-status-pill dr-status-pill--confirmed">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                              <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                            </svg>
-                            <span>Signed / Ready</span>
-                          </span>
-                        {% else %}
-                          <span class="dr-status-pill dr-status-pill--muted">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <div class="pd-main-region">
+              <!-- Pending Sign-Off Group -->
+              <div id="drPendingSection" class="cr-ledger-section" {% if not active_requests %}hidden{% endif %} aria-labelledby="drPendingLabel">
+                <div class="cr-section-band">
+                  <h3 id="drPendingLabel" class="cr-section-title">
+                    <span class="cr-status-dot cr-status-dot--amber" aria-hidden="true"></span>
+                    <span>Pending Sign-Off (<span id="drActiveCount">{{ active_count|default:0 }}</span>)</span>
+                  </h3>
+                </div>
+
+                <div class="cr-ledger-list doc-tracking-list" id="drItemsList">
+                  {% for req in active_requests %}
+                    <article class="cr-ledger-row doc-tracking-item doc-filter-item"
+                             data-section="active"
+                             data-status="pending"
+                             data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.signatory_name }} {% if req.signatory.department %}{{ req.signatory.department.name }}{% endif %}">
+                      <div class="pfd-date-rail cr-date-rail" aria-hidden="true">
+                        <span class="pfd-date-day">{{ req.created_at|date:"D"|upper }}</span>
+                        <span class="pfd-date-num">{{ req.created_at|date:"d" }}</span>
+                        <span class="pfd-date-mon">{{ req.created_at|date:"M"|upper }}</span>
+                      </div>
+
+                      <div class="cr-col-subject">
+                        <div class="cr-row-top">
+                          <span class="pd-doc-title">{{ req.document_title }}</span>
+                          <span class="cr-ref-plain">{{ req.tracking_code }}</span>
+                        </div>
+                        <div class="cr-row-student-line">
+                          <span class="cr-row-student">Awaiting faculty signature</span>
+                        </div>
+                      </div>
+
+                      <div class="cr-col-schedule">
+                        <div class="cr-row-time-wrap">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="8.5" cy="7" r="4"></circle>
+                            <polyline points="17 11 19 13 23 9"></polyline>
+                          </svg>
+                          <span class="cr-row-time">{{ req.signatory_name }}</span>
+                        </div>
+                        <div class="cr-row-venue-wrap">
+                          <span class="cr-row-loc-text">Assigned signatory</span>
+                        </div>
+                      </div>
+
+                      <div class="cr-row-actions">
+                        <form method="POST" action="{% url 'cancel_document_request' req.id %}" class="cr-inline-form">
+                          {% csrf_token %}
+                          <button type="submit" class="cr-btn cr-btn-danger">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <circle cx="12" cy="12" r="10"></circle>
                               <line x1="15" y1="9" x2="9" y2="15"></line>
                               <line x1="9" y1="9" x2="15" y2="15"></line>
                             </svg>
-                            <span>Cancelled</span>
-                          </span>
-                        {% endif %}
+                            <span>Cancel</span>
+                          </button>
+                        </form>
                       </div>
-                      <span class="dr-item-date">{{ req.created_at|date:"D, M d, Y"|upper }}</span>
-                    </div>
+                    </article>
+                  {% endfor %}
+                </div>
 
-                    <h3 class="dr-item-title">{{ req.document_title }}</h3>
+                <div class="pd-see-more-row" id="drSeeMoreWrap" hidden>
+                  <button type="button" class="pd-see-more-btn" id="drSeeMoreBtn" aria-expanded="false" aria-controls="drItemsList">See more</button>
+                </div>
+              </div>
 
-                    <div class="dr-item-footer">
-                      <div class="dr-item-signatory">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                          <circle cx="8.5" cy="7" r="4"></circle>
-                          <polyline points="17 11 19 13 23 9"></polyline>
-                        </svg>
-                        <span>Signatory: {{ req.signatory_name }}</span>
+              <!-- Calm Empty State -->
+              <div id="activeEmptyState" class="cr-empty-state" {% if active_requests %}hidden{% endif %}>
+                No active document requests awaiting review.
+              </div>
+            </div>
+
+            <!-- Integrated Signed & Closed Archive Footer & Section -->
+            <div id="archiveSection" class="cr-ledger-section" aria-labelledby="archiveHeading">
+              <button type="button" class="pd-archive-toggle" id="archiveToggleBtn" aria-expanded="false" aria-controls="archiveBody">
+                <div class="pd-archive-left">
+                  <svg class="pd-archive-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="21 8 21 21 3 21 3 8"></polyline>
+                    <rect x="1" y="3" width="22" height="5"></rect>
+                    <line x1="10" y1="12" x2="14" y2="12"></line>
+                  </svg>
+                  <div>
+                    <h3 id="archiveHeading" class="pd-archive-title">Signed &amp; Closed Archive (<span id="drArchiveCount">{{ archive_count|default:0 }}</span>)</h3>
+                    <p class="pd-archive-sub">Signed endorsement slips, declined requests, and closed records.</p>
+                  </div>
+                </div>
+
+                <div class="pd-archive-right">
+                  <span class="cr-verified-tag">VERIFIED ARCHIVE</span>
+                  <span class="pa-chevron-btn" aria-hidden="true">
+                    <svg class="pd-archive-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </span>
+                </div>
+              </button>
+
+              <div id="archiveBody" class="cr-archive-body" hidden>
+                <div class="cr-ledger-list" id="archiveCardsList">
+                  {% for req in archived_requests %}
+                    <article class="cr-ledger-row doc-tracking-item doc-filter-item"
+                             data-section="archive"
+                             data-status="{% if req.status == 'SIGNED' %}signed{% else %}cancelled{% endif %}"
+                             data-search="{{ req.tracking_code }} {{ req.document_title }} {{ req.signatory_name }} {% if req.signatory.department %}{{ req.signatory.department.name }}{% endif %}">
+                      <div class="pfd-date-rail cr-date-rail" aria-hidden="true">
+                        <span class="pfd-date-day">{{ req.created_at|date:"D"|upper }}</span>
+                        <span class="pfd-date-num">{{ req.created_at|date:"d" }}</span>
+                        <span class="pfd-date-mon">{{ req.created_at|date:"M"|upper }}</span>
                       </div>
 
-                      <div class="dr-item-actions">
+                      <div class="cr-col-subject">
+                        <div class="cr-row-top">
+                          <span class="pd-doc-title">{{ req.document_title }}</span>
+                          <span class="cr-ref-plain">{{ req.tracking_code }}</span>
+                          {% if req.status == 'SIGNED' %}
+                            <span class="pd-quiet-status pd-quiet-status--signed">
+                              <span class="cr-status-dot cr-status-dot--emerald" aria-hidden="true"></span>
+                              <span>Signed / Ready</span>
+                            </span>
+                          {% else %}
+                            <span class="pd-quiet-status pd-quiet-status--cancelled">
+                              <span class="cr-status-dot cr-status-dot--slate" aria-hidden="true"></span>
+                              <span>Cancelled</span>
+                            </span>
+                          {% endif %}
+                        </div>
+                        <div class="cr-row-student-line">
+                          <span class="cr-row-student">{% if req.status == 'SIGNED' %}Signed by faculty{% else %}Closed request{% endif %}</span>
+                        </div>
+                      </div>
+
+                      <div class="cr-col-schedule">
+                        <div class="cr-row-time-wrap">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="8.5" cy="7" r="4"></circle>
+                            <polyline points="17 11 19 13 23 9"></polyline>
+                          </svg>
+                          <span class="cr-row-time">{{ req.signatory_name }}</span>
+                        </div>
+                        <div class="cr-row-venue-wrap">
+                          <span class="cr-row-loc-text">{% if req.status == 'SIGNED' %}Ready for pickup{% else %}Closed{% endif %}</span>
+                        </div>
+                      </div>
+
+                      <div class="cr-row-actions">
                         {% if req.status == 'SIGNED' %}
-                          <a href="{% url 'document_request_download' req.id %}" class="dr-outline-btn">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                              <polyline points="7 10 12 15 17 10"></polyline>
-                              <line x1="12" y1="15" x2="12" y2="3"></line>
+                          <a href="{% url 'document_request_download' req.id %}" class="cr-btn cr-btn-outline">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                              <polyline points="14 2 14 8 20 8"></polyline>
+                              <polyline points="9 15 11 17 15 13"></polyline>
                             </svg>
                             <span>{% if req.signed_file %}Download Copy{% else %}View / Print Slip{% endif %}</span>
                           </a>
                         {% else %}
-                          <span class="dr-closed-note">Closed</span>
+                          <span class="cr-quiet-state">Closed</span>
                         {% endif %}
                       </div>
-                    </div>
-                  </article>
-                {% endfor %}
+                    </article>
+                  {% endfor %}
 
-                <div id="archiveEmptyState" class="ma-dashed-empty" {% if archived_requests %}hidden{% endif %}>
-                  No signed or closed document records found.
+                  <div id="archiveEmptyState" class="cr-empty-state" {% if archived_requests %}hidden{% endif %}>
+                    No signed or closed document records found.
+                  </div>
                 </div>
               </div>
             </div>
@@ -678,11 +698,13 @@
           userToggledArchive = true;
           archiveExpandedOnAll = archiveBody.hidden;
           setArchiveExpanded(archiveExpandedOnAll);
+          syncLastVisibleDocRow();
         });
       }
 
       var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.ma-tab'));
       var searchInput = document.getElementById('drSearchInput');
+      var pendingSection = document.getElementById('drPendingSection');
       var activeListEl = document.getElementById('drItemsList');
       var seeMoreWrap = document.getElementById('drSeeMoreWrap');
       var seeMoreBtn = document.getElementById('drSeeMoreBtn');
@@ -694,6 +716,21 @@
       var filterItems = Array.prototype.slice.call(document.querySelectorAll('.doc-filter-item'));
       var activeTab = 'all';
       var activeListExpanded = false;
+
+      function syncLastVisibleDocRow() {
+        var lastRow = null;
+        var archiveOpen = archiveBody && !archiveBody.hidden && archiveSection && !archiveSection.hidden;
+        for (var i = 0; i < filterItems.length; i++) {
+          var el = filterItems[i];
+          el.classList.remove('is-last-visible');
+          if (el.hidden) continue;
+          var sec = el.getAttribute('data-section');
+          if (sec === 'archive' && archiveOpen) {
+            lastRow = el;
+          }
+        }
+        if (lastRow) lastRow.classList.add('is-last-visible');
+      }
 
       function applyFilters(preserveExpand) {
         if (!preserveExpand) activeListExpanded = false;
@@ -719,7 +756,7 @@
           if (show) {
             if (sec === 'active') {
               visibleActive++;
-              if (visibleActive > 1) {
+              if (visibleActive > 3) {
                 item.classList.add('doc-item--extra');
               }
             } else if (sec === 'archive') {
@@ -728,11 +765,15 @@
           }
         });
 
+        if (pendingSection) {
+          pendingSection.hidden = visibleActive === 0;
+        }
+
         if (activeListEl) {
           activeListEl.classList.toggle('is-expanded', activeListExpanded);
         }
         if (seeMoreWrap && seeMoreBtn) {
-          var extraCount = Math.max(0, visibleActive - 1);
+          var extraCount = Math.max(0, visibleActive - 3);
           seeMoreWrap.hidden = extraCount === 0;
           seeMoreBtn.setAttribute('aria-expanded', activeListExpanded ? 'true' : 'false');
           seeMoreBtn.classList.toggle('is-expanded', activeListExpanded);
@@ -750,11 +791,10 @@
         if (activeCountEl) activeCountEl.textContent = String(visibleActive);
         if (archiveCountEl) archiveCountEl.textContent = String(visibleArchive);
         if (activeEmpty) {
-          activeEmpty.hidden = visibleActive > 0;
-          if (visibleActive === 0) {
-            if ((activeTab === 'signed' || activeTab === 'cancelled') && visibleArchive > 0) {
-              activeEmpty.textContent = 'Showing matching records in Signed & Closed Archive below.';
-            } else if (activeTab !== 'all' || q) {
+          var hideEmpty = visibleActive > 0 || ((activeTab === 'signed' || activeTab === 'cancelled') && visibleArchive > 0);
+          activeEmpty.hidden = hideEmpty;
+          if (!hideEmpty) {
+            if (activeTab !== 'all' || q) {
               activeEmpty.textContent = 'No document requests match this filter.';
             } else {
               activeEmpty.textContent = 'No active document requests awaiting review.';
@@ -762,6 +802,7 @@
           }
         }
         if (archiveEmpty) archiveEmpty.hidden = visibleArchive > 0;
+        syncLastVisibleDocRow();
       }
 
       if (seeMoreBtn) {
