@@ -5,7 +5,7 @@
 {% block topbar_title %}Advising &amp; Office Hours Overview{% endblock %}
 
 {% block content %}
-<div class="sd-dashboard-inner">
+<div class="sd-dashboard-inner pfd-dashboard-inner">
   <!-- Maroon Welcome Hero Banner -->
   <section class="sd-hero-banner" aria-label="Welcome">
     <div class="sd-hero-copy">
@@ -92,12 +92,13 @@
   <!-- Split Active Consultation Queue (50/50 Desktop) -->
   <div class="pfd-queue-grid">
     <!-- Left Box: Needs Confirmation -->
-    <section class="pfd-queue-card" id="pfdPendingPanel" aria-labelledby="pfdPendingTitle">
+    <section class="pfd-queue-card pfd-queue-card--pending" id="pfdPendingPanel" aria-labelledby="pfdPendingTitle">
       <div class="sd-card-head">
         <div>
           <div class="pfd-panel-title-row">
+            <span class="pfd-panel-dot pfd-panel-dot--pending" aria-hidden="true"></span>
             <h2 id="pfdPendingTitle" class="sd-card-title">Needs Confirmation</h2>
-            <span class="pfd-panel-count">{{ pending_queue|length }}</span>
+            <span class="pfd-panel-count pfd-panel-count--pending">{{ pending_queue|length|stringformat:"02d" }}</span>
           </div>
           <p class="sd-card-sub">Awaiting your approval</p>
         </div>
@@ -110,60 +111,79 @@
         </a>
       </div>
 
-      {% for req in pending_queue %}
-        <a href="{% url 'appointment_detail' req.id %}" class="pfd-overview-row pfd-queue-item">
-          <div class="pfd-overview-meta">
-            <span class="pfd-overview-dt">{% if req.date.year == today.year %}{{ req.date|date:"D, M d"|upper }}{% else %}{{ req.date|date:"D, M d, Y"|upper }}{% endif %} - {{ req.start_time|time:"g:i A" }} to {{ req.end_time|time:"g:i A" }}</span>
-            <span class="ma-modality-pill">
-              {% if req.modality == 'Online' %}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                </svg>
-              {% else %}
-                <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
-              {% endif %}
-              <span>{{ req.modality }}</span>
-            </span>
-          </div>
-          <div class="pfd-overview-main">
-            <div class="pfd-overview-text">
-              <div class="pfd-overview-topic">{{ req.topic }}</div>
-              <div class="pfd-overview-student">{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</div>
+      <div class="pfd-ledger-list">
+        {% for req in pending_queue %}
+          <a href="{% url 'appointment_detail' req.id %}" class="pfd-ledger-row pfd-queue-item">
+            <div class="pfd-date-rail" aria-hidden="true">
+              <span class="pfd-date-day">{{ req.date|date:"D"|upper }}</span>
+              <span class="pfd-date-num">{{ req.date|date:"d" }}</span>
+              <span class="pfd-date-mon">{{ req.date|date:"M"|upper }}</span>
             </div>
-            <span class="pfd-overview-cta">
-              <span>Review</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </span>
+            <div class="pfd-ledger-content">
+              <div class="pfd-ledger-topic">{{ req.topic }}</div>
+              <div class="pfd-ledger-student-row">
+                <span class="pfd-ledger-student">{{ req.student_name }}</span>
+                {% if req.student_section %}
+                  <span class="pfd-section-sep" aria-hidden="true">/</span>
+                  <span class="pfd-section-meta">{{ req.student_section }}</span>
+                {% endif %}
+              </div>
+              <div class="pfd-ledger-time-row">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>{{ req.start_time|time:"g:i A" }} - {{ req.end_time|time:"g:i A" }}</span>
+              </div>
+            </div>
+            <div class="pfd-ledger-right">
+              <span class="pfd-modality-tag {% if req.modality == 'Online' %}pfd-modality-tag--online{% else %}pfd-modality-tag--inperson{% endif %}">
+                {% if req.modality == 'Online' %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                  </svg>
+                {% else %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                {% endif %}
+                <span>{{ req.modality }}</span>
+              </span>
+              <span class="pfd-ghost-chevron" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </span>
+            </div>
+          </a>
+        {% empty %}
+          <div class="pfd-empty-ledger">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+              <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+            </svg>
+            <span>No requests waiting for confirmation.</span>
           </div>
-        </a>
-      {% empty %}
-        <div class="pfd-empty-box">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-          </svg>
-          <span>No requests waiting for confirmation.</span>
-        </div>
-      {% endfor %}
+        {% endfor %}
+      </div>
+
       {% if pending_queue|length > 2 %}
-        <div class="sd-history-more-wrap" id="pfdPendingMoreWrap">
-          <button type="button" class="sd-history-more-btn" id="pfdPendingMoreBtn" aria-expanded="false">See more ({{ pending_queue|length|add:"-2" }})</button>
+        <div class="pfd-ledger-footer" id="pfdPendingMoreWrap">
+          <button type="button" class="pfd-ledger-more-btn" id="pfdPendingMoreBtn" aria-expanded="false">See more ({{ pending_queue|length|add:"-2" }})</button>
         </div>
       {% endif %}
     </section>
 
     <!-- Right Box: Confirmed Sessions -->
-    <section class="pfd-queue-card" id="pfdConfirmedPanel" aria-labelledby="pfdConfirmedTitle">
+    <section class="pfd-queue-card pfd-queue-card--confirmed" id="pfdConfirmedPanel" aria-labelledby="pfdConfirmedTitle">
       <div class="sd-card-head">
         <div>
           <div class="pfd-panel-title-row">
+            <span class="pfd-panel-dot pfd-panel-dot--confirmed" aria-hidden="true"></span>
             <h2 id="pfdConfirmedTitle" class="sd-card-title">Confirmed Sessions</h2>
-            <span class="pfd-panel-count">{{ confirmed_queue|length }}</span>
+            <span class="pfd-panel-count pfd-panel-count--confirmed">{{ confirmed_queue|length|stringformat:"02d" }}</span>
           </div>
           <p class="sd-card-sub">Upcoming and not yet completed</p>
         </div>
@@ -176,49 +196,67 @@
         </a>
       </div>
 
-      {% for req in confirmed_queue %}
-        <a href="{% url 'appointment_detail' req.id %}" class="pfd-overview-row pfd-queue-item">
-          <div class="pfd-overview-meta">
-            <span class="pfd-overview-dt">{% if req.date.year == today.year %}{{ req.date|date:"D, M d"|upper }}{% else %}{{ req.date|date:"D, M d, Y"|upper }}{% endif %} - {{ req.start_time|time:"g:i A" }} to {{ req.end_time|time:"g:i A" }}</span>
-            <span class="ma-modality-pill">
-              {% if req.modality == 'Online' %}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                </svg>
-              {% else %}
-                <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
-              {% endif %}
-              <span>{{ req.modality }}</span>
-            </span>
-          </div>
-          <div class="pfd-overview-main">
-            <div class="pfd-overview-text">
-              <div class="pfd-overview-topic">{{ req.topic }}</div>
-              <div class="pfd-overview-student">{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</div>
+      <div class="pfd-ledger-list">
+        {% for req in confirmed_queue %}
+          <a href="{% url 'appointment_detail' req.id %}" class="pfd-ledger-row pfd-queue-item">
+            <div class="pfd-date-rail" aria-hidden="true">
+              <span class="pfd-date-day">{{ req.date|date:"D"|upper }}</span>
+              <span class="pfd-date-num">{{ req.date|date:"d" }}</span>
+              <span class="pfd-date-mon">{{ req.date|date:"M"|upper }}</span>
             </div>
-            <span class="pfd-overview-cta">
-              <span>Open</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </span>
+            <div class="pfd-ledger-content">
+              <div class="pfd-ledger-topic">{{ req.topic }}</div>
+              <div class="pfd-ledger-student-row">
+                <span class="pfd-ledger-student">{{ req.student_name }}</span>
+                {% if req.student_section %}
+                  <span class="pfd-section-sep" aria-hidden="true">/</span>
+                  <span class="pfd-section-meta">{{ req.student_section }}</span>
+                {% endif %}
+              </div>
+              <div class="pfd-ledger-time-row">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>{{ req.start_time|time:"g:i A" }} - {{ req.end_time|time:"g:i A" }}</span>
+              </div>
+            </div>
+            <div class="pfd-ledger-right">
+              <span class="pfd-modality-tag {% if req.modality == 'Online' %}pfd-modality-tag--online{% else %}pfd-modality-tag--inperson{% endif %}">
+                {% if req.modality == 'Online' %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                  </svg>
+                {% else %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                {% endif %}
+                <span>{{ req.modality }}</span>
+              </span>
+              <span class="pfd-ghost-chevron" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </span>
+            </div>
+          </a>
+        {% empty %}
+          <div class="pfd-empty-ledger">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>No confirmed sessions awaiting completion.</span>
           </div>
-        </a>
-      {% empty %}
-        <div class="pfd-empty-box">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-          </svg>
-          <span>No confirmed sessions awaiting completion.</span>
-        </div>
-      {% endfor %}
+        {% endfor %}
+      </div>
+
       {% if confirmed_queue|length > 2 %}
-        <div class="sd-history-more-wrap" id="pfdConfirmedMoreWrap">
-          <button type="button" class="sd-history-more-btn" id="pfdConfirmedMoreBtn" aria-expanded="false">See more ({{ confirmed_queue|length|add:"-2" }})</button>
+        <div class="pfd-ledger-footer" id="pfdConfirmedMoreWrap">
+          <button type="button" class="pfd-ledger-more-btn" id="pfdConfirmedMoreBtn" aria-expanded="false">See more ({{ confirmed_queue|length|add:"-2" }})</button>
         </div>
       {% endif %}
     </section>
@@ -239,9 +277,14 @@
       var expanded = false;
 
       function sync() {
+        var lastVisible = null;
         for (var q = 0; q < items.length; q++) {
-          items[q].hidden = !expanded && q >= QUEUE_CAP;
+          var isHidden = !expanded && q >= QUEUE_CAP;
+          items[q].hidden = isHidden;
+          items[q].classList.remove('is-last-visible');
+          if (!isHidden) lastVisible = items[q];
         }
+        if (lastVisible) lastVisible.classList.add('is-last-visible');
         if (btn && items.length > QUEUE_CAP) {
           btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
           btn.textContent = expanded
@@ -250,14 +293,12 @@
         }
       }
 
-      if (items.length > QUEUE_CAP) {
-        sync();
-        if (btn) {
-          btn.addEventListener('click', function () {
-            expanded = !expanded;
-            sync();
-          });
-        }
+      sync();
+      if (items.length > QUEUE_CAP && btn) {
+        btn.addEventListener('click', function () {
+          expanded = !expanded;
+          sync();
+        });
       }
     }
 
