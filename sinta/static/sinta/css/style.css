@@ -13316,6 +13316,112 @@ select.dr-control {
   margin-top: 8px;
 }
 
+.pfd-overview-row {
+  display: block;
+  text-decoration: none;
+  background: var(--portal-surface-subtle);
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  min-width: 0;
+  color: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pfd-overview-row:last-of-type {
+  margin-bottom: 0;
+}
+
+.pfd-overview-row[hidden] {
+  display: none;
+}
+
+.pfd-overview-row:hover {
+  border-color: rgba(140, 0, 0, 0.35);
+  background: var(--portal-surface);
+}
+
+[data-theme="dark"] .pfd-overview-row:hover {
+  border-color: rgba(244, 196, 78, 0.45);
+}
+
+.pfd-overview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pfd-overview-dt {
+  font-family: 'Space Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--portal-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.pfd-overview-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.pfd-overview-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.pfd-overview-topic {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--portal-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.pfd-overview-student {
+  font-size: 12.5px;
+  color: var(--portal-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.pfd-overview-cta {
+  flex-shrink: 0;
+  background: var(--portal-surface);
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--portal-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.pfd-overview-row:hover .pfd-overview-cta {
+  border-color: var(--portal-maroon);
+  color: var(--portal-maroon);
+}
+
+[data-theme="dark"] .pfd-overview-row:hover .pfd-overview-cta {
+  border-color: #F4C44E;
+  color: #F4C44E;
+}
+
 .pfd-roster-box {
   background: var(--portal-surface);
   border: 1px solid var(--portal-border);

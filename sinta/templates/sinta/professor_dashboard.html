@@ -111,117 +111,34 @@
       </div>
 
       {% for req in pending_queue %}
-        <article class="pfd-queue-item" data-href="{% url 'appointment_detail' req.id %}">
-          <div class="ma-card-meta-row">
-            <div class="ma-meta-left">
-              <a href="{% url 'appointment_detail' req.id %}" class="ma-ref-id" style="text-decoration: none;">{{ req.ref_code }}</a>
-              <span class="ma-status-pill ma-status-pill--pending">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <polyline points="12 6 12 12 16 14"></polyline>
-                </svg>
-                <span>Pending</span>
-              </span>
-              <span class="ma-modality-pill">
-                {% if req.modality == 'Online' %}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                  </svg>
-                {% else %}
-                  <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
-                {% endif %}
-                <span>{{ req.modality }}</span>
-              </span>
-            </div>
-            <div class="ma-datetime">{{ req.date|date:"D, M d, Y"|upper }} &bull; {{ req.start_time|time:"h:i A" }} &ndash; {{ req.end_time|time:"h:i A" }}</div>
-          </div>
-
-          <h3 class="ma-card-title">{{ req.topic }}</h3>
-          <div class="ma-card-subline">
-            <span>{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</span>
-            <span class="ma-loc-inline">
-              {% if req.is_online %}
+        <a href="{% url 'appointment_detail' req.id %}" class="pfd-overview-row pfd-queue-item">
+          <div class="pfd-overview-meta">
+            <span class="pfd-overview-dt">{% if req.date.year == today.year %}{{ req.date|date:"D, M d"|upper }}{% else %}{{ req.date|date:"D, M d, Y"|upper }}{% endif %} - {{ req.start_time|time:"g:i A" }} to {{ req.end_time|time:"g:i A" }}</span>
+            <span class="ma-modality-pill">
+              {% if req.modality == 'Online' %}
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polygon points="23 7 16 12 23 17 23 7"></polygon>
                   <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
                 </svg>
-                {% if req.meeting_link_url %}
-                  <a href="{{ req.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
-                {% else %}
-                  <span>Online &bull; Meeting link pending from advisor</span>
-                {% endif %}
               {% else %}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                  <circle cx="12" cy="10" r="3"></circle>
-                </svg>
-                <span>{{ req.location_display }}</span>
+                <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
               {% endif %}
+              <span>{{ req.modality }}</span>
             </span>
           </div>
-          {% if req.prep_notes %}
-            <p class="cr-prep-notes">{{ req.prep_notes }}</p>
-          {% endif %}
-
-          <div class="pfd-action-footer">
-            <a href="{% url 'professor_messages_thread' req.id %}" class="sd-icon-btn" title="Message &amp; Files" aria-label="Message &amp; Files">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </a>
-
-            <div class="pfd-decision-group">
-              <form method="POST" action="{% url 'update_appointment_status' req.id 'approve' %}" class="cr-inline-form">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{% url 'professor_dashboard' %}">
-                <input type="hidden" name="location" value="{{ req.raw_location }}">
-                <button type="submit" class="ma-primary-btn">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                  <span>Confirm</span>
-                </button>
-              </form>
-
-              <button type="button"
-                      class="ma-outline-btn"
-                      data-open-pfd-reschedule
-                      data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
-                      data-ref="{{ req.ref_code }}"
-                      data-student="{{ req.student_name }}"
-                      data-date="{{ req.date|date:'Y-m-d' }}"
-                      data-start="{{ req.start_time|time:'H:i' }}"
-                      data-end="{{ req.end_time|time:'H:i' }}"
-                      data-location="{{ req.raw_location }}"
-                      data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
-                      data-meeting-link="{{ req.meeting_link_url }}">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <span>Reschedule</span>
-              </button>
-
-              <button type="button"
-                      class="ma-outline-btn ma-outline-btn--cancel"
-                      data-open-pfd-decline
-                      data-action-url="{% url 'update_appointment_status' req.id 'decline' %}"
-                      data-ref="{{ req.ref_code }}"
-                      data-student="{{ req.student_name }}"
-                      data-mode="decline">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="15" y1="9" x2="9" y2="15"></line>
-                  <line x1="9" y1="9" x2="15" y2="15"></line>
-                </svg>
-                <span>Decline</span>
-              </button>
+          <div class="pfd-overview-main">
+            <div class="pfd-overview-text">
+              <div class="pfd-overview-topic">{{ req.topic }}</div>
+              <div class="pfd-overview-student">{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</div>
             </div>
+            <span class="pfd-overview-cta">
+              <span>Review</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
           </div>
-        </article>
+        </a>
       {% empty %}
         <div class="pfd-empty-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -260,116 +177,34 @@
       </div>
 
       {% for req in confirmed_queue %}
-        <article class="pfd-queue-item" data-href="{% url 'appointment_detail' req.id %}">
-          <div class="ma-card-meta-row">
-            <div class="ma-meta-left">
-              <a href="{% url 'appointment_detail' req.id %}" class="ma-ref-id" style="text-decoration: none;">{{ req.ref_code }}</a>
-              <span class="ma-status-pill ma-status-pill--confirmed">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                </svg>
-                <span>{% if req.live_session_state == 'Ongoing' %}Ongoing{% else %}Confirmed{% endif %}</span>
-              </span>
-              <span class="ma-modality-pill">
-                {% if req.modality == 'Online' %}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                  </svg>
-                {% else %}
-                  <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
-                {% endif %}
-                <span>{{ req.modality }}</span>
-              </span>
-            </div>
-            <div class="ma-datetime">{{ req.date|date:"D, M d, Y"|upper }} &bull; {{ req.start_time|time:"h:i A" }} &ndash; {{ req.end_time|time:"h:i A" }}</div>
-          </div>
-
-          <h3 class="ma-card-title">{{ req.topic }}</h3>
-          <div class="ma-card-subline">
-            <span>{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</span>
-            <span class="ma-loc-inline">
-              {% if req.is_online %}
+        <a href="{% url 'appointment_detail' req.id %}" class="pfd-overview-row pfd-queue-item">
+          <div class="pfd-overview-meta">
+            <span class="pfd-overview-dt">{% if req.date.year == today.year %}{{ req.date|date:"D, M d"|upper }}{% else %}{{ req.date|date:"D, M d, Y"|upper }}{% endif %} - {{ req.start_time|time:"g:i A" }} to {{ req.end_time|time:"g:i A" }}</span>
+            <span class="ma-modality-pill">
+              {% if req.modality == 'Online' %}
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polygon points="23 7 16 12 23 17 23 7"></polygon>
                   <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
                 </svg>
-                {% if req.meeting_link_url %}
-                  <a href="{{ req.meeting_link_url }}" target="_blank" rel="noopener noreferrer" class="ma-inline-link">Join Online Meeting</a>
-                {% else %}
-                  <span>Online &bull; Meeting link pending from advisor</span>
-                {% endif %}
               {% else %}
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                  <circle cx="12" cy="10" r="3"></circle>
-                </svg>
-                <span>{{ req.location_display }}</span>
+                <span class="ma-dot ma-dot--maroon" aria-hidden="true"></span>
               {% endif %}
+              <span>{{ req.modality }}</span>
             </span>
           </div>
-          {% if req.prep_notes %}
-            <p class="cr-prep-notes">{{ req.prep_notes }}</p>
-          {% endif %}
-
-          <div class="pfd-action-footer">
-            <a href="{% url 'professor_messages_thread' req.id %}" class="sd-icon-btn" title="Message &amp; Files" aria-label="Message &amp; Files">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </a>
-
-            <div class="pfd-decision-group">
-              <form method="POST" action="{% url 'update_appointment_status' req.id 'complete' %}" class="cr-inline-form">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{% url 'professor_dashboard' %}">
-                <button type="submit" class="ma-primary-btn">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                  <span>Complete</span>
-                </button>
-              </form>
-
-              <button type="button"
-                      class="ma-outline-btn"
-                      data-open-pfd-reschedule
-                      data-suggest-url="{% url 'update_appointment_status' req.id 'suggest' %}"
-                      data-ref="{{ req.ref_code }}"
-                      data-student="{{ req.student_name }}"
-                      data-date="{{ req.date|date:'Y-m-d' }}"
-                      data-start="{{ req.start_time|time:'H:i' }}"
-                      data-end="{{ req.end_time|time:'H:i' }}"
-                      data-location="{{ req.raw_location }}"
-                      data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
-                      data-meeting-link="{{ req.meeting_link_url }}">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <span>Reschedule</span>
-              </button>
-
-              <button type="button"
-                      class="ma-outline-btn ma-outline-btn--cancel"
-                      data-open-pfd-decline
-                      data-action-url="{% url 'update_appointment_status' req.id 'cancel' %}"
-                      data-ref="{{ req.ref_code }}"
-                      data-student="{{ req.student_name }}"
-                      data-mode="cancel">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="15" y1="9" x2="9" y2="15"></line>
-                  <line x1="9" y1="9" x2="15" y2="15"></line>
-                </svg>
-                <span>Decline</span>
-              </button>
+          <div class="pfd-overview-main">
+            <div class="pfd-overview-text">
+              <div class="pfd-overview-topic">{{ req.topic }}</div>
+              <div class="pfd-overview-student">{{ req.student_name }}{% if req.student_section %} ({{ req.student_section }}){% endif %}</div>
             </div>
+            <span class="pfd-overview-cta">
+              <span>Open</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
           </div>
-        </article>
+        </a>
       {% empty %}
         <div class="pfd-empty-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -389,219 +224,11 @@
     </section>
   </div>
 </div>
-
-<!-- Reschedule / Counter-Suggestion Modal -->
-<div id="pfdRescheduleModal" class="ma-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pfdReschedHeading" hidden>
-  <div class="ma-modal-card">
-    <div class="ma-modal-head">
-      <div>
-        <div class="dr-eyebrow">PROPOSE NEW SCHEDULE</div>
-        <h2 id="pfdReschedHeading" class="ma-modal-title">Reschedule Consultation</h2>
-      </div>
-      <button type="button" class="ma-modal-close" data-close-pfd-modal aria-label="Close modal">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <p class="ma-modal-copy" id="pfdReschedMeta">Choose an updated date, time window, and venue.</p>
-    <form method="POST" action="" id="pfdRescheduleForm">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{% url 'professor_dashboard' %}">
-      <div class="ma-modal-fields">
-        <div class="dr-field">
-          <label for="pfdReschedDate" class="dr-label">Date</label>
-          <input type="date" name="date" id="pfdReschedDate" class="dr-control" min="{{ today|date:'Y-m-d' }}" required>
-        </div>
-        <div class="pc-modal-time-grid">
-          <div class="dr-field">
-            <label for="pfdReschedStart" class="dr-label">Start Time</label>
-            <input type="time" name="start_time" id="pfdReschedStart" class="dr-control" required>
-          </div>
-          <div class="dr-field">
-            <label for="pfdReschedEnd" class="dr-label">End Time</label>
-            <input type="time" name="end_time" id="pfdReschedEnd" class="dr-control" required>
-          </div>
-        </div>
-        <div class="dr-field">
-          <span class="dr-label">Modality</span>
-          <input type="hidden" name="modality" id="pfdReschedModality" value="IN_PERSON">
-          <div class="resched-modality-group" id="pfdReschedModalityGroup" role="group" aria-label="Consultation modality">
-            <button type="button" class="resched-modality-btn is-active" data-resched-modality="IN_PERSON">In-Person</button>
-            <button type="button" class="resched-modality-btn" data-resched-modality="ONLINE">Online</button>
-          </div>
-        </div>
-        <div class="dr-field">
-          <label for="pfdReschedLocation" class="dr-label" id="pfdReschedLocLabel">Location / Room</label>
-          <input type="text" name="location" id="pfdReschedLocation" class="dr-control" placeholder="e.g. Main Bldg. Rm. S-304">
-        </div>
-      </div>
-      <div class="ma-modal-actions">
-        <button type="button" class="ma-outline-btn" data-close-pfd-modal>Cancel</button>
-        <button type="submit" class="ma-primary-btn">Send Reschedule</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Decline / Cancel Confirmation Modal -->
-<div id="pfdDeclineModal" class="ma-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pfdDeclineHeading" hidden>
-  <div class="ma-modal-card">
-    <div class="ma-modal-head">
-      <div>
-        <div class="dr-eyebrow">CONFIRM DECISION</div>
-        <h2 id="pfdDeclineHeading" class="ma-modal-title">Decline Consultation Request</h2>
-      </div>
-      <button type="button" class="ma-modal-close" data-close-pfd-modal aria-label="Close modal">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <p class="ma-modal-copy" id="pfdDeclineCopy">Are you sure you want to decline this consultation request?</p>
-    <form method="POST" action="" id="pfdDeclineForm">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{% url 'professor_dashboard' %}">
-      <div class="ma-modal-actions">
-        <button type="button" class="ma-outline-btn" data-close-pfd-modal>Keep Request</button>
-        <button type="submit" class="ma-primary-btn" id="pfdDeclineSubmitBtn">Confirm Decline</button>
-      </div>
-    </form>
-  </div>
-</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
   (function () {
-    var reschedModal = document.getElementById('pfdRescheduleModal');
-    var reschedForm = document.getElementById('pfdRescheduleForm');
-    var reschedMeta = document.getElementById('pfdReschedMeta');
-    var reschedDate = document.getElementById('pfdReschedDate');
-    var reschedStart = document.getElementById('pfdReschedStart');
-    var reschedEnd = document.getElementById('pfdReschedEnd');
-    var reschedLocation = document.getElementById('pfdReschedLocation');
-    var reschedModalityInput = document.getElementById('pfdReschedModality');
-    var reschedModalityBtns = document.querySelectorAll('#pfdReschedModalityGroup [data-resched-modality]');
-    var reschedLocLabel = document.getElementById('pfdReschedLocLabel');
-    var reschedSavedRoom = '';
-    var reschedSavedLink = '';
-    var reschedDefaultRoom = '{{ default_room|default:""|escapejs }}';
-
-    function setPfdReschedModality(mod, forceResetVal) {
-      var nextMod = (mod === 'ONLINE') ? 'ONLINE' : 'IN_PERSON';
-      if (reschedModalityInput) reschedModalityInput.value = nextMod;
-      for (var m = 0; m < reschedModalityBtns.length; m++) {
-        var isMatch = reschedModalityBtns[m].getAttribute('data-resched-modality') === nextMod;
-        reschedModalityBtns[m].classList.toggle('is-active', isMatch);
-        reschedModalityBtns[m].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-      }
-      if (reschedLocLabel) {
-        reschedLocLabel.textContent = nextMod === 'ONLINE' ? 'Meeting Link' : 'Location / Room';
-      }
-      if (reschedLocation) {
-        reschedLocation.placeholder = nextMod === 'ONLINE' ? 'e.g. https://meet.google.com/...' : 'e.g. Main Bldg. Rm. S-304';
-        var cur = reschedLocation.value.trim();
-        if (nextMod === 'ONLINE') {
-          if (forceResetVal || !cur || !/^https?:\/\//i.test(cur)) {
-            reschedLocation.value = reschedSavedLink || '';
-          }
-        } else {
-          if (forceResetVal || !cur || /^https?:\/\//i.test(cur) || /^online\s*meeting$/i.test(cur)) {
-            reschedLocation.value = reschedSavedRoom || reschedDefaultRoom || '';
-          }
-        }
-      }
-    }
-
-    for (var mb = 0; mb < reschedModalityBtns.length; mb++) {
-      reschedModalityBtns[mb].addEventListener('click', function () {
-        setPfdReschedModality(this.getAttribute('data-resched-modality'), false);
-      });
-    }
-
-    var declineModal = document.getElementById('pfdDeclineModal');
-    var declineForm = document.getElementById('pfdDeclineForm');
-    var declineHeading = document.getElementById('pfdDeclineHeading');
-    var declineCopy = document.getElementById('pfdDeclineCopy');
-    var declineSubmitBtn = document.getElementById('pfdDeclineSubmitBtn');
-
-    function openModal(modal) {
-      if (!modal) return;
-      modal.hidden = false;
-      document.body.style.overflow = 'hidden';
-    }
-
-    function closeAllModals() {
-      if (reschedModal) reschedModal.hidden = true;
-      if (declineModal) declineModal.hidden = true;
-      document.body.style.overflow = '';
-    }
-
-    var reschedTriggers = document.querySelectorAll('[data-open-pfd-reschedule]');
-    for (var i = 0; i < reschedTriggers.length; i++) {
-      reschedTriggers[i].addEventListener('click', function () {
-        if (!reschedForm) return;
-        reschedForm.action = this.getAttribute('data-suggest-url') || '';
-        var ref = this.getAttribute('data-ref') || '';
-        var student = this.getAttribute('data-student') || '';
-        if (reschedMeta) {
-          reschedMeta.textContent = ref + ' (' + student + ') - Propose an updated date, time window, and venue.';
-        }
-        if (reschedDate) reschedDate.value = this.getAttribute('data-date') || '';
-        if (reschedStart) reschedStart.value = this.getAttribute('data-start') || '';
-        if (reschedEnd) reschedEnd.value = this.getAttribute('data-end') || '';
-        var rawLoc = this.getAttribute('data-location') || '';
-        reschedSavedRoom = /^online\s*meeting$/i.test(rawLoc) ? '' : rawLoc;
-        reschedSavedLink = this.getAttribute('data-meeting-link') || '';
-        setPfdReschedModality(this.getAttribute('data-modality') || 'IN_PERSON', true);
-        openModal(reschedModal);
-      });
-    }
-
-    var declineTriggers = document.querySelectorAll('[data-open-pfd-decline]');
-    for (var j = 0; j < declineTriggers.length; j++) {
-      declineTriggers[j].addEventListener('click', function () {
-        if (!declineForm) return;
-        declineForm.action = this.getAttribute('data-action-url') || '';
-        var ref = this.getAttribute('data-ref') || '';
-        var student = this.getAttribute('data-student') || '';
-        var mode = this.getAttribute('data-mode') || 'decline';
-        if (mode === 'cancel') {
-          if (declineHeading) declineHeading.textContent = 'Cancel Confirmed Consultation';
-          if (declineCopy) declineCopy.textContent = 'Cancel ' + ref + ' with ' + student + '? The student will be notified.';
-          if (declineSubmitBtn) declineSubmitBtn.textContent = 'Confirm Cancel';
-        } else {
-          if (declineHeading) declineHeading.textContent = 'Decline Consultation Request';
-          if (declineCopy) declineCopy.textContent = 'Decline ' + ref + ' from ' + student + '?';
-          if (declineSubmitBtn) declineSubmitBtn.textContent = 'Confirm Decline';
-        }
-        openModal(declineModal);
-      });
-    }
-
-    var closeBtns = document.querySelectorAll('[data-close-pfd-modal]');
-    for (var k = 0; k < closeBtns.length; k++) {
-      closeBtns[k].addEventListener('click', closeAllModals);
-    }
-
-    if (reschedModal) {
-      reschedModal.addEventListener('click', function (e) {
-        if (e.target === reschedModal) closeAllModals();
-      });
-    }
-    if (declineModal) {
-      declineModal.addEventListener('click', function (e) {
-        if (e.target === declineModal) closeAllModals();
-      });
-    }
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeAllModals();
-    });
-
     /* Independent 2-Card Cap & See More Toggle per Queue Panel */
     var QUEUE_CAP = 2;
     function initQueueCap(panelId, btnId) {
