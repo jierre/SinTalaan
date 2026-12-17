@@ -6884,7 +6884,9 @@ body.auth-unified-body {
 }
 
 .sd-ledger-row:hover .sd-ledger-chevron,
-.sd-ledger-row:focus-visible .sd-ledger-chevron {
+.sd-ledger-row:focus-visible .sd-ledger-chevron,
+.pfd-ledger-row:hover .sd-ledger-chevron,
+.pfd-ledger-row:focus-visible .sd-ledger-chevron {
   background: #8C0000;
   border-color: #8C0000;
   color: #FFFFFF;
@@ -6892,7 +6894,9 @@ body.auth-unified-body {
 }
 
 [data-theme="dark"] .sd-ledger-row:hover .sd-ledger-chevron,
-[data-theme="dark"] .sd-ledger-row:focus-visible .sd-ledger-chevron {
+[data-theme="dark"] .sd-ledger-row:focus-visible .sd-ledger-chevron,
+[data-theme="dark"] .pfd-ledger-row:hover .sd-ledger-chevron,
+[data-theme="dark"] .pfd-ledger-row:focus-visible .sd-ledger-chevron {
   background: #F4C44E;
   border-color: #F4C44E;
   color: #1A0A0A;
@@ -14366,18 +14370,14 @@ select.dr-control {
 }
 
 .pfd-dashboard-inner .sd-hero-banner {
-  border-radius: 6px;
-  box-shadow: none;
+  border-radius: 16px;
+  box-shadow: var(--banner-shadow);
 }
 
 .pfd-dashboard-inner .sd-metric-card {
-  border-radius: 6px;
-  box-shadow: none;
-  border: 1px solid #E5E7EB;
-}
-
-[data-theme="dark"] .pfd-dashboard-inner .sd-metric-card {
-  border-color: var(--portal-border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--portal-border);
 }
 
 .pfd-panel-dot {
@@ -14418,37 +14418,64 @@ select.dr-control {
 
 .pfd-queue-card {
   background: var(--portal-surface);
-  border: 1px solid #E5E7EB;
-  border-radius: 6px;
+  border: 1px solid var(--portal-border);
+  border-radius: 16px;
   padding: 0;
-  box-shadow: none;
+  box-shadow: var(--card-shadow);
   min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-[data-theme="dark"] .pfd-queue-card {
-  border-color: var(--portal-border);
-}
-
 .pfd-queue-card .sd-card-head {
   padding: 18px 20px 14px;
   margin-bottom: 0;
-  border-bottom: 1px solid #ECEEF0;
-}
-
-[data-theme="dark"] .pfd-queue-card .sd-card-head {
-  border-bottom-color: var(--portal-border);
+  border-bottom: 1px solid var(--portal-border);
 }
 
 .pfd-ledger-list {
   flex: 1;
+  max-height: 246px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
   display: flex;
   flex-direction: column;
   padding: 0;
   margin: 0;
   gap: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 0, 0, 0.22) transparent;
+}
+
+[data-theme="dark"] .pfd-ledger-list {
+  scrollbar-color: rgba(244, 196, 78, 0.28) transparent;
+}
+
+.pfd-ledger-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.pfd-ledger-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pfd-ledger-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(140, 0, 0, 0.22);
+}
+
+.pfd-ledger-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 0, 0, 0.38);
+}
+
+[data-theme="dark"] .pfd-ledger-list::-webkit-scrollbar-thumb {
+  background: rgba(244, 196, 78, 0.28);
+}
+
+[data-theme="dark"] .pfd-ledger-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(244, 196, 78, 0.45);
 }
 
 .pfd-ledger-row {
@@ -14457,6 +14484,7 @@ select.dr-control {
   align-items: center;
   gap: 16px;
   width: 100%;
+  box-sizing: border-box;
   margin: 0;
   padding: 14px 20px;
   position: relative;
@@ -14466,12 +14494,16 @@ select.dr-control {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  border-bottom: 1px solid #ECEEF0;
+  border-bottom: 1px solid var(--portal-border);
   transition: background-color 0.15s ease;
 }
 
-[data-theme="dark"] .pfd-ledger-row {
-  border-bottom-color: var(--portal-border);
+.pfd-ledger-list.is-scrollable .pfd-ledger-row {
+  padding-right: 22px;
+}
+
+.pfd-ledger-row:last-child {
+  border-bottom: none;
 }
 
 .pfd-ledger-row[hidden] {
@@ -14752,13 +14784,15 @@ select.dr-control {
     display: contents;
   }
 
-  .pfd-modality-tag {
+  .pfd-modality-tag,
+  .pfd-ledger-row .pa-modality-pill {
     grid-column: 2;
     grid-row: 2;
     justify-self: start;
   }
 
-  .pfd-ghost-chevron {
+  .pfd-ghost-chevron,
+  .pfd-ledger-row .sd-ledger-chevron {
     grid-column: 3;
     grid-row: 1 / span 2;
   }
