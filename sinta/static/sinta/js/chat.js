@@ -563,9 +563,6 @@
       }
     }
 
-    var detailBtn = chatCardEl.querySelector('.cc-chat-header-actions a.cc-slip-btn');
-    if (detailBtn && d.detailUrl) detailBtn.href = d.detailUrl;
-
     var streamEl = chatCardEl.querySelector('[data-chat-stream]');
     if (streamEl) {
       streamEl.setAttribute('data-poll-url', d.messagesUrl || '');

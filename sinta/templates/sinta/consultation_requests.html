@@ -138,7 +138,9 @@
                         data-date="{{ req.date|date:'Y-m-d' }}"
                         data-start="{{ req.start_time|time:'H:i' }}"
                         data-end="{{ req.end_time|time:'H:i' }}"
-                        data-location="{{ req.raw_location }}">
+                        data-location="{{ req.raw_location }}"
+                        data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
+                        data-meeting-link="{{ req.meeting_link_url }}">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="18" rx="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -172,7 +174,9 @@
                         data-date="{{ req.date|date:'Y-m-d' }}"
                         data-start="{{ req.start_time|time:'H:i' }}"
                         data-end="{{ req.end_time|time:'H:i' }}"
-                        data-location="{{ req.raw_location }}">
+                        data-location="{{ req.raw_location }}"
+                        data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
+                        data-meeting-link="{{ req.meeting_link_url }}">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="18" rx="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -217,7 +221,9 @@
                         data-date="{{ req.date|date:'Y-m-d' }}"
                         data-start="{{ req.start_time|time:'H:i' }}"
                         data-end="{{ req.end_time|time:'H:i' }}"
-                        data-location="{{ req.raw_location }}">
+                        data-location="{{ req.raw_location }}"
+                        data-modality="{% if req.is_online %}ONLINE{% else %}IN_PERSON{% endif %}"
+                        data-meeting-link="{{ req.meeting_link_url }}">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="18" rx="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -457,8 +463,16 @@
           </div>
         </div>
         <div class="dr-field">
-          <label for="crReschedLocation" class="dr-label">Location / Meeting Link</label>
-          <input type="text" name="location" id="crReschedLocation" class="dr-control" placeholder="Main Bldg. Rm. S-304 or Meet URL">
+          <span class="dr-label">Modality</span>
+          <input type="hidden" name="modality" id="crReschedModality" value="IN_PERSON">
+          <div class="resched-modality-group" id="crReschedModalityGroup" role="group" aria-label="Consultation modality">
+            <button type="button" class="resched-modality-btn is-active" data-resched-modality="IN_PERSON">In-Person</button>
+            <button type="button" class="resched-modality-btn" data-resched-modality="ONLINE">Online</button>
+          </div>
+        </div>
+        <div class="dr-field">
+          <label for="crReschedLocation" class="dr-label" id="crReschedLocLabel">Location / Room</label>
+          <input type="text" name="location" id="crReschedLocation" class="dr-control" placeholder="e.g. Main Bldg. Rm. S-304">
         </div>
       </div>
       <div class="ma-modal-actions">
@@ -627,6 +641,44 @@
     });
 
     var reschedTriggers = document.querySelectorAll('[data-open-reschedule]');
+    var crModalityInput = document.getElementById('crReschedModality');
+    var crModalityBtns = document.querySelectorAll('#crReschedModalityGroup [data-resched-modality]');
+    var crLocLabel = document.getElementById('crReschedLocLabel');
+    var crSavedRoom = '';
+    var crSavedLink = '';
+
+    function setCrReschedModality(mod, forceResetVal) {
+      var nextMod = (mod === 'ONLINE') ? 'ONLINE' : 'IN_PERSON';
+      if (crModalityInput) crModalityInput.value = nextMod;
+      for (var m = 0; m < crModalityBtns.length; m++) {
+        var isMatch = crModalityBtns[m].getAttribute('data-resched-modality') === nextMod;
+        crModalityBtns[m].classList.toggle('is-active', isMatch);
+        crModalityBtns[m].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      }
+      if (crLocLabel) {
+        crLocLabel.textContent = nextMod === 'ONLINE' ? 'Meeting Link' : 'Location / Room';
+      }
+      if (reschedLoc) {
+        reschedLoc.placeholder = nextMod === 'ONLINE' ? 'e.g. https://meet.google.com/...' : 'e.g. Main Bldg. Rm. S-304';
+        var cur = reschedLoc.value.trim();
+        if (nextMod === 'ONLINE') {
+          if (forceResetVal || !cur || !/^https?:\/\//i.test(cur)) {
+            reschedLoc.value = crSavedLink || '';
+          }
+        } else {
+          if (forceResetVal || !cur || /^https?:\/\//i.test(cur) || /^online\s*meeting$/i.test(cur)) {
+            reschedLoc.value = crSavedRoom || '';
+          }
+        }
+      }
+    }
+
+    for (var cm = 0; cm < crModalityBtns.length; cm++) {
+      crModalityBtns[cm].addEventListener('click', function () {
+        setCrReschedModality(this.getAttribute('data-resched-modality'), false);
+      });
+    }
+
     for (var r = 0; r < reschedTriggers.length; r++) {
       reschedTriggers[r].addEventListener('click', function () {
         if (!reschedModal || !reschedForm) return;
@@ -637,7 +689,10 @@
         if (reschedDate) reschedDate.value = this.getAttribute('data-date') || '';
         if (reschedStart) reschedStart.value = this.getAttribute('data-start') || '';
         if (reschedEnd) reschedEnd.value = this.getAttribute('data-end') || '';
-        if (reschedLoc) reschedLoc.value = this.getAttribute('data-location') || '';
+        var rawLoc = this.getAttribute('data-location') || '';
+        crSavedRoom = /^online\s*meeting$/i.test(rawLoc) ? '' : rawLoc;
+        crSavedLink = this.getAttribute('data-meeting-link') || '';
+        setCrReschedModality(this.getAttribute('data-modality') || 'IN_PERSON', true);
         reschedModal.hidden = false;
       });
     }

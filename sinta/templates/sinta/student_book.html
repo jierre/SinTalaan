@@ -330,19 +330,19 @@
                 </div>
 
                 <div class="sb-dir-controls">
-                  <div class="sb-filter-pills" id="deptQuickChips" role="group" aria-label="Filter by college">
-                    <button type="button" class="sb-college-pill is-active" data-dept="">All Colleges</button>
-                    {% for dept in departments %}
-                      <button type="button" class="sb-college-pill" data-dept="{{ dept.name }}">{{ dept.name }}</button>
-                    {% endfor %}
-                  </div>
-
                   <div class="sb-search-wrap">
                     <svg class="sb-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <circle cx="11" cy="11" r="8"></circle>
                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
                     <input type="text" id="directory_search" class="sb-search-input" placeholder="Search advisor or department..." aria-label="Search advisor or department" autocomplete="off">
+                  </div>
+
+                  <div class="sb-filter-pills" id="deptQuickChips" role="group" aria-label="Filter by college">
+                    <button type="button" class="sb-college-pill is-active" data-dept="">All Colleges</button>
+                    {% for dept in departments %}
+                      <button type="button" class="sb-college-pill" data-dept="{{ dept.name }}">{{ dept.name }}</button>
+                    {% endfor %}
                   </div>
                 </div>
               </div>
@@ -438,7 +438,7 @@
                     </div>
                   </div>
                 </div>
-                <button type="button" class="sb-outline-action" id="changeFacultyBtn">Change Faculty</button>
+                <button type="button" class="sb-outline-action sb-outline-action--accent" id="changeFacultyBtn">Change Faculty</button>
               </div>
 
               <div class="sb-quick-days-bar">
@@ -524,18 +524,20 @@
                         <input type="time" id="customEndInput">
                       </div>
                     </div>
-                    <div class="sb-modality-choice" role="radiogroup" aria-label="Consultation format" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px;">
-                      <label class="sb-slot-select-pill is-selected" style="cursor:pointer;">
-                        <input type="radio" name="custom_modality" value="In-Person" checked style="position:absolute;opacity:0;pointer-events:none;">
-                        <span>In-Person</span>
-                      </label>
-                      <label class="sb-slot-select-pill" style="cursor:pointer;">
-                        <input type="radio" name="custom_modality" value="Online" style="position:absolute;opacity:0;pointer-events:none;">
-                        <span>Online</span>
-                      </label>
+                    <div class="sb-custom-actions-row">
+                      <div class="sb-modality-choice" role="radiogroup" aria-label="Consultation format">
+                        <label class="sb-slot-select-pill is-selected" style="cursor:pointer;">
+                          <input type="radio" name="custom_modality" value="In-Person" checked style="position:absolute;opacity:0;pointer-events:none;">
+                          <span>In-Person</span>
+                        </label>
+                        <label class="sb-slot-select-pill" style="cursor:pointer;">
+                          <input type="radio" name="custom_modality" value="Online" style="position:absolute;opacity:0;pointer-events:none;">
+                          <span>Online</span>
+                        </label>
+                      </div>
+                      <button type="button" class="sb-outline-action sb-custom-add-btn" id="applyCustomWindowBtn">Use Custom Window</button>
                     </div>
-                    <p id="customOnlineHelper" class="sb-helper-note" hidden style="font-size:0.78rem;color:var(--portal-text-muted);margin:4px 0 8px;">Meeting link will be provided by your faculty advisor upon confirmation.</p>
-                    <button type="button" class="sb-outline-action sb-custom-add-btn" id="applyCustomWindowBtn">Use Custom Window</button>
+                    <p id="customOnlineHelper" class="sb-helper-note" hidden style="font-size:0.78rem;color:var(--portal-text-muted);margin:6px 0 0;">Meeting link will be provided by your faculty advisor upon confirmation.</p>
                   </div>
                 </div>
 
@@ -669,7 +671,7 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    <span id="submitBtnLabel">Confirm &amp; Lock 1 Slot</span>
+                    <span id="submitBtnLabel">Confirm Slot</span>
                   </button>
                 </div>
               </form>

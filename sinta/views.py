@@ -882,13 +882,34 @@ def my_appointments(request):
                     end_time__gte=req_end,
                 ).first()
 
+                raw_modality = (request.POST.get('modality') or '').strip().upper()
+                next_modality = (
+                    raw_modality
+                    if raw_modality in (Appointment.Modality.IN_PERSON, Appointment.Modality.ONLINE)
+                    else appointment.modality
+                )
+
                 appointment.date = req_date
                 appointment.start_time = req_start
                 appointment.end_time = req_end
                 appointment.slot = matching_slot
+                appointment.modality = next_modality
                 appointment.status = Appointment.Status.PENDING
-                if matching_slot and matching_slot.location:
-                    appointment.location = matching_slot.location
+                if next_modality == Appointment.Modality.ONLINE:
+                    if matching_slot and matching_slot.meeting_link:
+                        appointment.meeting_link = matching_slot.meeting_link
+                    if not appointment.location or not _is_online_location(appointment.location):
+                        appointment.location = (
+                            matching_slot.location
+                            if matching_slot and matching_slot.location and _is_online_location(matching_slot.location)
+                            else 'Online Meeting'
+                        )
+                else:
+                    appointment.meeting_link = ''
+                    if matching_slot and matching_slot.location and not _is_online_location(matching_slot.location):
+                        appointment.location = matching_slot.location
+                    elif _is_online_location(appointment.location):
+                        appointment.location = ''
                 appointment.save()
 
                 messages.success(
@@ -1490,9 +1511,14 @@ def student_book(request):
         prep_notes = request.POST.get('prep_notes', '').strip()
         uploaded_file = request.FILES.get('supporting_document')
 
-        if uploaded_file and uploaded_file.size > 15 * 1024 * 1024:
-            messages.error(request, 'Supporting document exceeds the 15 MB limit.')
-            return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
+        if uploaded_file:
+            ext = os.path.splitext(uploaded_file.name or '')[1].lower()
+            if ext not in {'.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg'}:
+                messages.error(request, 'Unsupported file type. Upload PDF, DOC, DOCX, PNG, or JPG.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
+            if uploaded_file.size > 15 * 1024 * 1024:
+                messages.error(request, 'Supporting document exceeds the 15 MB limit.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
 
         requested_windows = []
         if selected_slots_raw:
@@ -1611,6 +1637,15 @@ def student_book(request):
                         purpose=full_purpose,
                         status=Appointment.Status.PENDING,
                     )
+                    if uploaded_file:
+                        uploaded_file.seek(0)
+                        ConsultationMessage.objects.create(
+                            appointment=appointment,
+                            sender=request.user,
+                            body='',
+                            attachment=uploaded_file,
+                            attachment_name=uploaded_file.name,
+                        )
                     created_appointments.append(appointment)
 
                 if len(created_appointments) == 1:
@@ -1773,10 +1808,20 @@ def student_book(request):
     })
 
 
+def _format_file_size(num_bytes):
+    if num_bytes is None:
+        return ''
+    if num_bytes < 1024:
+        return f"{num_bytes} B"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:.1f} KB"
+    return f"{num_bytes / (1024 * 1024):.1f} MB"
+
+
 @login_required
 def appointment_detail(request, appointment_id):
     appointment = get_object_or_404(
-        Appointment.objects.select_related('student', 'professor', 'professor__department', 'slot'),
+        Appointment.objects.select_related('student', 'professor', 'professor__department', 'slot').prefetch_related('chat_messages'),
         Q(student=request.user) | Q(professor=request.user),
         id=appointment_id,
     )
@@ -1805,13 +1850,18 @@ def appointment_detail(request, appointment_id):
             'role_label': 'Lead' if idx == 0 else 'Member',
         })
 
-    attachments = [
-        {
+    attachments = []
+    for m in appointment.chat_messages.exclude(attachment='').exclude(attachment__isnull=True).order_by('created_at', 'id'):
+        size_label = ''
+        try:
+            size_label = _format_file_size(m.attachment.size)
+        except Exception:
+            size_label = ''
+        attachments.append({
             'name': m.attachment_name or 'Attachment',
             'url': reverse('consultation_chat_attachment', args=[m.id]),
-        }
-        for m in appointment.chat_messages.exclude(attachment='').exclude(attachment__isnull=True).order_by('created_at', 'id')
-    ]
+            'size': size_label,
+        })
 
     ref_id = f"APT-{appointment.id:05d}"
     loc_display = (appointment.display_location or '').strip()
@@ -2048,9 +2098,17 @@ def professor_dashboard(request):
 
     active_dates_json = json.dumps(sorted(list(active_dates_set)))
 
+    pending_queue = [
+        a for a in action_requests
+        if a.status == Appointment.Status.PENDING
+    ]
+    confirmed_queue = confirmed_sessions
+
     return render(request, 'sinta/professor_dashboard.html', {
         'action_requests': action_requests,
         'confirmed_sessions': confirmed_sessions,
+        'pending_queue': pending_queue,
+        'confirmed_queue': confirmed_queue,
         'history_appointments': history_appointments,
         'queue_requests': queue_requests,
         'pending_count': pending_count,
@@ -3116,13 +3174,37 @@ def update_appointment_status(request, appointment_id, action):
                 messages.error(request, 'Suggested time conflicts with another pending, approved, or suggested booking on this date.')
                 return get_safe_redirect(request, 'professor_dashboard')
 
+            raw_modality = (request.POST.get('modality') or '').strip().upper()
+            next_modality = (
+                raw_modality
+                if raw_modality in (Appointment.Modality.IN_PERSON, Appointment.Modality.ONLINE)
+                else appointment.modality
+            )
+
             appointment.date = target_date
             appointment.start_time = new_start
             appointment.end_time = new_end
-            if location:
-                appointment.location = location
-            elif not appointment.location and appointment.slot and appointment.slot.location:
-                appointment.location = appointment.slot.location
+            appointment.modality = next_modality
+
+            if next_modality == Appointment.Modality.ONLINE:
+                candidate_link = raw_meeting_link or (location if location.startswith(('http://', 'https://')) else '')
+                if candidate_link:
+                    checked_link = _validate_meeting_link(candidate_link)
+                    if checked_link is None:
+                        messages.error(request, 'Please enter a valid meeting link starting with http:// or https://.')
+                        return get_safe_redirect(request, 'professor_dashboard')
+                    appointment.meeting_link = checked_link
+                appointment.location = 'Online Meeting'
+            else:
+                appointment.meeting_link = ''
+                if location and not location.startswith(('http://', 'https://')) and not _is_online_location(location):
+                    appointment.location = location
+                elif _is_online_location(appointment.location):
+                    appointment.location = (
+                        appointment.slot.location
+                        if appointment.slot and appointment.slot.location and not _is_online_location(appointment.slot.location)
+                        else ''
+                    )
 
             appointment.status = Appointment.Status.SUGGESTED
             appointment.save()

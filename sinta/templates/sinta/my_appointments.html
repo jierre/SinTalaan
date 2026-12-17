@@ -407,7 +407,8 @@
                               data-prof-id="{{ appt.professor_id }}"
                               data-date="{{ appt.date|date:'Y-m-d' }}"
                               data-start="{{ appt.start_time|time:'H:i' }}"
-                              data-end="{{ appt.end_time|time:'H:i' }}">
+                              data-end="{{ appt.end_time|time:'H:i' }}"
+                              data-modality="{% if appt.is_online %}ONLINE{% else %}IN_PERSON{% endif %}">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                           <rect x="3" y="4" width="18" height="18" rx="2"></rect>
                           <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -731,6 +732,14 @@
               <input type="time" name="end_time" id="reschedEnd" required>
             </div>
           </div>
+          <div class="sb-field">
+            <label>Modality</label>
+            <input type="hidden" name="modality" id="maReschedModality" value="IN_PERSON">
+            <div class="resched-modality-group" id="maReschedModalityGroup" role="group" aria-label="Consultation modality">
+              <button type="button" class="resched-modality-btn is-active" data-resched-modality="IN_PERSON">In-Person</button>
+              <button type="button" class="resched-modality-btn" data-resched-modality="ONLINE">Online</button>
+            </div>
+          </div>
         </div>
         <div class="ma-modal-actions">
           <a href="{% url 'student_book' %}" id="reschedCalendarLink" class="ma-outline-btn">Browse Open Slots</a>
@@ -994,6 +1003,23 @@
         printBtn.addEventListener('click', function () { window.print(); });
       }
 
+      var maModalityInput = document.getElementById('maReschedModality');
+      var maModalityBtns = document.querySelectorAll('#maReschedModalityGroup [data-resched-modality]');
+      function setMaReschedModality(mod) {
+        var nextMod = (mod === 'ONLINE') ? 'ONLINE' : 'IN_PERSON';
+        if (maModalityInput) maModalityInput.value = nextMod;
+        for (var m = 0; m < maModalityBtns.length; m++) {
+          var isMatch = maModalityBtns[m].getAttribute('data-resched-modality') === nextMod;
+          maModalityBtns[m].classList.toggle('is-active', isMatch);
+          maModalityBtns[m].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        }
+      }
+      for (var mm = 0; mm < maModalityBtns.length; mm++) {
+        maModalityBtns[mm].addEventListener('click', function () {
+          setMaReschedModality(this.getAttribute('data-resched-modality'));
+        });
+      }
+
       document.querySelectorAll('[data-open-reschedule]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var profId = this.getAttribute('data-prof-id') || '';
@@ -1002,6 +1028,7 @@
           document.getElementById('reschedDate').value = this.getAttribute('data-date') || '';
           document.getElementById('reschedStart').value = this.getAttribute('data-start') || '';
           document.getElementById('reschedEnd').value = this.getAttribute('data-end') || '';
+          setMaReschedModality(this.getAttribute('data-modality') || 'IN_PERSON');
           document.getElementById('reschedCalendarLink').href = '{% url "student_book" %}' + (profId ? ('?professor=' + encodeURIComponent(profId)) : '');
           document.getElementById('rescheduleModal').hidden = false;
         });

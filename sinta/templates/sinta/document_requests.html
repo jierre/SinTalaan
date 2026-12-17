@@ -386,7 +386,7 @@
                             <line x1="15" y1="9" x2="9" y2="15"></line>
                             <line x1="9" y1="9" x2="15" y2="15"></line>
                           </svg>
-                          <span>Cancel Request</span>
+                          <span>Cancel</span>
                         </button>
                       </form>
                     </div>
@@ -397,6 +397,10 @@
               <div id="activeEmptyState" class="ma-dashed-empty" {% if active_requests %}hidden{% endif %}>
                 No active document requests awaiting review.
               </div>
+            </div>
+
+            <div class="doc-see-more-wrap" id="drSeeMoreWrap" hidden>
+              <button type="button" class="doc-see-more-btn" id="drSeeMoreBtn" aria-expanded="false" aria-controls="drItemsList">See more</button>
             </div>
           </section>
 
@@ -679,7 +683,9 @@
 
       var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.ma-tab'));
       var searchInput = document.getElementById('drSearchInput');
-      var activeSection = document.getElementById('activeRequestsSection');
+      var activeListEl = document.getElementById('drItemsList');
+      var seeMoreWrap = document.getElementById('drSeeMoreWrap');
+      var seeMoreBtn = document.getElementById('drSeeMoreBtn');
       var archiveSection = document.getElementById('archiveSection');
       var activeEmpty = document.getElementById('activeEmptyState');
       var archiveEmpty = document.getElementById('archiveEmptyState');
@@ -687,14 +693,13 @@
       var archiveCountEl = document.getElementById('drArchiveCount');
       var filterItems = Array.prototype.slice.call(document.querySelectorAll('.doc-filter-item'));
       var activeTab = 'all';
+      var activeListExpanded = false;
 
-      function applyFilters() {
+      function applyFilters(preserveExpand) {
+        if (!preserveExpand) activeListExpanded = false;
         var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
 
-        var showActiveSec = (activeTab === 'all' || activeTab === 'pending');
         var showArchiveSec = (activeTab === 'all' || activeTab === 'signed' || activeTab === 'cancelled');
-
-        if (activeSection) activeSection.hidden = !showActiveSec;
         if (archiveSection) archiveSection.hidden = !showArchiveSec;
 
         var visibleActive = 0;
@@ -709,12 +714,30 @@
           var qMatch = !q || hay.indexOf(q) !== -1;
           var show = tabMatch && qMatch;
           item.hidden = !show;
+          item.classList.remove('doc-item--extra');
 
           if (show) {
-            if (sec === 'active') visibleActive++;
-            else if (sec === 'archive') visibleArchive++;
+            if (sec === 'active') {
+              visibleActive++;
+              if (visibleActive > 1) {
+                item.classList.add('doc-item--extra');
+              }
+            } else if (sec === 'archive') {
+              visibleArchive++;
+            }
           }
         });
+
+        if (activeListEl) {
+          activeListEl.classList.toggle('is-expanded', activeListExpanded);
+        }
+        if (seeMoreWrap && seeMoreBtn) {
+          var extraCount = Math.max(0, visibleActive - 1);
+          seeMoreWrap.hidden = extraCount === 0;
+          seeMoreBtn.setAttribute('aria-expanded', activeListExpanded ? 'true' : 'false');
+          seeMoreBtn.classList.toggle('is-expanded', activeListExpanded);
+          seeMoreBtn.textContent = activeListExpanded ? 'Show less' : ('See more (' + extraCount + ')');
+        }
 
         if (activeTab === 'signed' || activeTab === 'cancelled') {
           setArchiveExpanded(true);
@@ -726,8 +749,26 @@
 
         if (activeCountEl) activeCountEl.textContent = String(visibleActive);
         if (archiveCountEl) archiveCountEl.textContent = String(visibleArchive);
-        if (activeEmpty) activeEmpty.hidden = visibleActive > 0;
+        if (activeEmpty) {
+          activeEmpty.hidden = visibleActive > 0;
+          if (visibleActive === 0) {
+            if ((activeTab === 'signed' || activeTab === 'cancelled') && visibleArchive > 0) {
+              activeEmpty.textContent = 'Showing matching records in Signed & Closed Archive below.';
+            } else if (activeTab !== 'all' || q) {
+              activeEmpty.textContent = 'No document requests match this filter.';
+            } else {
+              activeEmpty.textContent = 'No active document requests awaiting review.';
+            }
+          }
+        }
         if (archiveEmpty) archiveEmpty.hidden = visibleArchive > 0;
+      }
+
+      if (seeMoreBtn) {
+        seeMoreBtn.addEventListener('click', function () {
+          activeListExpanded = !activeListExpanded;
+          applyFilters(true);
+        });
       }
 
       tabBtns.forEach(function (btn) {
@@ -739,15 +780,17 @@
           this.classList.add('is-active');
           this.setAttribute('aria-selected', 'true');
           activeTab = this.getAttribute('data-tab') || 'all';
-          applyFilters();
+          applyFilters(false);
         });
       });
 
       if (searchInput) {
-        searchInput.addEventListener('input', applyFilters);
+        searchInput.addEventListener('input', function () {
+          applyFilters(false);
+        });
       }
 
-      applyFilters();
+      applyFilters(false);
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
