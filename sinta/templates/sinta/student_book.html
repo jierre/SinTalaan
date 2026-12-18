@@ -635,7 +635,7 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    <span id="submitBtnLabel">Confirm Slot</span>
+                    <span id="submitBtnLabel">Confirm Request</span>
                   </button>
                 </div>
               </form>
@@ -820,9 +820,16 @@
           showToast('Select a faculty advisor first.');
           return;
         }
-        if (targetStep === 3 && state.selectedSlots.length === 0) {
-          showToast('Select at least one available time window.');
-          return;
+        if (targetStep === 3) {
+          if (state.selectedSlots.length === 0) {
+            showToast('Select at least one available time window.');
+            return;
+          }
+          var check = analyzeSelectedSlots(state.selectedSlots);
+          if (!check.valid) {
+            showToast(check.reason);
+            return;
+          }
         }
         state.step = targetStep;
         updateStepperUI();
@@ -1017,6 +1024,72 @@
         return state.selectedSlots.some(function (s) { return s.id === slotId; });
       }
 
+      function timeToMinutes(hhmm) {
+        var parts = String(hhmm || '').split(':');
+        return (Number(parts[0]) * 60) + Number(parts[1] || 0);
+      }
+
+      function formatDurationLabel(totalMins) {
+        if (totalMins < 60) return totalMins + ' min';
+        var hrs = Math.floor(totalMins / 60);
+        var mins = totalMins % 60;
+        var hrText = hrs + ' hr' + (hrs === 1 ? '' : 's');
+        return mins > 0 ? hrText + ' ' + mins + ' min' : hrText;
+      }
+
+      function sortSlotsChrono(slots) {
+        return slots.slice().sort(function (a, b) {
+          if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+          if (a.start !== b.start) return a.start < b.start ? -1 : 1;
+          return a.end < b.end ? -1 : (a.end > b.end ? 1 : 0);
+        });
+      }
+
+      function analyzeSelectedSlots(slots) {
+        if (!slots || slots.length === 0) {
+          return { valid: false, reason: 'Select at least one available time window.' };
+        }
+        var ordered = sortSlotsChrono(slots);
+        var first = ordered[0];
+        for (var i = 1; i < ordered.length; i++) {
+          var prev = ordered[i - 1];
+          var curr = ordered[i];
+          if (curr.date !== first.date) {
+            return { valid: false, reason: 'Select consecutive time windows on the same date for a single meeting.' };
+          }
+          if (curr.modality !== first.modality || curr.location !== first.location) {
+            return { valid: false, reason: 'Selected windows must share the same modality and location.' };
+          }
+          if (prev.end !== curr.start) {
+            return { valid: false, reason: 'Select consecutive time windows without gaps for a single meeting.' };
+          }
+        }
+        var last = ordered[ordered.length - 1];
+        var mins = timeToMinutes(last.end) - timeToMinutes(first.start);
+        return {
+          valid: true,
+          reason: '',
+          ordered: ordered,
+          count: ordered.length,
+          date: first.date,
+          date_label: first.date_label,
+          start: first.start,
+          end: last.end,
+          start_label: first.start_label,
+          end_label: last.end_label,
+          durationMinutes: mins,
+          durationLabel: formatDurationLabel(mins),
+          location: first.location,
+          modality: first.modality
+        };
+      }
+
+      function sameSelectedGroup(a, b) {
+        return a && b && isSlotSelected(a.id) && isSlotSelected(b.id)
+          && a.date === b.date && a.modality === b.modality && a.location === b.location
+          && a.end === b.start;
+      }
+
       function renderTimeSlots(prof) {
         document.getElementById('activeDateLabel').textContent = formatDisplayDate(state.activeDate);
         var list = document.getElementById('timeSlotsList');
@@ -1031,17 +1104,25 @@
           return;
         }
 
-        dayWindows.forEach(function (w) {
+        dayWindows.forEach(function (w, idx) {
           var selected = isSlotSelected(w.id);
+          var prevWin = idx > 0 ? dayWindows[idx - 1] : null;
+          var nextWin = idx < dayWindows.length - 1 ? dayWindows[idx + 1] : null;
+          var connPrev = selected && !w.occupied && prevWin && !prevWin.occupied && sameSelectedGroup(prevWin, w);
+          var connNext = selected && !w.occupied && nextWin && !nextWin.occupied && sameSelectedGroup(w, nextWin);
+
           var card = document.createElement('div');
           card.className = 'sb-slot-card' + (w.occupied ? ' is-occupied' : '') + (selected ? ' is-selected' : '');
+          if (connPrev && connNext) card.classList.add('is-group-mid');
+          else if (connNext) card.classList.add('is-group-start');
+          else if (connPrev) card.classList.add('is-group-end');
 
           var left = document.createElement('div');
           left.className = 'sb-slot-info';
 
           var timeLine = document.createElement('div');
           timeLine.className = 'sb-slot-time';
-          timeLine.textContent = w.start_label + ' – ' + w.end_label;
+          timeLine.textContent = w.start_label + ' - ' + w.end_label;
           left.appendChild(timeLine);
 
           var metaLine = document.createElement('div');
@@ -1111,22 +1192,31 @@
 
       function renderSelectionSummary() {
         var count = state.selectedSlots.length;
-        document.getElementById('selectionCountTitle').textContent = 'Selected Windows (' + count + ')';
+        var titleEl = document.getElementById('selectionCountTitle');
         var body = document.getElementById('selectionSummaryBody');
         body.innerHTML = '';
         if (count === 0) {
+          titleEl.textContent = 'Selected Windows (0)';
           body.textContent = 'Click an available slot above to select.';
           return;
         }
-        var wrap = document.createElement('div');
-        wrap.className = 'sb-selected-pills';
-        state.selectedSlots.forEach(function (s) {
+        var analysis = analyzeSelectedSlots(state.selectedSlots);
+        if (analysis.valid) {
+          titleEl.textContent = 'Selected Meeting (' + analysis.durationLabel + ')';
+          var wrap = document.createElement('div');
+          wrap.className = 'sb-selected-pills';
           var pill = document.createElement('span');
           pill.className = 'sb-selected-chip';
-          pill.textContent = s.date_label.split(',')[0] + ' ' + s.date.slice(5) + ' · ' + s.start_label + ' – ' + s.end_label;
+          pill.textContent = analysis.date_label.split(',')[0] + ' ' + analysis.date.slice(5) + ' - ' + analysis.start_label + ' - ' + analysis.end_label + ' (' + analysis.durationLabel + ')';
           wrap.appendChild(pill);
-        });
-        body.appendChild(wrap);
+          body.appendChild(wrap);
+        } else {
+          titleEl.textContent = 'Selection Needs Adjustment (' + count + ')';
+          var warn = document.createElement('div');
+          warn.className = 'sb-selection-error';
+          warn.textContent = analysis.reason;
+          body.appendChild(warn);
+        }
       }
 
       /* Custom Time Request */
@@ -1215,32 +1305,30 @@
         var prof = scheduleMap[state.profId];
         if (!prof || state.selectedSlots.length === 0) return;
 
-        var count = state.selectedSlots.length;
-        var primary = state.selectedSlots[0];
+        var analysis = analyzeSelectedSlots(state.selectedSlots);
+        if (!analysis.valid) return;
 
         document.getElementById('step3Monogram').textContent = prof.initials;
         document.getElementById('step3AdvisorName').textContent = prof.name;
-        document.getElementById('step3WindowCountPill').textContent = count + ' Window' + (count === 1 ? '' : 's') + ' Selected';
+        document.getElementById('step3WindowCountPill').textContent = '1 Meeting (' + analysis.durationLabel + ')';
 
-        var summaryText = state.selectedSlots.map(function (s) {
-          return s.date_label + ' (' + s.start_label + ' – ' + s.end_label + ')';
-        }).join(' · ');
-        document.getElementById('step3DateTimeSummary').textContent = summaryText;
-        document.getElementById('step3LocationSummary').textContent = primary.location + ' · ' + primary.modality;
-        var isOnlinePrimary = primary.modality === 'Online';
+        document.getElementById('step3DateTimeSummary').textContent =
+          analysis.date_label + ' (' + analysis.start_label + ' - ' + analysis.end_label + ')';
+        document.getElementById('step3LocationSummary').textContent = analysis.location + ' - ' + analysis.modality;
+        var isOnlinePrimary = analysis.modality === 'Online';
         var step3Helper = document.getElementById('step3OnlineHelper');
         if (step3Helper) step3Helper.hidden = !isOnlinePrimary;
 
         document.getElementById('booking_professor_id').value = state.profId;
-        document.getElementById('booking_date').value = primary.date;
-        document.getElementById('booking_start').value = primary.start;
-        document.getElementById('booking_end').value = primary.end;
+        document.getElementById('booking_date').value = analysis.date;
+        document.getElementById('booking_start').value = analysis.start;
+        document.getElementById('booking_end').value = analysis.end;
         document.getElementById('booking_modality').value = isOnlinePrimary ? 'ONLINE' : 'IN_PERSON';
-        document.getElementById('selected_slots_json').value = JSON.stringify(state.selectedSlots.map(function (s) {
+        document.getElementById('selected_slots_json').value = JSON.stringify(analysis.ordered.map(function (s) {
           return { date: s.date, start_time: s.start, end_time: s.end };
         }));
 
-        document.getElementById('submitBtnLabel').textContent = 'Confirm & Lock ' + count + ' Slot' + (count === 1 ? '' : 's');
+        document.getElementById('submitBtnLabel').textContent = 'Confirm Request';
       }
 
       document.getElementById('changeSlotsBtn').addEventListener('click', function () { goToStep(2); });

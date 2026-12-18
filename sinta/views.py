@@ -1608,92 +1608,126 @@ def student_book(request):
 
             validated_windows.append((req_date, req_start, req_end))
 
+        # Deduplicate and sort chronologically so backend is the source of truth
+        validated_windows = sorted(set(validated_windows), key=lambda w: (w[0], w[1], w[2]))
+        unique_dates = {w[0] for w in validated_windows}
+        if len(unique_dates) > 1:
+            messages.error(request, 'Selected time windows must be on the same date for a single consultation request.')
+            return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+        for idx in range(1, len(validated_windows)):
+            if validated_windows[idx - 1][2] != validated_windows[idx][1]:
+                messages.error(request, 'Selected time windows must be consecutive without gaps for a single consultation request.')
+                return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+        merged_date = validated_windows[0][0]
+        merged_start = validated_windows[0][1]
+        merged_end = validated_windows[-1][2]
         full_purpose = _format_full_purpose(purpose, roster_names, roster_ids, prep_notes, uploaded_file)
 
         try:
             with transaction.atomic():
-                # Lock target professor row to serialize concurrent booking checks
+                # Lock target professor row and overlapping availability slots in deterministic order
                 professor = User.objects.select_for_update().get(id=professor_id, role=User.Role.PROFESSOR)
-
-                for req_date, req_start, req_end in validated_windows:
-                    # Overlap formula: req_start < existing.end_time and req_end > existing.start_time
-                    has_overlap = Appointment.objects.filter(
+                overlapping_slots = list(
+                    AvailabilitySlot.objects.select_for_update()
+                    .filter(
                         professor=professor,
-                        date=req_date,
-                        status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
-                        start_time__lt=req_end,
-                        end_time__gt=req_start,
-                    ).exists()
+                        date=merged_date,
+                        is_blocked=False,
+                        start_time__lt=merged_end,
+                        end_time__gt=merged_start,
+                    )
+                    .order_by('start_time', 'id')
+                )
 
-                    if has_overlap:
-                        messages.error(
-                            request,
-                            'Sorry, this requested time range conflicts with an existing pending, approved, or suggested booking for this professor.'
-                        )
+                # Resolve each requested window against locked AvailabilitySlot rows
+                matched_slots = []
+                for w_date, w_start, w_end in validated_windows:
+                    enclosing = next(
+                        (s for s in overlapping_slots if s.start_time <= w_start and s.end_time >= w_end),
+                        None,
+                    )
+                    if enclosing is not None:
+                        matched_slots.append(enclosing)
+
+                if len(validated_windows) > 1 and len(matched_slots) != len(validated_windows):
+                    messages.error(request, 'Selected consecutive time windows must belong to available posted slots.')
+                    return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+                if matched_slots and len(matched_slots) == len(validated_windows):
+                    slot_signatures = set()
+                    for s in matched_slots:
+                        s_is_online = (s.modality == AvailabilitySlot.Modality.ONLINE) or _is_online_location(s.location)
+                        s_loc = 'Online Session' if s_is_online else ((s.location or '').strip() or 'Faculty Consultation Room')
+                        slot_signatures.add((s_is_online, s_loc))
+                    if len(slot_signatures) > 1:
+                        messages.error(request, 'Selected time windows must share the same modality and location.')
                         return redirect(f"{redirect('student_book').url}?professor={professor_id}")
 
-                created_appointments = []
-                for req_date, req_start, req_end in validated_windows:
-                    # Automatically check if a matching AvailabilitySlot fully encloses requested range
-                    matching_slot = AvailabilitySlot.objects.filter(
-                        professor=professor,
-                        date=req_date,
-                        start_time__lte=req_start,
-                        end_time__gte=req_end,
-                    ).first()
-
-                    if matching_slot and (matching_slot.modality == AvailabilitySlot.Modality.ONLINE or _is_online_location(matching_slot.location)):
+                    primary_slot = matched_slots[0]
+                    matching_slot = primary_slot if len({s.id for s in matched_slots}) == 1 else None
+                    if primary_slot.modality == AvailabilitySlot.Modality.ONLINE or _is_online_location(primary_slot.location):
                         appt_modality = Appointment.Modality.ONLINE
-                        initial_location = matching_slot.location or 'Online Meeting'
-                        initial_meeting_link = matching_slot.meeting_link or ''
-                    elif matching_slot:
-                        appt_modality = Appointment.Modality.IN_PERSON
-                        initial_location = matching_slot.location or ''
-                        initial_meeting_link = ''
+                        initial_location = primary_slot.location or 'Online Meeting'
+                        initial_meeting_link = primary_slot.meeting_link or ''
                     else:
-                        appt_modality = requested_modality
-                        initial_location = 'Online Meeting' if appt_modality == Appointment.Modality.ONLINE else ''
+                        appt_modality = Appointment.Modality.IN_PERSON
+                        initial_location = primary_slot.location or ''
                         initial_meeting_link = ''
-
-                    appointment = Appointment.objects.create(
-                        student=request.user,
-                        professor=professor,
-                        date=req_date,
-                        slot=matching_slot,
-                        start_time=req_start,
-                        end_time=req_end,
-                        modality=appt_modality,
-                        location=initial_location,
-                        meeting_link=initial_meeting_link,
-                        purpose=full_purpose,
-                        status=Appointment.Status.PENDING,
-                    )
-                    if uploaded_file:
-                        uploaded_file.seek(0)
-                        ConsultationMessage.objects.create(
-                            appointment=appointment,
-                            sender=request.user,
-                            body='',
-                            attachment=uploaded_file,
-                            attachment_name=uploaded_file.name,
-                        )
-                    created_appointments.append(appointment)
-
-                if len(created_appointments) == 1:
-                    appt = created_appointments[0]
-                    date_fmt = appt.date.strftime('%b %d, %Y')
-                    start_fmt = appt.start_time.strftime('%I:%M %p')
-                    end_fmt = appt.end_time.strftime('%I:%M %p')
-                    loc_part = f", {appt.location}" if appt.location else ""
-                    messages.success(
-                        request,
-                        f"Appointment request sent to Prof. {professor.display_identity} ({date_fmt}, {start_fmt} – {end_fmt}{loc_part})."
-                    )
                 else:
-                    messages.success(
+                    matching_slot = None
+                    appt_modality = requested_modality
+                    initial_location = 'Online Meeting' if appt_modality == Appointment.Modality.ONLINE else ''
+                    initial_meeting_link = ''
+
+                # Overlap formula: merged_start < existing.end_time and merged_end > existing.start_time
+                has_overlap = Appointment.objects.filter(
+                    professor=professor,
+                    date=merged_date,
+                    status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
+                    start_time__lt=merged_end,
+                    end_time__gt=merged_start,
+                ).exists()
+
+                if has_overlap:
+                    messages.error(
                         request,
-                        f"{len(created_appointments)} appointment requests sent to Prof. {professor.display_identity}."
+                        'Sorry, this requested time range conflicts with an existing pending, approved, or suggested booking for this professor.'
                     )
+                    return redirect(f"{redirect('student_book').url}?professor={professor_id}")
+
+                appointment = Appointment.objects.create(
+                    student=request.user,
+                    professor=professor,
+                    date=merged_date,
+                    slot=matching_slot,
+                    start_time=merged_start,
+                    end_time=merged_end,
+                    modality=appt_modality,
+                    location=initial_location,
+                    meeting_link=initial_meeting_link,
+                    purpose=full_purpose,
+                    status=Appointment.Status.PENDING,
+                )
+                if uploaded_file:
+                    uploaded_file.seek(0)
+                    ConsultationMessage.objects.create(
+                        appointment=appointment,
+                        sender=request.user,
+                        body='',
+                        attachment=uploaded_file,
+                        attachment_name=uploaded_file.name,
+                    )
+
+                date_fmt = appointment.date.strftime('%b %d, %Y')
+                start_fmt = appointment.start_time.strftime('%I:%M %p')
+                end_fmt = appointment.end_time.strftime('%I:%M %p')
+                loc_part = f", {appointment.location}" if appointment.location else ""
+                messages.success(
+                    request,
+                    f"Appointment request sent to Prof. {professor.display_identity} ({date_fmt}, {start_fmt} - {end_fmt}{loc_part})."
+                )
 
                 return redirect('student_dashboard')
 
@@ -2440,14 +2474,20 @@ def professor_availability(request):
 
     total_hours = 0.0
     grouped = {}
+    prof_active_appts = list(
+        Appointment.objects.filter(
+            professor=request.user,
+            status__in=[Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED],
+        ).select_related('student')
+    )
     for slot in my_slots:
         t1 = datetime.combine(slot.date, slot.start_time)
         t2 = datetime.combine(slot.date, slot.end_time)
         total_hours += (t2 - t1).total_seconds() / 3600.0
 
         active_appts = [
-            a for a in slot.appointments.all()
-            if a.status in (Appointment.Status.PENDING, Appointment.Status.APPROVED, Appointment.Status.SUGGESTED)
+            a for a in prof_active_appts
+            if a.date == slot.date and a.start_time < slot.end_time and a.end_time > slot.start_time
         ]
         is_booked = len(active_appts) > 0
         has_approved = any(a.status == Appointment.Status.APPROVED for a in active_appts)

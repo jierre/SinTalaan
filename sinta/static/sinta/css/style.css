@@ -17897,3 +17897,46 @@ select.dr-control {
     padding: 20px 0;
   }
 }
+
+
+/* =========================================================
+   Student Booking: Connected Consecutive Slot Grouping
+   ========================================================= */
+
+.sb-slot-card.is-group-start {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-width: 1px;
+  border-bottom-color: rgba(140, 0, 0, 0.22);
+  margin-bottom: -10px;
+}
+
+.sb-slot-card.is-group-mid {
+  border-radius: 0;
+  border-top-width: 0;
+  border-bottom-width: 1px;
+  border-bottom-color: rgba(140, 0, 0, 0.22);
+  margin-bottom: -10px;
+}
+
+.sb-slot-card.is-group-end {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-width: 0;
+}
+
+[data-theme="dark"] .sb-slot-card.is-group-start,
+[data-theme="dark"] .sb-slot-card.is-group-mid {
+  border-bottom-color: rgba(244, 196, 78, 0.25);
+}
+
+.sb-selection-error {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #8C0000;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .sb-selection-error {
+  color: #F4C44E;
+}
