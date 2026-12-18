@@ -1666,6 +1666,164 @@ class SintaConsultationSystemTests(TestCase):
         self.assertContains(after_resp, 'View Signed Slip')
 
 
+class ChatDeduplicationAndRBACTests(TestCase):
+    def setUp(self):
+        self.dept, _ = Department.objects.get_or_create(name='Computer Science')
+        self.professor = User.objects.create_user(
+            username='prof_dedup',
+            password='password123',
+            email='prof_dedup@pup.edu.ph',
+            role=User.Role.PROFESSOR,
+            first_name='Samuel',
+            last_name='Oak',
+            department=self.dept,
+            university_id='FAC-9001',
+        )
+        self.student = User.objects.create_user(
+            username='stud_dedup',
+            password='password123',
+            email='stud_dedup@iskolarngbayan.pup.edu.ph',
+            role=User.Role.STUDENT,
+            first_name='Ash',
+            last_name='Ketchum',
+            section='BSCS 3-1',
+            university_id='2024-90001-MN-0',
+        )
+        self.outsider = User.objects.create_user(
+            username='outsider_dedup',
+            password='password123',
+            email='outsider_dedup@iskolarngbayan.pup.edu.ph',
+            role=User.Role.STUDENT,
+            first_name='Gary',
+            last_name='Oak',
+            section='BSCS 3-1',
+            university_id='2024-90002-MN-0',
+        )
+        self.slot = AvailabilitySlot.objects.create(
+            professor=self.professor,
+            date=date.today() + timedelta(days=2),
+            start_time=time(10, 0),
+            end_time=time(11, 0),
+        )
+        self.appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=self.slot.date,
+            slot=self.slot,
+            start_time=time(10, 0),
+            end_time=time(10, 30),
+            purpose='Thesis Review',
+            status=Appointment.Status.APPROVED,
+        )
+        self.ref_code = f'APT-{self.appt.id:05d}'
+        self.send_url = reverse('chat_send_message', args=[self.ref_code])
+        self.poll_url = reverse('chat_poll_messages', args=[self.ref_code])
+
+    def test_1_single_student_send_and_cursor_poll(self):
+        self.client.login(username='stud_dedup', password='password123')
+        res = self.client.post(self.send_url, {'body': 'Hello Professor', 'client_message_id': 'stud-cid-1'})
+        self.assertEqual(res.status_code, 201)
+        data = json.loads(res.content)
+        self.assertFalse(data['duplicate'])
+        msg_id = data['message']['id']
+        self.assertEqual(ConsultationMessage.objects.filter(appointment=self.appt).count(), 1)
+
+        poll0 = self.client.get(f'{self.poll_url}?after_id=0')
+        self.assertEqual(poll0.status_code, 200)
+        p0_msgs = json.loads(poll0.content)['messages']
+        self.assertEqual(len(p0_msgs), 1)
+        self.assertEqual(p0_msgs[0]['id'], msg_id)
+
+        poll1 = self.client.get(f'{self.poll_url}?after_id={msg_id}')
+        self.assertEqual(poll1.status_code, 200)
+        self.assertEqual(len(json.loads(poll1.content)['messages']), 0)
+
+    def test_2_single_professor_send_and_cursor_poll(self):
+        self.client.login(username='prof_dedup', password='password123')
+        res = self.client.post(self.send_url, {'body': 'Hello Student', 'client_message_id': 'prof-cid-1'})
+        self.assertEqual(res.status_code, 201)
+        msg_id = json.loads(res.content)['message']['id']
+        self.assertEqual(ConsultationMessage.objects.filter(appointment=self.appt).count(), 1)
+
+        poll1 = self.client.get(f'{self.poll_url}?after_id={msg_id}')
+        self.assertEqual(poll1.status_code, 200)
+        self.assertEqual(len(json.loads(poll1.content)['messages']), 0)
+
+    def test_3_duplicate_client_message_id_returns_200_and_single_notification(self):
+        from .notifications import get_portal_notifications
+        self.client.login(username='stud_dedup', password='password123')
+        res1 = self.client.post(self.send_url, {'body': 'Retryable msg', 'client_message_id': 'same-cid-99'})
+        self.assertEqual(res1.status_code, 201)
+        self.assertFalse(json.loads(res1.content)['duplicate'])
+
+        res2 = self.client.post(self.send_url, {'body': 'Retryable msg', 'client_message_id': 'same-cid-99'})
+        self.assertEqual(res2.status_code, 200)
+        d2 = json.loads(res2.content)
+        self.assertTrue(d2['duplicate'])
+        self.assertEqual(d2['message']['id'], json.loads(res1.content)['message']['id'])
+        self.assertEqual(ConsultationMessage.objects.filter(appointment=self.appt).count(), 1)
+
+        notif = get_portal_notifications(self.professor, active_role=User.Role.PROFESSOR)
+        msg_groups = [g for g in notif['groups'] if g['key'] == 'messages']
+        self.assertEqual(len(msg_groups), 1)
+        self.assertEqual(msg_groups[0]['count'], 1)
+
+    def test_4_rapid_duplicate_body_within_2s_without_and_with_different_ids(self):
+        self.client.login(username='stud_dedup', password='password123')
+        r1 = self.client.post(self.send_url, {'body': '  Spam test  '})
+        self.assertEqual(r1.status_code, 201)
+        r2 = self.client.post(self.send_url, {'body': 'Spam test'})
+        self.assertEqual(r2.status_code, 200)
+        self.assertTrue(json.loads(r2.content)['duplicate'])
+        r3 = self.client.post(self.send_url, {'body': 'Spam test', 'client_message_id': 'diff-cid-1'})
+        self.assertEqual(r3.status_code, 200)
+        self.assertTrue(json.loads(r3.content)['duplicate'])
+        self.assertEqual(ConsultationMessage.objects.filter(appointment=self.appt).count(), 1)
+
+    def test_5_identical_text_after_2s_window_saves_second_row(self):
+        self.client.login(username='prof_dedup', password='password123')
+        r1 = self.client.post(self.send_url, {'body': 'OK', 'client_message_id': 'ok-cid-1'})
+        self.assertEqual(r1.status_code, 201)
+        first_id = json.loads(r1.content)['message']['id']
+        ConsultationMessage.objects.filter(id=first_id).update(
+            created_at=timezone.now() - timedelta(seconds=5)
+        )
+        r2 = self.client.post(self.send_url, {'body': 'OK', 'client_message_id': 'ok-cid-2'})
+        self.assertEqual(r2.status_code, 201)
+        self.assertFalse(json.loads(r2.content)['duplicate'])
+        self.assertEqual(ConsultationMessage.objects.filter(appointment=self.appt).count(), 2)
+
+    def test_6_cross_role_flow_student_and_professor_see_one_copy_each(self):
+        self.client.login(username='stud_dedup', password='password123')
+        s_res = self.client.post(self.send_url, {'body': 'Student question', 'client_message_id': 'cr-1'})
+        self.assertEqual(s_res.status_code, 201)
+        s_id = json.loads(s_res.content)['message']['id']
+
+        self.client.login(username='prof_dedup', password='password123')
+        p_poll = self.client.get(f'{self.poll_url}?after_id=0')
+        p_msgs = json.loads(p_poll.content)['messages']
+        self.assertEqual(len(p_msgs), 1)
+        self.assertEqual(p_msgs[0]['body'], 'Student question')
+
+        p_res = self.client.post(self.send_url, {'body': 'Professor answer', 'client_message_id': 'cr-2'})
+        self.assertEqual(p_res.status_code, 201)
+
+        self.client.login(username='stud_dedup', password='password123')
+        s_poll = self.client.get(f'{self.poll_url}?after_id={s_id}')
+        s_msgs = json.loads(s_poll.content)['messages']
+        self.assertEqual(len(s_msgs), 1)
+        self.assertEqual(s_msgs[0]['body'], 'Professor answer')
+
+    def test_7_rbac_idor_unrelated_user_blocked(self):
+        self.client.login(username='outsider_dedup', password='password123')
+        self.assertEqual(self.client.get(self.poll_url).status_code, 403)
+        self.assertEqual(self.client.post(self.send_url, {'body': 'Hack'}).status_code, 403)
+        legacy_url = reverse('consultation_chat_messages', args=[self.appt.id])
+        self.assertEqual(self.client.get(legacy_url).status_code, 404)
+        self.assertEqual(self.client.post(legacy_url, {'body': 'Hack'}).status_code, 404)
+
+
+
 
 
 

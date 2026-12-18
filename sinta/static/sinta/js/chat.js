@@ -1,4 +1,7 @@
 (function () {
+  if (window.__sintaChatInit) return;
+  window.__sintaChatInit = true;
+
   var stageEl = document.querySelector('[data-chat-stage]');
   var chatCardEl = document.querySelector('.cc-chat-card');
   var threadSearch = document.querySelector('[data-thread-search]');
@@ -22,7 +25,131 @@
     });
   }
 
+  function generateClientMessageId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      var bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      var hex = [];
+      for (var i = 0; i < bytes.length; i++) {
+        hex.push((bytes[i] + 0x100).toString(16).slice(1));
+      }
+      return (
+        hex.slice(0, 4).join('') + '-' +
+        hex.slice(4, 6).join('') + '-' +
+        hex.slice(6, 8).join('') + '-' +
+        hex.slice(8, 10).join('') + '-' +
+        hex.slice(10, 16).join('')
+      );
+    }
+    return 'cmid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+
   var activeCleanup = null;
+  var activeThreadRef = '';
+  var threadStore = new Map();
+  var threadAbortController = null;
+
+  (function initActiveThreadRef() {
+    var activeRow = document.querySelector('.cc-thread-row.is-active');
+    if (activeRow) {
+      activeThreadRef = activeRow.getAttribute('data-ref-id') || activeRow.getAttribute('data-thread-id') || '';
+    } else {
+      var streamEl = document.querySelector('[data-chat-stream]');
+      if (streamEl) {
+        activeThreadRef = streamEl.getAttribute('data-thread-ref') || '';
+      }
+    }
+  })();
+
+  function createAttachmentLink(msg) {
+    var link = document.createElement('a');
+    link.className = 'cc-attachment-card';
+    link.href = msg.attachment_url;
+
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+
+    var p = document.createElementNS(svgNS, 'path');
+    p.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
+    var poly = document.createElementNS(svgNS, 'polyline');
+    poly.setAttribute('points', '14 2 14 8 20 8');
+    svg.appendChild(p);
+    svg.appendChild(poly);
+
+    var nameSpan = document.createElement('span');
+    nameSpan.className = 'cc-attachment-name';
+    nameSpan.textContent = msg.attachment_name || 'Attachment';
+
+    link.appendChild(svg);
+    link.appendChild(nameSpan);
+    return link;
+  }
+
+  function renderMessageBubbleNode(msg, isNew) {
+    var msgId = Number(msg.id);
+    var isMine = Boolean(msg.is_mine !== undefined ? msg.is_mine : msg.is_outgoing);
+    var row = document.createElement('div');
+    row.className = 'cc-msg-row ' + (isMine ? 'is-outgoing' : 'is-incoming') + (isNew ? ' is-new' : '');
+    row.setAttribute('data-message-id', String(msgId));
+    row.setAttribute('data-msg-id', String(msgId));
+    row.setAttribute('data-msg-text', ((msg.body || '') + ' ' + (msg.attachment_name || '')).trim());
+
+    var bubble = document.createElement('div');
+    bubble.className = 'cc-bubble';
+
+    if (!isMine && msg.sender_name) {
+      var senderEl = document.createElement('div');
+      senderEl.className = 'cc-bubble-sender';
+      senderEl.textContent = msg.sender_name;
+      bubble.appendChild(senderEl);
+    }
+    if (msg.body) {
+      var bodyEl = document.createElement('div');
+      bodyEl.className = 'cc-bubble-body';
+      bodyEl.textContent = msg.body;
+      bubble.appendChild(bodyEl);
+    }
+    if (msg.attachment_url) {
+      bubble.appendChild(createAttachmentLink(msg));
+    }
+
+    var timeEl = document.createElement('div');
+    timeEl.className = 'cc-bubble-time';
+    timeEl.textContent = msg.timestamp || '';
+    bubble.appendChild(timeEl);
+
+    row.appendChild(bubble);
+    return row;
+  }
+
+  function syncMessageIntoCache(refId, msg) {
+    var msgId = Number(msg && msg.id);
+    if (!refId || !msg || !Number.isFinite(msgId) || msgId <= 0) return;
+    var entry = threadStore.get(refId);
+    if (!entry) {
+      entry = { messages: [], lastMessageId: 0 };
+      threadStore.set(refId, entry);
+    }
+    for (var i = 0; i < entry.messages.length; i++) {
+      if (Number(entry.messages[i].id) === msgId) return;
+    }
+    entry.messages.push(msg);
+    entry.lastMessageId = Math.max(entry.lastMessageId || 0, msgId);
+  }
 
   function bindActiveChatPane() {
     if (activeCleanup) {
@@ -33,6 +160,9 @@
     var streamEl = document.querySelector('[data-chat-stream]');
     var composerForm = document.querySelector('[data-chat-composer]');
     var msgSearch = document.querySelector('[data-chat-search]');
+
+    var paneController = typeof AbortController === 'function' ? new AbortController() : null;
+    var listenerOpts = paneController ? { signal: paneController.signal } : false;
 
     function filterMessages() {
       if (!streamEl) return;
@@ -45,14 +175,33 @@
     }
 
     if (msgSearch) {
-      msgSearch.addEventListener('input', filterMessages);
+      msgSearch.addEventListener('input', filterMessages, listenerOpts);
     }
 
-    if (!streamEl || !composerForm) return;
+    if (!streamEl || !composerForm) {
+      activeCleanup = function () {
+        if (paneController) paneController.abort();
+      };
+      return;
+    }
 
+    var boundThreadRef = activeThreadRef || streamEl.getAttribute('data-thread-ref') || '';
     var pollUrl = streamEl.getAttribute('data-poll-url') || '';
     var sendUrl = streamEl.getAttribute('data-send-url') || '';
-    var lastId = parseInt(streamEl.getAttribute('data-last-id') || '0', 10) || 0;
+    var lastMessageId = parseInt(streamEl.getAttribute('data-last-id') || '0', 10) || 0;
+    var renderedMessageIds = new Set();
+
+    var existingRows = streamEl.querySelectorAll('.cc-msg-row');
+    for (var r = 0; r < existingRows.length; r++) {
+      var rawId = existingRows[r].getAttribute('data-message-id') || existingRows[r].getAttribute('data-msg-id') || '';
+      var parsedId = parseInt(rawId, 10);
+      if (Number.isFinite(parsedId) && parsedId > 0) {
+        renderedMessageIds.add(parsedId);
+        existingRows[r].setAttribute('data-message-id', String(parsedId));
+        lastMessageId = Math.max(lastMessageId, parsedId);
+      }
+    }
+    streamEl.setAttribute('data-last-id', String(lastMessageId));
 
     var messageInput = composerForm.querySelector('[data-chat-input]');
     var fileInput = composerForm.querySelector('[data-chat-file]');
@@ -62,6 +211,14 @@
     var clearFileBtn = composerForm.querySelector('[data-chat-file-clear]');
     var sendBtn = composerForm.querySelector('[data-chat-send]');
     var errorEl = composerForm.querySelector('[data-chat-error]');
+    var clientMsgIdInput = composerForm.querySelector('[data-client-message-id]');
+
+    var isSending = false;
+    var pendingClientMessageId = null;
+
+    if (clientMsgIdInput) {
+      clientMsgIdInput.value = generateClientMessageId();
+    }
 
     function getCsrfToken() {
       var input = composerForm.querySelector('input[name="csrfmiddlewaretoken"]');
@@ -85,90 +242,33 @@
       if (emptyEl) emptyEl.remove();
     }
 
-    function createAttachmentLink(msg) {
-      var link = document.createElement('a');
-      link.className = 'cc-attachment-card';
-      link.href = msg.attachment_url;
+    function appendMessageIfNew(msg) {
+      if (!msg) return false;
+      var msgId = Number(msg.id);
+      if (!Number.isFinite(msgId) || msgId <= 0) return false;
 
-      var svgNS = 'http://www.w3.org/2000/svg';
-      var svg = document.createElementNS(svgNS, 'svg');
-      svg.setAttribute('width', '15');
-      svg.setAttribute('height', '15');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('fill', 'none');
-      svg.setAttribute('stroke', 'currentColor');
-      svg.setAttribute('stroke-width', '1.5');
-      svg.setAttribute('stroke-linecap', 'round');
-      svg.setAttribute('stroke-linejoin', 'round');
-      svg.setAttribute('aria-hidden', 'true');
-
-      var p = document.createElementNS(svgNS, 'path');
-      p.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
-      var poly = document.createElementNS(svgNS, 'polyline');
-      poly.setAttribute('points', '14 2 14 8 20 8');
-      svg.appendChild(p);
-      svg.appendChild(poly);
-
-      var nameSpan = document.createElement('span');
-      nameSpan.className = 'cc-attachment-name';
-      nameSpan.textContent = msg.attachment_name || 'Attachment';
-
-      link.appendChild(svg);
-      link.appendChild(nameSpan);
-      return link;
-    }
-
-    function appendMessageBubble(msg) {
-      if (!msg || typeof msg.id !== 'number') return;
-      if (msg.id <= lastId) return;
-      if (streamEl.querySelector('.cc-msg-row[data-msg-id="' + msg.id + '"]')) {
-        lastId = Math.max(lastId, msg.id);
-        return;
+      if (
+        renderedMessageIds.has(msgId) ||
+        streamEl.querySelector('[data-message-id="' + msgId + '"]')
+      ) {
+        renderedMessageIds.add(msgId);
+        lastMessageId = Math.max(lastMessageId, msgId);
+        streamEl.setAttribute('data-last-id', String(lastMessageId));
+        return false;
       }
 
       removeEmptyState();
+      var row = renderMessageBubbleNode(msg, true);
+      streamEl.appendChild(row);
+      renderedMessageIds.add(msgId);
+      lastMessageId = Math.max(lastMessageId, msgId);
+      streamEl.setAttribute('data-last-id', String(lastMessageId));
 
       var isMine = Boolean(msg.is_mine !== undefined ? msg.is_mine : msg.is_outgoing);
-      var row = document.createElement('div');
-      row.className = 'cc-msg-row ' + (isMine ? 'is-outgoing' : 'is-incoming') + ' is-new';
-      row.setAttribute('data-msg-id', String(msg.id));
-      row.setAttribute('data-msg-text', ((msg.body || '') + ' ' + (msg.attachment_name || '')).trim());
-
-      var bubble = document.createElement('div');
-      bubble.className = 'cc-bubble';
-
-      if (!isMine && msg.sender_name) {
-        var senderEl = document.createElement('div');
-        senderEl.className = 'cc-bubble-sender';
-        senderEl.textContent = msg.sender_name;
-        bubble.appendChild(senderEl);
-      }
-
-      if (msg.body) {
-        var bodyEl = document.createElement('div');
-        bodyEl.className = 'cc-bubble-body';
-        bodyEl.textContent = msg.body;
-        bubble.appendChild(bodyEl);
-      }
-
-      if (msg.attachment_url) {
-        bubble.appendChild(createAttachmentLink(msg));
-      }
-
-      var timeEl = document.createElement('div');
-      timeEl.className = 'cc-bubble-time';
-      timeEl.textContent = msg.timestamp || '';
-      bubble.appendChild(timeEl);
-
-      row.appendChild(bubble);
-      streamEl.appendChild(row);
-      lastId = Math.max(lastId, msg.id);
-      streamEl.setAttribute('data-last-id', String(lastId));
-
       var activeThreadRow = document.querySelector('.cc-thread-row.is-active');
       if (activeThreadRow) {
         var activeRefId = activeThreadRow.getAttribute('data-ref-id') || activeThreadRow.getAttribute('data-thread-id');
-        if (activeRefId && typeof syncMessageIntoCache === 'function') {
+        if (activeRefId) {
           syncMessageIntoCache(activeRefId, msg);
         }
         var previewEl = activeThreadRow.querySelector('[data-thread-preview]');
@@ -183,6 +283,7 @@
       }
 
       filterMessages();
+      return true;
     }
 
     function syncAttachedFile(file) {
@@ -197,34 +298,35 @@
     }
 
     if (attachBtn && fileInput) {
-      attachBtn.addEventListener('click', function () { fileInput.click(); });
+      attachBtn.addEventListener('click', function () {
+        if (!isSending) fileInput.click();
+      }, listenerOpts);
       fileInput.addEventListener('change', function () {
         syncAttachedFile(this.files && this.files[0] ? this.files[0] : null);
-      });
+      }, listenerOpts);
     }
 
     if (clearFileBtn && fileInput) {
       clearFileBtn.addEventListener('click', function () {
         fileInput.value = '';
         syncAttachedFile(null);
-      });
+      }, listenerOpts);
     }
 
     var quickChips = composerForm.querySelectorAll('[data-insert-text]');
     for (var q = 0; q < quickChips.length; q++) {
       quickChips[q].addEventListener('click', function () {
-        if (!messageInput) return;
+        if (!messageInput || isSending) return;
         var snippet = this.getAttribute('data-insert-text') || '';
         messageInput.value = messageInput.value ? (messageInput.value.trim() + ' ' + snippet) : snippet;
         messageInput.focus();
-      });
+      }, listenerOpts);
     }
 
     scrollToBottom(false);
 
-    composerForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!sendUrl) return;
+    function submitComposer() {
+      if (isSending || !sendUrl) return;
       if (errorEl) {
         errorEl.hidden = true;
         errorEl.textContent = '';
@@ -234,8 +336,20 @@
       var hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
       if (!textVal && !hasFile) return;
 
-      var formData = new FormData(composerForm);
+      isSending = true;
       if (sendBtn) sendBtn.disabled = true;
+
+      if (!pendingClientMessageId) {
+        pendingClientMessageId = generateClientMessageId();
+      }
+      if (clientMsgIdInput) {
+        clientMsgIdInput.value = pendingClientMessageId;
+      }
+
+      var formData = new FormData(composerForm);
+      formData.set('client_message_id', pendingClientMessageId);
+
+      var targetThreadRef = boundThreadRef;
 
       fetch(sendUrl, {
         method: 'POST',
@@ -252,31 +366,66 @@
         })
         .then(function (res) {
           if (!res.ok || !res.data || !res.data.message) {
-            if (errorEl) {
+            if (errorEl && !disposed) {
               errorEl.textContent = (res.data && res.data.error) ? res.data.error : 'Failed to send message.';
               errorEl.hidden = false;
             }
             return;
           }
-          appendMessageBubble(res.data.message);
-          if (messageInput) messageInput.value = '';
+
+          pendingClientMessageId = null;
+          if (clientMsgIdInput) {
+            clientMsgIdInput.value = generateClientMessageId();
+          }
+
+          if (disposed || activeThreadRef !== targetThreadRef) {
+            syncMessageIntoCache(targetThreadRef, res.data.message);
+            return;
+          }
+
+          appendMessageIfNew(res.data.message);
+          if (messageInput) {
+            messageInput.value = '';
+            messageInput.focus();
+          }
           if (fileInput) fileInput.value = '';
           syncAttachedFile(null);
           scrollToBottom(true);
         })
         .catch(function () {
-          if (errorEl) {
+          if (errorEl && !disposed) {
             errorEl.textContent = 'Network error while sending message.';
             errorEl.hidden = false;
           }
         })
         .finally(function () {
-          if (sendBtn) sendBtn.disabled = false;
+          isSending = false;
+          if (sendBtn && !disposed) {
+            var activeRow = document.querySelector('.cc-thread-row.is-active');
+            var canSend = !activeRow || activeRow.getAttribute('data-can-send') !== '0';
+            sendBtn.disabled = !canSend;
+          }
         });
-    });
+    }
+
+    if (messageInput) {
+      messageInput.addEventListener('keydown', function (e) {
+        if (e.isComposing === true) return;
+        if (e.key !== 'Enter') return;
+        if (e.shiftKey && messageInput.tagName === 'TEXTAREA') return;
+        e.preventDefault();
+        if (e.repeat === true || isSending) return;
+        submitComposer();
+      }, listenerOpts);
+    }
+
+    composerForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      submitComposer();
+    }, listenerOpts);
 
     var pollTimer = null;
-    var pollingActive = false;
+    var isPolling = false;
     var pollController = null;
     var disposed = false;
 
@@ -286,44 +435,51 @@
         try { pollController.abort(); } catch (e) {}
         pollController = null;
       }
-      if (typeof window.sintaAbortPolls === 'function') {
-        window.sintaAbortPolls();
-      }
-      pollingActive = false;
+      isPolling = false;
     }
 
     function schedulePoll() {
-      if (pollTimer) clearTimeout(pollTimer);
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
       if (disposed || document.hidden || !pollUrl) return;
       pollTimer = setTimeout(runPoll, 5000);
     }
 
     function runPoll() {
-      if (disposed || document.hidden || !pollUrl || pollingActive) return;
-      pollingActive = true;
+      if (disposed || document.hidden || !pollUrl || isPolling) return;
+      isPolling = true;
+      var pollThreadRef = boundThreadRef;
+      var pollTargetUrl = pollUrl;
+
       pollController = typeof AbortController === 'function' ? new AbortController() : null;
       if (pollController && window.sintaPollControllers) {
         window.sintaPollControllers.add(pollController);
       }
-      var sep = pollUrl.indexOf('?') === -1 ? '?' : '&';
+      var sep = pollTargetUrl.indexOf('?') === -1 ? '?' : '&';
       var fetchOpts = {
         method: 'GET',
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       };
       if (pollController) fetchOpts.signal = pollController.signal;
 
-      fetch(pollUrl + sep + 'after_id=' + encodeURIComponent(String(lastId)), fetchOpts)
+      fetch(pollTargetUrl + sep + 'after_id=' + encodeURIComponent(String(lastMessageId)), fetchOpts)
         .then(function (resp) {
           if (!resp.ok) return null;
           return resp.json();
         })
         .then(function (data) {
-          if (disposed || !data || !Array.isArray(data.messages) || data.messages.length === 0) return;
+          if (disposed || activeThreadRef !== pollThreadRef) return;
+          if (!data || !Array.isArray(data.messages) || data.messages.length === 0) return;
           var shouldScroll = isNearBottom();
+          var addedAny = false;
           for (var i = 0; i < data.messages.length; i++) {
-            appendMessageBubble(data.messages[i]);
+            if (appendMessageIfNew(data.messages[i])) {
+              addedAny = true;
+            }
           }
-          if (shouldScroll) scrollToBottom(true);
+          if (addedAny && shouldScroll) scrollToBottom(true);
         })
         .catch(function () {})
         .finally(function () {
@@ -331,8 +487,8 @@
             window.sintaPollControllers.delete(pollController);
           }
           pollController = null;
-          pollingActive = false;
-          schedulePoll();
+          isPolling = false;
+          if (!disposed) schedulePoll();
         });
     }
 
@@ -343,41 +499,24 @@
           pollTimer = null;
         }
         abortInFlightPoll();
-      } else {
+      } else if (!disposed) {
         runPoll();
       }
     }
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange, listenerOpts);
     schedulePoll();
 
     activeCleanup = function () {
       disposed = true;
-      if (pollTimer) clearTimeout(pollTimer);
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
       abortInFlightPoll();
+      if (paneController) paneController.abort();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }
-
-  function bindSlipModal() {
-    var openBtn = document.getElementById('ccOpenSlipBtn') || document.getElementById('pmOpenSlipBtn');
-    var modal = document.getElementById('ccSlipModal') || document.getElementById('pmSlipModal');
-    var closeBtn = document.getElementById('ccCloseSlipBtn') || document.getElementById('pmCloseSlipBtn');
-    var printBtn = document.getElementById('ccPrintSlipBtn') || document.getElementById('pmPrintSlipBtn');
-    if (openBtn && modal) {
-      openBtn.addEventListener('click', function () { modal.hidden = false; });
-    }
-    if (closeBtn && modal) {
-      closeBtn.addEventListener('click', function () { modal.hidden = true; });
-    }
-    if (modal) {
-      modal.addEventListener('click', function (e) {
-        if (e.target === modal) modal.hidden = true;
-      });
-    }
-    if (printBtn) {
-      printBtn.addEventListener('click', function () { window.print(); });
-    }
   }
 
   function openMobileChatStage() {
@@ -387,23 +526,6 @@
         stageEl.classList.add('is-chat-open');
       });
     });
-  }
-
-  var threadStore = new Map();
-  var threadAbortController = null;
-
-  function syncMessageIntoCache(refId, msg) {
-    if (!refId || !msg || typeof msg.id !== 'number') return;
-    var entry = threadStore.get(refId);
-    if (!entry) {
-      entry = { messages: [], lastMessageId: 0 };
-      threadStore.set(refId, entry);
-    }
-    for (var i = 0; i < entry.messages.length; i++) {
-      if (entry.messages[i].id === msg.id) return;
-    }
-    entry.messages.push(msg);
-    entry.lastMessageId = Math.max(entry.lastMessageId || 0, msg.id);
   }
 
   function seedInitialThreadCache() {
@@ -435,7 +557,7 @@
     var maxId = parseInt(streamEl.getAttribute('data-last-id') || '0', 10) || 0;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      var id = parseInt(r.getAttribute('data-msg-id') || '0', 10) || 0;
+      var id = parseInt(r.getAttribute('data-message-id') || r.getAttribute('data-msg-id') || '0', 10) || 0;
       if (!id) continue;
       maxId = Math.max(maxId, id);
       var senderEl = r.querySelector('.cc-bubble-sender');
@@ -469,66 +591,7 @@
     streamEl.appendChild(empty);
   }
 
-  function renderMessageBubbleNode(msg) {
-    var isMine = Boolean(msg.is_mine !== undefined ? msg.is_mine : msg.is_outgoing);
-    var row = document.createElement('div');
-    row.className = 'cc-msg-row ' + (isMine ? 'is-outgoing' : 'is-incoming');
-    row.setAttribute('data-msg-id', String(msg.id));
-    row.setAttribute('data-msg-text', ((msg.body || '') + ' ' + (msg.attachment_name || '')).trim());
-
-    var bubble = document.createElement('div');
-    bubble.className = 'cc-bubble';
-
-    if (!isMine && msg.sender_name) {
-      var senderEl = document.createElement('div');
-      senderEl.className = 'cc-bubble-sender';
-      senderEl.textContent = msg.sender_name;
-      bubble.appendChild(senderEl);
-    }
-    if (msg.body) {
-      var bodyEl = document.createElement('div');
-      bodyEl.className = 'cc-bubble-body';
-      bodyEl.textContent = msg.body;
-      bubble.appendChild(bodyEl);
-    }
-    if (msg.attachment_url) {
-      var link = document.createElement('a');
-      link.className = 'cc-attachment-card';
-      link.href = msg.attachment_url;
-      var svgNS = 'http://www.w3.org/2000/svg';
-      var svg = document.createElementNS(svgNS, 'svg');
-      svg.setAttribute('width', '15');
-      svg.setAttribute('height', '15');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('fill', 'none');
-      svg.setAttribute('stroke', 'currentColor');
-      svg.setAttribute('stroke-width', '1.5');
-      svg.setAttribute('stroke-linecap', 'round');
-      svg.setAttribute('stroke-linejoin', 'round');
-      svg.setAttribute('aria-hidden', 'true');
-      var p = document.createElementNS(svgNS, 'path');
-      p.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
-      var poly = document.createElementNS(svgNS, 'polyline');
-      poly.setAttribute('points', '14 2 14 8 20 8');
-      svg.appendChild(p);
-      svg.appendChild(poly);
-      var nameSpan = document.createElement('span');
-      nameSpan.className = 'cc-attachment-name';
-      nameSpan.textContent = msg.attachment_name || 'Attachment';
-      link.appendChild(svg);
-      link.appendChild(nameSpan);
-      bubble.appendChild(link);
-    }
-    var timeEl = document.createElement('div');
-    timeEl.className = 'cc-bubble-time';
-    timeEl.textContent = msg.timestamp || '';
-    bubble.appendChild(timeEl);
-
-    row.appendChild(bubble);
-    return row;
-  }
-
-  function hydrateThreadChromeFromRow(row) {
+  function hydrateThreadChromeFromRow(row, refId) {
     if (!row || !chatCardEl) return;
     var d = row.dataset;
 
@@ -565,6 +628,7 @@
 
     var streamEl = chatCardEl.querySelector('[data-chat-stream]');
     if (streamEl) {
+      streamEl.setAttribute('data-thread-ref', refId || d.refId || '');
       streamEl.setAttribute('data-poll-url', d.messagesUrl || '');
       streamEl.setAttribute('data-send-url', d.sendUrl || '');
     }
@@ -576,6 +640,11 @@
       if (msgSearch) msgSearch.value = '';
       var msgInput = composerForm.querySelector('[data-chat-input]');
       var sendBtn = composerForm.querySelector('[data-chat-send]');
+      var errorEl = composerForm.querySelector('[data-chat-error]');
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
       var canSend = d.canSend !== '0';
       if (msgInput) msgInput.disabled = !canSend;
       if (sendBtn) sendBtn.disabled = !canSend;
@@ -602,15 +671,23 @@
   function renderMessagesIntoStream(streamEl, msgs, lastMessageId) {
     if (!streamEl) return;
     streamEl.classList.remove('is-loading');
-    streamEl.setAttribute('data-last-id', String(lastMessageId || 0));
+    var seen = new Set();
+    var maxId = Number(lastMessageId) || 0;
     if (!msgs || msgs.length === 0) {
+      streamEl.setAttribute('data-last-id', String(maxId));
       renderEmptyStream(streamEl);
     } else {
       streamEl.innerHTML = '';
       var frag = document.createDocumentFragment();
       for (var i = 0; i < msgs.length; i++) {
-        frag.appendChild(renderMessageBubbleNode(msgs[i]));
+        var msg = msgs[i];
+        var msgId = Number(msg && msg.id);
+        if (!Number.isFinite(msgId) || msgId <= 0 || seen.has(msgId)) continue;
+        seen.add(msgId);
+        maxId = Math.max(maxId, msgId);
+        frag.appendChild(renderMessageBubbleNode(msg, false));
       }
+      streamEl.setAttribute('data-last-id', String(maxId));
       streamEl.appendChild(frag);
     }
     streamEl.scrollTop = streamEl.scrollHeight;
@@ -666,8 +743,9 @@
       threadAbortController = null;
     }
 
+    activeThreadRef = refId;
     markRowActive(row);
-    hydrateThreadChromeFromRow(row);
+    hydrateThreadChromeFromRow(row, refId);
     openMobileChatStage();
 
     if (!skipPushState && window.history && window.history.pushState) {
@@ -701,9 +779,9 @@
       })
       .then(function (data) {
         var msgs = (data && Array.isArray(data.messages)) ? data.messages : [];
-        var maxId = msgs.length ? msgs[msgs.length - 1].id : 0;
+        var maxId = msgs.length ? Number(msgs[msgs.length - 1].id) || 0 : 0;
         threadStore.set(refId, { messages: msgs, lastMessageId: maxId });
-        if (row.classList.contains('is-active')) {
+        if (activeThreadRef === refId && row.classList.contains('is-active')) {
           renderMessagesIntoStream(streamEl, msgs, maxId);
           bindActiveChatPane();
         }

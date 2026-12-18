@@ -333,12 +333,13 @@
                 <div class="cc-stream cc-chat-reveal"
                      id="message-stream"
                      data-chat-stream
+                     data-thread-ref="{{ active_thread.ref_code }}"
                      data-poll-url="{% url 'chat_poll_messages' active_thread.ref_code %}"
                      data-send-url="{% url 'chat_send_message' active_thread.ref_code %}"
                      data-last-id="{{ last_message_id|default:0 }}"
                      aria-live="polite">
                   {% for msg in chat_messages %}
-                    <div class="cc-msg-row {% if msg.is_mine %}is-outgoing{% else %}is-incoming{% endif %}" data-msg-id="{{ msg.id }}" data-msg-text="{{ msg.body }} {{ msg.attachment_name }}">
+                    <div class="cc-msg-row {% if msg.is_mine %}is-outgoing{% else %}is-incoming{% endif %}" data-message-id="{{ msg.id }}" data-msg-id="{{ msg.id }}" data-msg-text="{{ msg.body }} {{ msg.attachment_name }}">
                       <div class="cc-bubble">
                         {% if not msg.is_mine and msg.sender_name %}
                           <div class="cc-bubble-sender">{{ msg.sender_name }}</div>
@@ -376,6 +377,7 @@
                       id="ccComposerForm"
                       data-chat-composer>
                   {% csrf_token %}
+                  <input type="hidden" name="client_message_id" value="{{ form_client_message_id }}" data-client-message-id>
                   <div class="cc-composer-error" data-chat-error hidden></div>
                   <div class="cc-quick-chips" aria-label="Quick message templates">
                     <button type="button" class="cc-quick-chip" data-insert-text="Attached revised draft PDF">Attached revised draft PDF</button>

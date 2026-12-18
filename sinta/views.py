@@ -1071,6 +1071,68 @@ def _validate_chat_payload(body, uploaded):
     return None
 
 
+def _create_dedup_chat_message(appointment, sender, body, uploaded=None, client_message_id=None):
+    """Create a ConsultationMessage with atomic parent-row locking and idempotency/burst deduplication."""
+    clean_body = (body or '').strip()
+    clean_cid = (client_message_id or '').strip()[:64] or None
+    att_name = uploaded.name if uploaded else ''
+    cutoff = timezone.now() - timedelta(seconds=2)
+
+    with transaction.atomic():
+        Appointment.objects.select_for_update().get(pk=appointment.pk)
+
+        if clean_cid:
+            existing = (
+                ConsultationMessage.objects.select_related('sender')
+                .filter(
+                    appointment_id=appointment.id,
+                    sender_id=sender.id,
+                    client_message_id=clean_cid,
+                )
+                .first()
+            )
+            if existing is not None:
+                return existing, True
+
+        burst_qs = ConsultationMessage.objects.select_related('sender').filter(
+            appointment_id=appointment.id,
+            sender_id=sender.id,
+            body=clean_body,
+            created_at__gte=cutoff,
+        )
+        if not clean_body:
+            burst_qs = burst_qs.filter(attachment_name=att_name)
+        recent = burst_qs.order_by('-id').first()
+        if recent is not None:
+            return recent, True
+
+        try:
+            with transaction.atomic():
+                msg = ConsultationMessage.objects.create(
+                    appointment=appointment,
+                    sender=sender,
+                    body=clean_body,
+                    attachment=uploaded,
+                    attachment_name=att_name,
+                    client_message_id=clean_cid,
+                )
+            return msg, False
+        except IntegrityError:
+            if clean_cid:
+                existing = (
+                    ConsultationMessage.objects.select_related('sender')
+                    .filter(
+                        appointment_id=appointment.id,
+                        sender_id=sender.id,
+                        client_message_id=clean_cid,
+                    )
+                    .first()
+                )
+                if existing is not None:
+                    return existing, True
+            raise
+
+
 def _user_initials(user_obj):
     first = (getattr(user_obj, 'first_name', '') or '').strip()
     last = (getattr(user_obj, 'last_name', '') or '').strip()
@@ -1194,7 +1256,7 @@ def _build_thread_json_payload(appt, viewer, is_student):
         counterpart_meta = f"Prof. {appt.professor.display_identity}"
 
     appt.chat_messages.exclude(sender=viewer).filter(is_read=False).update(is_read=True)
-    raw_msgs = appt.chat_messages.select_related('sender').order_by('created_at', 'id')
+    raw_msgs = appt.chat_messages.select_related('sender').order_by('id')
     serialized = [_serialize_chat_message(m, viewer) for m in raw_msgs]
     last_message_id = serialized[-1]['id'] if serialized else 0
 
@@ -1323,17 +1385,18 @@ def consultation_chat(request, appointment_id=None):
     if request.method == 'POST' and active_thread is not None:
         body = (request.POST.get('body') or '').strip()
         uploaded = request.FILES.get('attachment')
+        client_message_id = request.POST.get('client_message_id')
         err = _validate_chat_payload(body, uploaded)
         if err:
             messages.error(request, err)
             return redirect('consultation_chat_thread', appointment_id=active_thread.id)
 
-        ConsultationMessage.objects.create(
-            appointment=active_thread,
-            sender=request.user,
-            body=body,
-            attachment=uploaded,
-            attachment_name=uploaded.name if uploaded else '',
+        _create_dedup_chat_message(
+            active_thread,
+            request.user,
+            body,
+            uploaded=uploaded,
+            client_message_id=client_message_id,
         )
         return redirect('consultation_chat_thread', appointment_id=active_thread.id)
 
@@ -1358,6 +1421,7 @@ def consultation_chat(request, appointment_id=None):
         'total_count': total_count,
         'pending_count': pending_count,
         'has_explicit_thread': bool(requested_id),
+        'form_client_message_id': str(uuid.uuid4()),
     })
 
 
@@ -1393,18 +1457,22 @@ def chat_send_message(request, ref_id):
 
     body = (request.POST.get('body') or '').strip()
     uploaded = request.FILES.get('attachment')
+    client_message_id = request.POST.get('client_message_id')
     err = _validate_chat_payload(body, uploaded)
     if err:
         return JsonResponse({'error': err}, status=400)
 
-    msg = ConsultationMessage.objects.create(
-        appointment=appt,
-        sender=request.user,
-        body=body,
-        attachment=uploaded,
-        attachment_name=uploaded.name if uploaded else '',
+    msg, is_dup = _create_dedup_chat_message(
+        appt,
+        request.user,
+        body,
+        uploaded=uploaded,
+        client_message_id=client_message_id,
     )
-    return JsonResponse({'message': _serialize_chat_message(msg, request.user)}, status=201)
+    return JsonResponse(
+        {'message': _serialize_chat_message(msg, request.user), 'duplicate': is_dup},
+        status=200 if is_dup else 201,
+    )
 
 
 @login_required
@@ -1417,20 +1485,24 @@ def consultation_chat_messages(request, appointment_id):
     if request.method == 'POST':
         body = (request.POST.get('body') or '').strip()
         uploaded = request.FILES.get('attachment')
+        client_message_id = request.POST.get('client_message_id')
         err = _validate_chat_payload(body, uploaded)
         if err:
             return JsonResponse({'error': err}, status=400)
 
-        msg = ConsultationMessage.objects.create(
-            appointment=appointment,
-            sender=request.user,
-            body=body,
-            attachment=uploaded,
-            attachment_name=uploaded.name if uploaded else '',
+        msg, is_dup = _create_dedup_chat_message(
+            appointment,
+            request.user,
+            body,
+            uploaded=uploaded,
+            client_message_id=client_message_id,
         )
-        return JsonResponse({'message': _serialize_chat_message(msg, request.user)}, status=201)
+        return JsonResponse(
+            {'message': _serialize_chat_message(msg, request.user), 'duplicate': is_dup},
+            status=200 if is_dup else 201,
+        )
 
-    after_raw = request.GET.get('after', '0')
+    after_raw = request.GET.get('after_id') or request.GET.get('after') or '0'
     try:
         after_id = int(after_raw)
     except (TypeError, ValueError):
@@ -1439,7 +1511,7 @@ def consultation_chat_messages(request, appointment_id):
     msgs = (
         appointment.chat_messages.select_related('sender')
         .filter(id__gt=after_id)
-        .order_by('created_at', 'id')
+        .order_by('id')
     )
     return JsonResponse({
         'messages': [_serialize_chat_message(m, request.user) for m in msgs]
@@ -3127,17 +3199,18 @@ def professor_messages(request, appointment_id=None):
     if request.method == 'POST' and active_thread is not None:
         body = (request.POST.get('body') or '').strip()
         uploaded = request.FILES.get('attachment')
+        client_message_id = request.POST.get('client_message_id')
         err = _validate_chat_payload(body, uploaded)
         if err:
             messages.error(request, err)
             return redirect('professor_messages_thread', appointment_id=active_thread.id)
 
-        ConsultationMessage.objects.create(
-            appointment=active_thread,
-            sender=request.user,
-            body=body,
-            attachment=uploaded,
-            attachment_name=uploaded.name if uploaded else '',
+        _create_dedup_chat_message(
+            active_thread,
+            request.user,
+            body,
+            uploaded=uploaded,
+            client_message_id=client_message_id,
         )
         return redirect('professor_messages_thread', appointment_id=active_thread.id)
 
@@ -3162,6 +3235,7 @@ def professor_messages(request, appointment_id=None):
         'total_count': total_count,
         'pending_count': pending_count,
         'has_explicit_thread': bool(requested_id),
+        'form_client_message_id': str(uuid.uuid4()),
     })
 
 

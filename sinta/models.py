@@ -383,12 +383,20 @@ class ConsultationMessage(models.Model):
     attachment = models.FileField(upload_to='consultation_attachments/%Y/%m/', null=True, blank=True)
     attachment_name = models.CharField(max_length=255, blank=True)
     is_read = models.BooleanField(default=False)
+    client_message_id = models.CharField(max_length=64, null=True, blank=True, default=None)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['created_at', 'id']
         indexes = [
             models.Index(fields=['appointment', 'id']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['appointment', 'sender', 'client_message_id'],
+                condition=models.Q(client_message_id__isnull=False) & ~models.Q(client_message_id=''),
+                name='uniq_consultation_msg_client_id',
+            ),
         ]
 
     def __str__(self):
