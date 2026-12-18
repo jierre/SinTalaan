@@ -40,6 +40,9 @@ class User(AbstractUser):
     section = models.CharField(max_length=50, blank=True)
     default_room = models.CharField(max_length=150, blank=True, default='')
     is_faculty_admin = models.BooleanField(default=False)
+    google_refresh_token = models.TextField(null=True, blank=True)
+    google_connected_email = models.EmailField(null=True, blank=True)
+    google_connected_at = models.DateTimeField(null=True, blank=True)
 
     @property
     def display_identity(self):
@@ -163,6 +166,7 @@ class Appointment(models.Model):
     )
     location = models.CharField(max_length=150, blank=True, default='')
     meeting_link = models.URLField(max_length=500, blank=True, default='')
+    google_event_id = models.CharField(max_length=255, null=True, blank=True)
     purpose = models.TextField()
     status = models.CharField(
         max_length=20,

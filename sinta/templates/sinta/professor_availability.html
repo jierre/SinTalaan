@@ -72,8 +72,8 @@
 
         <div class="pa-day-list">
         {% for day in day_groups %}
-          <article class="pa-day-card" data-day-card="{{ day.date_iso }}">
-            <button type="button" class="pa-day-head" aria-expanded="true">
+          <article class="pa-day-card is-collapsed" data-day-card="{{ day.date_iso }}">
+            <button type="button" class="pa-day-head" aria-expanded="false">
               <div class="pa-day-left">
                 <div class="pfd-date-rail pa-date-rail" aria-hidden="true">
                   <span class="pfd-date-day">{{ day.date|date:"D"|upper }}</span>
@@ -118,7 +118,7 @@
               </div>
             </button>
 
-            <div class="pa-slot-grid">
+            <div class="pa-slot-grid" hidden>
               {% for slot in day.slots %}
                 <div class="pa-slot-row {% if slot.is_booked %}{% if slot.booked_state == 'Booked' %}pa-slot-row--booked{% else %}pa-slot-row--pending{% endif %}{% elif slot.is_blocked %}pa-slot-row--blocked{% else %}pa-slot-row--open{% endif %}">
                   <div class="pa-slot-time-col">
@@ -288,21 +288,36 @@
         </div>
         <div>
           <h2 class="pa-gcal-title">Google Calendar Sync</h2>
-          <p class="pa-gcal-sub">Sync approved consultations and meeting links automatically.</p>
+          {% if google_connected %}
+            <p class="pa-gcal-sub">Connected{% if google_connected_email %} as {{ google_connected_email }}{% endif %}. Approved consultations sync automatically.</p>
+          {% else %}
+            <p class="pa-gcal-sub">Sync approved consultations and meeting links automatically.</p>
+          {% endif %}
         </div>
       </div>
-      <form method="POST" action="{% url 'google_calendar_sync' %}" class="dr-inline-form">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'professor_availability' %}?tab=publish">
-        <button type="submit" class="pa-gcal-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
-          <span>Connect Google Calendar</span>
-        </button>
-      </form>
+      {% if google_connected %}
+        <form method="POST" action="{% url 'google_calendar_disconnect' %}" class="dr-inline-form">
+          {% csrf_token %}
+          <button type="submit" class="pa-gcal-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+              <line x1="12" y1="2" x2="12" y2="12"></line>
+            </svg>
+            <span>Disconnect</span>
+          </button>
+        </form>
+      {% else %}
+        <form method="GET" action="{% url 'google_calendar_connect' %}" class="dr-inline-form">
+          <button type="submit" class="pa-gcal-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Connect Google Calendar</span>
+          </button>
+        </form>
+      {% endif %}
     </div>
 
     <!-- Publish Consultation Slots Box -->
@@ -323,19 +338,33 @@
             <input type="date" id="slot_date" name="date" class="dr-control" min="{{ today|date:'Y-m-d' }}" value="{{ today|date:'Y-m-d' }}" required>
           </div>
           <div class="dr-field">
-            <label for="slot_modality" class="dr-label">Modality</label>
-            <select id="slot_modality" name="modality" class="dr-control">
-              <option value="In-Person">In-Person</option>
-              <option value="Online">Online</option>
-            </select>
+            <span class="dr-label">Modality</span>
+            <div class="slot-modality-group" id="paModalityGroup" role="radiogroup" aria-label="Slot modality">
+              <div class="slot-modality-option">
+                <input type="radio" id="paModInPerson" name="modality" value="IN_PERSON" class="slot-modality-input" checked>
+                <label for="paModInPerson" class="slot-modality-label">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  <span>In-Person</span>
+                </label>
+              </div>
+              <div class="slot-modality-option">
+                <input type="radio" id="paModOnline" name="modality" value="ONLINE" class="slot-modality-input">
+                <label for="paModOnline" class="slot-modality-label">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                  </svg>
+                  <span>Online</span>
+                </label>
+              </div>
+            </div>
           </div>
           <div class="dr-field" id="paLocationFieldWrap">
-            <label for="location" class="dr-label">Room / Location</label>
-            <input type="text" id="location" name="location" class="dr-control" value="{{ default_room }}" placeholder="Main Bldg. Rm. S-304">
-          </div>
-          <div class="dr-field" id="paMeetingLinkWrap" hidden>
-            <label for="paMeetingLink" class="dr-label">Meeting Link</label>
-            <input type="url" id="paMeetingLink" name="meeting_link" class="dr-control" placeholder="https://meet.google.com/... or Teams/Zoom link">
+            <label for="location" class="dr-label" id="paLocationLabel">Room / Location</label>
+            <input type="text" id="location" name="location" class="dr-control" value="{{ default_room }}" placeholder="e.g., Main Bldg. Rm. S-304">
           </div>
         </div>
 
@@ -467,11 +496,29 @@
           </div>
         </div>
         <div class="dr-field">
-          <label for="paEditModality" class="dr-label">Modality</label>
-          <select id="paEditModality" name="modality" class="dr-control">
-            <option value="In-Person">In-Person</option>
-            <option value="Online">Online</option>
-          </select>
+          <span class="dr-label">Modality</span>
+          <div class="slot-modality-group" id="paEditModalityGroup" role="radiogroup" aria-label="Slot modality">
+            <div class="slot-modality-option">
+              <input type="radio" id="paEditModInPerson" name="modality" value="IN_PERSON" class="slot-modality-input" checked>
+              <label for="paEditModInPerson" class="slot-modality-label">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span>In-Person</span>
+              </label>
+            </div>
+            <div class="slot-modality-option">
+              <input type="radio" id="paEditModOnline" name="modality" value="ONLINE" class="slot-modality-input">
+              <label for="paEditModOnline" class="slot-modality-label">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+                <span>Online</span>
+              </label>
+            </div>
+          </div>
         </div>
         <div class="dr-field" id="paEditLocationWrap">
           <label for="paEditLocation" class="dr-label">Room / Location</label>
@@ -539,6 +586,8 @@
       card.classList.toggle('is-collapsed', collapsed);
       var head = card.querySelector('.pa-day-head');
       if (head) head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      var grid = card.querySelector('.pa-slot-grid');
+      if (grid) grid.hidden = collapsed;
     }
 
     for (var c = 0; c < dayCards.length; c++) {
@@ -553,13 +602,17 @@
 
     if (expandAllBtn) {
       expandAllBtn.addEventListener('click', function () {
-        for (var i = 0; i < dayCards.length; i++) setCardCollapsed(dayCards[i], false);
+        for (var i = 0; i < dayCards.length; i++) {
+          if (!dayCards[i].hidden) setCardCollapsed(dayCards[i], false);
+        }
       });
     }
 
     if (foldAllBtn) {
       foldAllBtn.addEventListener('click', function () {
-        for (var i = 0; i < dayCards.length; i++) setCardCollapsed(dayCards[i], true);
+        for (var i = 0; i < dayCards.length; i++) {
+          if (!dayCards[i].hidden) setCardCollapsed(dayCards[i], true);
+        }
       });
     }
 
@@ -584,7 +637,11 @@
           var card = dayCards[d];
           var show = filterVal === 'all' || card.getAttribute('data-day-card') === filterVal;
           card.hidden = !show;
-          if (show && filterVal !== 'all') setCardCollapsed(card, false);
+          if (filterVal === 'all') {
+            setCardCollapsed(card, true);
+          } else if (show) {
+            setCardCollapsed(card, false);
+          }
         }
         syncLastVisibleDayCard();
       });
@@ -596,7 +653,7 @@
     var editDate = document.getElementById('paEditDate');
     var editStart = document.getElementById('paEditStart');
     var editEnd = document.getElementById('paEditEnd');
-    var editModality = document.getElementById('paEditModality');
+    var editModRadios = editForm ? editForm.querySelectorAll('input[name="modality"]') : [];
     var editLocationWrap = document.getElementById('paEditLocationWrap');
     var editLocation = document.getElementById('paEditLocation');
     var editLinkWrap = document.getElementById('paEditMeetingLinkWrap');
@@ -604,16 +661,30 @@
     var closeEditBtn = document.getElementById('paCloseEditModal');
     var cancelEditBtn = document.getElementById('paCancelEditModal');
 
+    function getEditModality() {
+      if (!editForm) return 'IN_PERSON';
+      var checked = editForm.querySelector('input[name="modality"]:checked');
+      return checked ? checked.value : 'IN_PERSON';
+    }
+
+    function setEditModality(raw) {
+      var isOnline = /online/i.test((raw || '').trim());
+      var targetVal = isOnline ? 'ONLINE' : 'IN_PERSON';
+      for (var i = 0; i < editModRadios.length; i++) {
+        editModRadios[i].checked = (editModRadios[i].value === targetVal);
+      }
+      syncEditModalityFields();
+    }
+
     function syncEditModalityFields() {
-      if (!editModality) return;
-      var isOnline = editModality.value === 'Online';
+      var isOnline = getEditModality() === 'ONLINE';
       if (editLocationWrap) editLocationWrap.hidden = isOnline;
       if (editLinkWrap) editLinkWrap.hidden = !isOnline;
       if (editLinkInput) editLinkInput.required = isOnline;
     }
 
-    if (editModality) {
-      editModality.addEventListener('change', syncEditModalityFields);
+    for (var em = 0; em < editModRadios.length; em++) {
+      editModRadios[em].addEventListener('change', syncEditModalityFields);
     }
 
     function closeEditModal() {
@@ -628,10 +699,9 @@
         if (editDate) editDate.value = this.getAttribute('data-slot-date') || '';
         if (editStart) editStart.value = this.getAttribute('data-start') || '';
         if (editEnd) editEnd.value = this.getAttribute('data-end') || '';
-        if (editModality) editModality.value = this.getAttribute('data-modality') || 'In-Person';
         if (editLocation) editLocation.value = this.getAttribute('data-location') || '';
         if (editLinkInput) editLinkInput.value = this.getAttribute('data-meeting-link') || '';
-        syncEditModalityFields();
+        setEditModality(this.getAttribute('data-modality') || 'IN_PERSON');
         editModal.hidden = false;
       });
     }
@@ -648,34 +718,51 @@
     });
 
     /* 4. Publish Slots: Modality Toggle + Repeat Weekly + Custom Time Builder */
-    var modalitySelect = document.getElementById('slot_modality');
-    var locationWrap = document.getElementById('paLocationFieldWrap');
+    var publishForm = document.getElementById('paPublishForm');
+    var modalityRadios = publishForm ? publishForm.querySelectorAll('input[name="modality"]') : [];
+    var locationLabel = document.getElementById('paLocationLabel');
     var locationInput = document.getElementById('location');
-    var meetingLinkWrap = document.getElementById('paMeetingLinkWrap');
-    var meetingLinkInput = document.getElementById('paMeetingLink');
     var defaultRoom = '{{ default_room|escapejs }}';
+    var paInPersonDraft = defaultRoom;
+    var paOnlineDraft = '';
+    var paLastModality = 'IN_PERSON';
 
-    function syncPublishModalityFields() {
-      if (!modalitySelect) return;
-      var isOnline = modalitySelect.value === 'Online';
-      if (locationWrap) locationWrap.hidden = isOnline;
-      if (meetingLinkWrap) meetingLinkWrap.hidden = !isOnline;
-      if (meetingLinkInput) meetingLinkInput.required = isOnline;
+    function getPublishModality() {
+      if (!publishForm) return 'IN_PERSON';
+      var checked = publishForm.querySelector('input[name="modality"]:checked');
+      return checked ? checked.value : 'IN_PERSON';
+    }
+
+    function syncPublishModalityFields(skipCache) {
+      if (!locationInput || !locationLabel) return;
+      var nextModality = getPublishModality();
+      var isOnline = nextModality === 'ONLINE';
+      if (!skipCache && paLastModality !== nextModality) {
+        if (paLastModality === 'ONLINE') {
+          paOnlineDraft = locationInput.value;
+        } else {
+          paInPersonDraft = locationInput.value;
+        }
+      }
+      paLastModality = nextModality;
       if (isOnline) {
-        if (locationInput && locationInput.value.trim() === defaultRoom) {
-          locationInput.value = '';
-        }
+        locationLabel.textContent = 'Meeting Link';
+        locationInput.placeholder = 'https://meet.google.com/...';
+        locationInput.value = paOnlineDraft || '';
       } else {
-        if (meetingLinkInput) meetingLinkInput.value = '';
-        if (locationInput && !locationInput.value.trim()) {
-          locationInput.value = defaultRoom;
-        }
+        locationLabel.textContent = 'Room / Location';
+        locationInput.placeholder = 'e.g., Main Bldg. Rm. S-304';
+        locationInput.value = paInPersonDraft !== '' ? paInPersonDraft : defaultRoom;
       }
     }
 
-    if (modalitySelect) {
-      syncPublishModalityFields();
-      modalitySelect.addEventListener('change', syncPublishModalityFields);
+    if (modalityRadios.length) {
+      syncPublishModalityFields(true);
+      for (var mr = 0; mr < modalityRadios.length; mr++) {
+        modalityRadios[mr].addEventListener('change', function () {
+          syncPublishModalityFields(false);
+        });
+      }
     }
 
     var repeatCheckbox = document.getElementById('repeat_weekly');

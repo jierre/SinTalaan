@@ -29,14 +29,18 @@ urlpatterns = [
     path('student/suggestion/<int:appointment_id>/<str:action>/', views.respond_to_suggestion, name='respond_to_suggestion'),
     path('student/cancel/<int:appointment_id>/', views.cancel_appointment, name='cancel_appointment'),
 
-    # Shared Appointment Detail
+    # Shared Appointment Detail & Notifications
     path('appointments/<int:appointment_id>/', views.appointment_detail, name='appointment_detail'),
+    path('notifications/feed/', views.notifications_feed, name='notifications_feed'),
 
     # Professor Portal
     path('professor/', views.professor_dashboard, name='professor_dashboard'),
     path('professor/requests/', views.professor_requests, name='professor_requests'),
     path('professor/availability/', views.professor_availability, name='professor_availability'),
     path('professor/availability/google-sync/', views.google_calendar_sync, name='google_calendar_sync'),
+    path('google-calendar/connect/', views.google_calendar_connect, name='google_calendar_connect'),
+    path('google-calendar/callback/', views.google_calendar_callback, name='google_calendar_callback'),
+    path('google-calendar/disconnect/', views.google_calendar_disconnect, name='google_calendar_disconnect'),
     path('professor/availability/<int:slot_id>/edit/', views.edit_slot, name='edit_slot'),
     path('professor/availability/<int:slot_id>/block/', views.toggle_block_slot, name='toggle_block_slot'),
     path('professor/availability/<int:slot_id>/delete/', views.delete_slot, name='delete_slot'),

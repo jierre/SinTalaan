@@ -23,6 +23,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from .emails import send_brevo_otp_email, send_brevo_password_reset_email, send_faculty_onboarding_email
+from .google_calendar import (
+    build_google_oauth_flow,
+    encrypt_refresh_token,
+    is_google_oauth_configured,
+    revoke_professor_token,
+    sync_appointment_created_or_updated,
+    sync_appointment_deleted,
+)
 from .models import User, AvailabilitySlot, Appointment, Department, PendingRegistration, PasswordResetOTP, ConsultationMessage, DocumentRequest
 
 
@@ -1973,6 +1981,9 @@ def respond_to_suggestion(request, appointment_id, action):
 
             appointment.status = Appointment.Status.APPROVED
             appointment.save()
+            transaction.on_commit(
+                lambda appt_id=appointment.id: sync_appointment_created_or_updated(appt_id, request=None)
+            )
             messages.success(
                 request,
                 f"Counter-suggestion accepted for consultation with Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}{loc_part})."
@@ -1981,6 +1992,10 @@ def respond_to_suggestion(request, appointment_id, action):
         elif action == 'decline':
             appointment.status = Appointment.Status.DECLINED
             appointment.save()
+            if appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_deleted(appt_id, request=None)
+                )
             messages.success(
                 request,
                 f"Counter-suggestion from Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}) has been declined."
@@ -2006,6 +2021,10 @@ def cancel_appointment(request, appointment_id):
             end_str = appointment.end_time.strftime('%I:%M %p')
             appointment.status = Appointment.Status.CANCELLED
             appointment.save()
+            if appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_deleted(appt_id, request=None)
+                )
             messages.success(
                 request,
                 f"Consultation with Prof. {appointment.professor.display_identity} ({date_str}, {start_str} – {end_str}) has been cancelled."
@@ -2496,19 +2515,130 @@ def professor_availability(request):
         'next_slot': next_slot,
         'total_open_hours': total_open_hours,
         'pending_count': pending_count,
+        'google_connected': bool(request.user.google_refresh_token),
+        'google_connected_email': request.user.google_connected_email or '',
+        'google_oauth_configured': is_google_oauth_configured(),
     })
+
+
+def _require_faculty_account(user):
+    return user.is_authenticated and user.role in (User.Role.PROFESSOR, User.Role.ADMIN)
 
 
 @login_required
 def google_calendar_sync(request):
-    if request.user.role != User.Role.PROFESSOR or request.method != 'POST':
+    return google_calendar_connect(request)
+
+
+@login_required
+def google_calendar_connect(request):
+    if not _require_faculty_account(request.user):
         return HttpResponseForbidden("Invalid request.")
 
-    messages.info(
-        request,
-        'Google Calendar OAuth credentials are not configured in this environment. Consultation slots remain managed locally.'
+    if not is_google_oauth_configured():
+        messages.warning(
+            request,
+            'Google Calendar OAuth credentials are not configured yet. Consultation slots remain managed locally.',
+        )
+        return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+    state = secrets.token_urlsafe(32)
+    flow = build_google_oauth_flow()
+    auth_url, _ = flow.authorization_url(
+        access_type="offline",
+        prompt="consent",
+        include_granted_scopes="true",
+        state=state,
     )
-    return get_safe_redirect(request, 'professor_availability')
+    request.session['google_oauth_state'] = state
+    request.session['google_oauth_user_id'] = request.user.id
+    if getattr(flow, 'code_verifier', None):
+        request.session['google_oauth_code_verifier'] = flow.code_verifier
+    return redirect(auth_url)
+
+
+@login_required
+def google_calendar_callback(request):
+    if not _require_faculty_account(request.user):
+        return HttpResponseForbidden("Invalid request.")
+
+    expected_state = request.session.pop('google_oauth_state', None)
+    bound_user_id = request.session.pop('google_oauth_user_id', None)
+    code_verifier = request.session.pop('google_oauth_code_verifier', None)
+
+    if not is_google_oauth_configured():
+        messages.warning(request, 'Google Calendar OAuth is not configured in this environment.')
+        return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+    if request.GET.get('error'):
+        messages.warning(request, 'Google Calendar connection was cancelled or denied.')
+        return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+    code = (request.GET.get('code') or '').strip()
+    state = (request.GET.get('state') or '').strip()
+    if (
+        not code
+        or not expected_state
+        or not state
+        or not secrets.compare_digest(state, expected_state)
+        or bound_user_id != request.user.id
+    ):
+        messages.error(request, 'Invalid or expired Google Calendar authorization state. Please try again.')
+        return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+    try:
+        flow = build_google_oauth_flow(code_verifier=code_verifier)
+        flow.fetch_token(code=code)
+        creds = flow.credentials
+
+        if getattr(creds, 'refresh_token', None):
+            request.user.google_refresh_token = encrypt_refresh_token(creds.refresh_token)
+        elif not request.user.google_refresh_token:
+            messages.warning(
+                request,
+                'Google did not return a refresh token. Please remove SINTALAAN access in your Google Account and reconnect.',
+            )
+            return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+        connected_email = ''
+        try:
+            from googleapiclient.discovery import build as google_build
+            oauth2_service = google_build('oauth2', 'v2', credentials=creds, cache_discovery=False)
+            user_info = oauth2_service.userinfo().get().execute()
+            connected_email = (user_info.get('email') or '').strip()
+        except Exception:
+            connected_email = request.user.google_connected_email or ''
+
+        if connected_email:
+            request.user.google_connected_email = connected_email
+        request.user.google_connected_at = timezone.now()
+        request.user.save(
+            update_fields=['google_refresh_token', 'google_connected_email', 'google_connected_at']
+        )
+        messages.success(
+            request,
+            f"Google Calendar connected ({request.user.google_connected_email or 'Connected'}).",
+        )
+    except Exception:
+        messages.error(request, 'Unable to complete Google Calendar authorization. Please try again.')
+
+    return redirect(f"{reverse('professor_availability')}?tab=publish")
+
+
+@login_required
+def google_calendar_disconnect(request):
+    if not _require_faculty_account(request.user) or request.method != 'POST':
+        return HttpResponseForbidden("Invalid request.")
+
+    revoke_professor_token(request.user)
+    request.user.google_refresh_token = None
+    request.user.google_connected_email = None
+    request.user.google_connected_at = None
+    request.user.save(
+        update_fields=['google_refresh_token', 'google_connected_email', 'google_connected_at']
+    )
+    messages.success(request, 'Google Calendar disconnected.')
+    return redirect(f"{reverse('professor_availability')}?tab=publish")
 
 
 @login_required
@@ -3065,6 +3195,10 @@ def update_appointment_status(request, appointment_id, action):
             if not appointment.location:
                 appointment.location = 'Online Meeting'
             appointment.save(update_fields=['meeting_link', 'modality', 'location'])
+            if appointment.status == Appointment.Status.APPROVED and appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_created_or_updated(appt_id, request=request)
+                )
             messages.success(request, 'Online meeting link updated.')
             next_url = request.POST.get('next') or request.GET.get('next')
             if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
@@ -3074,6 +3208,10 @@ def update_appointment_status(request, appointment_id, action):
         if action == 'clear_link':
             appointment.meeting_link = ''
             appointment.save(update_fields=['meeting_link'])
+            if appointment.status == Appointment.Status.APPROVED and appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_created_or_updated(appt_id, request=request)
+                )
             messages.success(request, 'Online meeting link cleared.')
             next_url = request.POST.get('next') or request.GET.get('next')
             if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
@@ -3110,6 +3248,9 @@ def update_appointment_status(request, appointment_id, action):
 
             appointment.status = Appointment.Status.APPROVED
             appointment.save()
+            transaction.on_commit(
+                lambda appt_id=appointment.id: sync_appointment_created_or_updated(appt_id, request=request)
+            )
             date_str = appointment.date.strftime('%b %d, %Y')
             start_str = appointment.start_time.strftime('%I:%M %p')
             end_str = appointment.end_time.strftime('%I:%M %p')
@@ -3122,6 +3263,10 @@ def update_appointment_status(request, appointment_id, action):
         elif action == 'decline':
             appointment.status = Appointment.Status.DECLINED
             appointment.save()
+            if appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_deleted(appt_id, request=request)
+                )
             date_str = appointment.date.strftime('%b %d, %Y')
             start_str = appointment.start_time.strftime('%I:%M %p')
             end_str = appointment.end_time.strftime('%I:%M %p')
@@ -3133,6 +3278,10 @@ def update_appointment_status(request, appointment_id, action):
         elif action == 'cancel':
             appointment.status = Appointment.Status.CANCELLED
             appointment.save()
+            if appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_deleted(appt_id, request=request)
+                )
             date_str = appointment.date.strftime('%b %d, %Y')
             start_str = appointment.start_time.strftime('%I:%M %p')
             end_str = appointment.end_time.strftime('%I:%M %p')
@@ -3225,6 +3374,10 @@ def update_appointment_status(request, appointment_id, action):
 
             appointment.status = Appointment.Status.SUGGESTED
             appointment.save()
+            if appointment.google_event_id:
+                transaction.on_commit(
+                    lambda appt_id=appointment.id: sync_appointment_deleted(appt_id, request=request)
+                )
             date_str = appointment.date.strftime('%b %d, %Y')
             loc_part = f", {appointment.location}" if appointment.location else ""
             messages.success(
@@ -3420,3 +3573,14 @@ def professor_toggle_admin(request, prof_id):
     else:
         messages.success(request, f"Revoked Admin Access from {target_name}.")
     return redirect('professor_admin_access')
+
+
+@login_required
+def notifications_feed(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    from .notifications import get_portal_notifications
+    data = get_portal_notifications(request.user)
+    response = JsonResponse(data)
+    response['Cache-Control'] = 'no-store'
+    return response
