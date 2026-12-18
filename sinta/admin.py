@@ -1,6 +1,31 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from .models import User, AvailabilitySlot, Appointment, Department, ConsultationMessage, DocumentRequest
+
+
+class CustomUserChangeForm(UserChangeForm):
+    class Meta(UserChangeForm.Meta):
+        model = User
+        fields = '__all__'
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('role') == User.Role.PROFESSOR:
+            cleaned['section'] = ''
+        return cleaned
+
+
+class CustomUserCreationForm(AdminUserCreationForm):
+    class Meta(AdminUserCreationForm.Meta):
+        model = User
+        fields = AdminUserCreationForm.Meta.fields + ('email', 'role', 'university_id', 'department', 'section', 'default_room', 'is_faculty_admin')
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('role') == User.Role.PROFESSOR:
+            cleaned['section'] = ''
+        return cleaned
 
 
 @admin.register(Department)
@@ -12,8 +37,10 @@ class DepartmentAdmin(admin.ModelAdmin):
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'university_id', 'email', 'first_name', 'last_name', 'role', 'department', 'section', 'is_faculty_admin', 'is_staff')
-    list_filter = ('role', 'department', 'is_faculty_admin', 'is_staff', 'is_active', 'section')
+    form = CustomUserChangeForm
+    add_form = CustomUserCreationForm
+    list_display = ('username', 'university_id', 'email', 'first_name', 'last_name', 'role', 'department', 'display_section', 'is_faculty_admin', 'is_staff')
+    list_filter = ('role', 'department', 'is_faculty_admin', 'is_staff', 'is_active')
     search_fields = ('username', 'university_id', 'first_name', 'last_name', 'email')
     fieldsets = UserAdmin.fieldsets + (
         ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section', 'default_room', 'is_faculty_admin')}),
@@ -21,6 +48,20 @@ class CustomUserAdmin(UserAdmin):
     add_fieldsets = UserAdmin.add_fieldsets + (
         ('Academic & Role Info', {'fields': ('role', 'university_id', 'department', 'section', 'default_room', 'is_faculty_admin')}),
     )
+
+    class Media:
+        js = ('sinta/js/admin_user_section.js',)
+
+    @admin.display(description='Section', ordering='section')
+    def display_section(self, obj):
+        if obj.role == User.Role.PROFESSOR:
+            return '-'
+        return obj.section or '-'
+
+    def save_model(self, request, obj, form, change):
+        if obj.role == User.Role.PROFESSOR:
+            obj.section = ''
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(AvailabilitySlot)

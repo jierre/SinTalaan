@@ -47,9 +47,22 @@ class User(AbstractUser):
     @property
     def display_identity(self):
         name = self.get_full_name() or self.username
-        if self.section:
+        if self.section and self.role != self.Role.PROFESSOR:
             return f"{name} ({self.section})"
         return name
+
+    def clean(self):
+        super().clean()
+        if self.role == self.Role.PROFESSOR:
+            self.section = ''
+
+    def save(self, *args, **kwargs):
+        if self.role == self.Role.PROFESSOR:
+            self.section = ''
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None and 'role' in update_fields and 'section' not in update_fields:
+                kwargs['update_fields'] = list(update_fields) + ['section']
+        super().save(*args, **kwargs)
 
     @property
     def display_name_with_section(self):
