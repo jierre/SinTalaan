@@ -794,7 +794,7 @@
       function updateStepperUI() {
         var mainEl = document.querySelector('.sd-main');
         if (mainEl) {
-          mainEl.classList.toggle('portal-main--locked', state.step === 2);
+          mainEl.classList.remove('portal-main--locked');
         }
         for (var s = 1; s <= 3; s++) {
           var panel = stepPanels[s];
