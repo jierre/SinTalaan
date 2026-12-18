@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
-from .models import User, AvailabilitySlot, Appointment, Department, ConsultationMessage, DocumentRequest
+from .models import User, AvailabilitySlot, Appointment, Department, ConsultationMessage, DocumentRequest, normalize_person_name
 
 
 class CustomUserChangeForm(UserChangeForm):
@@ -11,6 +11,10 @@ class CustomUserChangeForm(UserChangeForm):
 
     def clean(self):
         cleaned = super().clean()
+        if 'first_name' in cleaned:
+            cleaned['first_name'] = normalize_person_name(cleaned.get('first_name'))
+        if 'last_name' in cleaned:
+            cleaned['last_name'] = normalize_person_name(cleaned.get('last_name'))
         if cleaned.get('role') == User.Role.PROFESSOR:
             cleaned['section'] = ''
         return cleaned
@@ -23,6 +27,10 @@ class CustomUserCreationForm(AdminUserCreationForm):
 
     def clean(self):
         cleaned = super().clean()
+        if 'first_name' in cleaned:
+            cleaned['first_name'] = normalize_person_name(cleaned.get('first_name'))
+        if 'last_name' in cleaned:
+            cleaned['last_name'] = normalize_person_name(cleaned.get('last_name'))
         if cleaned.get('role') == User.Role.PROFESSOR:
             cleaned['section'] = ''
         return cleaned
@@ -50,7 +58,7 @@ class CustomUserAdmin(UserAdmin):
     )
 
     class Media:
-        js = ('sinta/js/admin_user_section.js',)
+        js = ('sinta/js/name_normalize.js', 'sinta/js/admin_user_section.js')
 
     @admin.display(description='Section', ordering='section')
     def display_section(self, obj):

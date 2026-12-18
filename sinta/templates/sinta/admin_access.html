@@ -1,4 +1,5 @@
 {% extends 'sinta/base_professor.html' %}
+{% load static %}
 
 {% block title %}Admin Access &mdash; SINTALAAN by PUP{% endblock %}
 {% block topbar_eyebrow %}ADMIN ACCESS{% endblock %}
@@ -332,4 +333,5 @@
     updateDirectoryView();
   })();
 </script>
+<script src="{% static 'sinta/js/name_normalize.js' %}" defer></script>
 {% endblock %}

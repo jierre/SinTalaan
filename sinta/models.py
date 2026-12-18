@@ -1,11 +1,43 @@
 from datetime import datetime
 import hashlib
 import hmac
+import re
 from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+
+
+_ROMAN_NUMERALS = {'II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX'}
+
+
+def _normalize_name_segment(segment):
+    if not segment or not any(ch.isalpha() for ch in segment):
+        return segment
+    upper_seg = segment.upper()
+    if upper_seg in _ROMAN_NUMERALS:
+        return upper_seg
+    if segment.islower() or segment.isupper():
+        return segment[0].upper() + segment[1:].lower()
+    return segment[0].upper() + segment[1:]
+
+
+def _normalize_name_word(word):
+    parts = re.split(r"([-'])", word)
+    return "".join(
+        part if part in ("-", "'") else _normalize_name_segment(part)
+        for part in parts
+    )
+
+
+def normalize_person_name(value):
+    if not value:
+        return ""
+    collapsed = " ".join(str(value).split())
+    if not collapsed:
+        return ""
+    return " ".join(_normalize_name_word(w) for w in collapsed.split(" "))
 
 
 class Department(models.Model):
@@ -53,13 +85,24 @@ class User(AbstractUser):
 
     def clean(self):
         super().clean()
+        self.first_name = normalize_person_name(self.first_name)
+        self.last_name = normalize_person_name(self.last_name)
         if self.role == self.Role.PROFESSOR:
             self.section = ''
 
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get('update_fields')
+        if update_fields is None:
+            self.first_name = normalize_person_name(self.first_name)
+            self.last_name = normalize_person_name(self.last_name)
+        else:
+            if 'first_name' in update_fields:
+                self.first_name = normalize_person_name(self.first_name)
+            if 'last_name' in update_fields:
+                self.last_name = normalize_person_name(self.last_name)
+
         if self.role == self.Role.PROFESSOR:
             self.section = ''
-            update_fields = kwargs.get('update_fields')
             if update_fields is not None and 'role' in update_fields and 'section' not in update_fields:
                 kwargs['update_fields'] = list(update_fields) + ['section']
         super().save(*args, **kwargs)

@@ -31,7 +31,7 @@ from .google_calendar import (
     sync_appointment_created_or_updated,
     sync_appointment_deleted,
 )
-from .models import User, AvailabilitySlot, Appointment, Department, PendingRegistration, PasswordResetOTP, ConsultationMessage, DocumentRequest
+from .models import User, AvailabilitySlot, Appointment, Department, PendingRegistration, PasswordResetOTP, ConsultationMessage, DocumentRequest, normalize_person_name
 
 
 def get_safe_redirect(request, default_name):
@@ -173,8 +173,8 @@ def register_view(request):
 
         university_id = request.POST.get('university_id', '').strip()
         username = request.POST.get('username', '').strip()
-        first_name = request.POST.get('first_name', '').strip()
-        last_name = request.POST.get('last_name', '').strip()
+        first_name = normalize_person_name(request.POST.get('first_name', ''))
+        last_name = normalize_person_name(request.POST.get('last_name', ''))
         section = request.POST.get('section', '').strip()
         email = request.POST.get('email', '').strip().lower()
         password = request.POST.get('password', '')
@@ -3508,8 +3508,8 @@ def professor_create_faculty(request):
     if request.method != 'POST':
         return HttpResponseForbidden("Invalid request.")
 
-    first_name = (request.POST.get('first_name') or '').strip()
-    last_name = (request.POST.get('last_name') or '').strip()
+    first_name = normalize_person_name(request.POST.get('first_name') or '')
+    last_name = normalize_person_name(request.POST.get('last_name') or '')
     email = (request.POST.get('email') or '').strip().lower()
     department_id = (request.POST.get('department_id') or '').strip()
     default_room = (request.POST.get('default_room') or '').strip() or 'Main Bldg. Rm. S-304'
