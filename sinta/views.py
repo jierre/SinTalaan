@@ -73,6 +73,21 @@ def help_center_view(request):
     return render(request, 'sinta/help_center.html')
 
 
+def privacy_policy(request):
+    portal_url = None
+    if request.user.is_authenticated:
+        if request.user.role == User.Role.PROFESSOR:
+            portal_url = 'professor_dashboard'
+        elif request.user.role == User.Role.ADMIN or request.user.is_superuser:
+            portal_url = '/admin/'
+        else:
+            portal_url = 'student_dashboard'
+    return render(request, 'sinta/privacy_policy.html', {
+        'portal_url': portal_url,
+        'support_email': None,
+    })
+
+
 def login_view(request):
     if request.user.is_authenticated:
         if request.user.role == User.Role.PROFESSOR:

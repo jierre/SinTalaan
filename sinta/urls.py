@@ -5,6 +5,7 @@ urlpatterns = [
     # Auth & Home
     path('', views.home_view, name='home'),
     path('help-center/', views.help_center_view, name='help_center'),
+    path('privacy/', views.privacy_policy, name='privacy_policy'),
     path('login/', views.login_view, name='login'),
     path('forgot-password/', views.forgot_password_view, name='forgot_password'),
     path('forgot-password/verify/', views.reset_password_verify_view, name='reset_password_verify'),

@@ -49,25 +49,7 @@
                       <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
                     </svg>
                   </button>
-                  <div class="sd-notify-wrap">
-                    <button type="button" class="sd-bell-btn js-notify-btn" aria-label="Notifications" aria-expanded="false">
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                      </svg>
-                      {% if pending_count > 0 %}
-                        <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
-                      {% endif %}
-                    </button>
-                    <div class="sd-notify-panel js-notify-panel" hidden>
-                      <div class="sd-notify-title">Notifications</div>
-                      {% if pending_count > 0 %}
-                        <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
-                      {% else %}
-                        <p class="sd-notify-copy">No new advising alerts right now.</p>
-                      {% endif %}
-                    </div>
-                  </div>
+                  {% include 'sinta/partials/notify_bell.html' with notify_btn_id='sdNotifyBtnMobile' notify_panel_id='sdNotifyPanelMobile' %}
         <button type="button" class="sd-menu-toggle" id="sdSidebarToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="studentSidebar">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -220,25 +202,7 @@
               <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
             </svg>
           </button>
-          <div class="sd-notify-wrap">
-            <button type="button" class="sd-bell-btn js-notify-btn" id="sdNotifyBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sdNotifyPanel">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              {% if pending_count > 0 %}
-                <span class="sd-bell-badge" aria-hidden="true">{{ pending_count }}</span>
-              {% endif %}
-            </button>
-            <div id="sdNotifyPanel" class="sd-notify-panel js-notify-panel" hidden>
-              <div class="sd-notify-title">Notifications</div>
-              {% if pending_count > 0 %}
-                <p class="sd-notify-copy">{{ pending_count }} pending or suggested request(s) awaiting review.</p>
-              {% else %}
-                <p class="sd-notify-copy">No new advising alerts right now.</p>
-              {% endif %}
-            </div>
-          </div>
+          {% include 'sinta/partials/notify_bell.html' with notify_btn_id='sdNotifyBtn' notify_panel_id='sdNotifyPanel' %}
         </div>
       </header>
 
@@ -567,43 +531,6 @@
       if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
       if (backdrop) backdrop.addEventListener('click', closeDrawer);
 
-      /* Notification Bell Popover */
-      var notifyWraps = document.querySelectorAll('.sd-notify-wrap');
-      function closeAllNotifyPanels(exceptPanel) {
-        for (var i = 0; i < notifyWraps.length; i++) {
-          var b = notifyWraps[i].querySelector('.js-notify-btn');
-          var p = notifyWraps[i].querySelector('.js-notify-panel');
-          if (p && p !== exceptPanel) {
-            p.hidden = true;
-            if (b) b.setAttribute('aria-expanded', 'false');
-          }
-        }
-      }
-      for (var n = 0; n < notifyWraps.length; n++) {
-        (function (wrap) {
-          var nBtn = wrap.querySelector('.js-notify-btn');
-          var nPanel = wrap.querySelector('.js-notify-panel');
-          if (!nBtn || !nPanel) return;
-          nBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            var willOpen = nPanel.hidden;
-            closeAllNotifyPanels(nPanel);
-            nPanel.hidden = !willOpen;
-            nBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-          });
-        })(notifyWraps[n]);
-      }
-      document.addEventListener('click', function (e) {
-        for (var i = 0; i < notifyWraps.length; i++) {
-          var b = notifyWraps[i].querySelector('.js-notify-btn');
-          var p = notifyWraps[i].querySelector('.js-notify-panel');
-          if (p && !p.hidden && !p.contains(e.target) && (!b || !b.contains(e.target))) {
-            p.hidden = true;
-            if (b) b.setAttribute('aria-expanded', 'false');
-          }
-        }
-      });
-
       /* Notification Dismiss */
       var dismissBtns = document.querySelectorAll('.notification-dismiss');
       for (var d = 0; d < dismissBtns.length; d++) {
@@ -638,13 +565,13 @@
         if (e.key === 'Escape') {
           if (slipModal) slipModal.hidden = true;
           if (sidebar && sidebar.classList.contains('is-open')) closeDrawer();
-          closeAllNotifyPanels(null);
         }
       });
     })();
   </script>
   {{ threads_payload|json_script:"sinta-threads-data" }}
   <script src="{% static 'sinta/js/chat.js' %}"></script>
+    <script src="{% static 'sinta/js/notifications.js' %}" defer></script>
     <script src="{% static 'sinta/js/prefetch.js' %}" defer></script>
 </body>
 </html>

@@ -4,17 +4,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FCFBF9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1A1414" media="(prefers-color-scheme: dark)">
   <title>{% block title %}SinTalaan - PUP Advising Hub{% endblock %}</title>
   <script>
     (function () {
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+      }
       try {
         var saved = localStorage.getItem('sinta-theme');
-        var theme = saved === 'dark' || saved === 'light'
-          ? saved
-          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.setAttribute('data-theme', theme);
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        } else {
+          applyTheme(mq && mq.matches ? 'dark' : 'light');
+        }
+        if (mq) {
+          var onChange = function (e) {
+            try {
+              var current = localStorage.getItem('sinta-theme');
+              if (current !== 'dark' && current !== 'light') {
+                applyTheme(e.matches ? 'dark' : 'light');
+              }
+            } catch (err) {
+              applyTheme(e.matches ? 'dark' : 'light');
+            }
+          };
+          if (mq.addEventListener) mq.addEventListener('change', onChange);
+          else if (mq.addListener) mq.addListener(onChange);
+        }
       } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'light');
+        applyTheme(mq && mq.matches ? 'dark' : 'light');
       }
     })();
   </script>

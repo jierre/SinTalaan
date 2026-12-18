@@ -531,10 +531,27 @@
         </div>
         <div class="dr-field">
           <span class="dr-label">Modality</span>
-          <input type="hidden" name="modality" id="crReschedModality" value="IN_PERSON">
-          <div class="resched-modality-group" id="crReschedModalityGroup" role="group" aria-label="Consultation modality">
-            <button type="button" class="resched-modality-btn is-active" data-resched-modality="IN_PERSON">In-Person</button>
-            <button type="button" class="resched-modality-btn" data-resched-modality="ONLINE">Online</button>
+          <div class="slot-modality-group" id="crReschedModalityGroup" role="radiogroup" aria-label="Consultation modality">
+            <div class="slot-modality-option">
+              <input type="radio" id="crReschedModInPerson" name="modality" value="IN_PERSON" class="slot-modality-input" checked>
+              <label for="crReschedModInPerson" class="slot-modality-label">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span>In-Person</span>
+              </label>
+            </div>
+            <div class="slot-modality-option">
+              <input type="radio" id="crReschedModOnline" name="modality" value="ONLINE" class="slot-modality-input">
+              <label for="crReschedModOnline" class="slot-modality-label">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+                <span>Online</span>
+              </label>
+            </div>
           </div>
         </div>
         <div class="dr-field">
@@ -610,8 +627,10 @@
       for (var i = 0; i < menuWraps.length; i++) {
         var wrap = menuWraps[i];
         if (exceptWrap && wrap === exceptWrap) continue;
+        var row = wrap.closest('.cr-ledger-row');
         var btn = wrap.querySelector('.cr-menu-trigger');
         var pop = wrap.querySelector('.cr-menu-popover');
+        if (row) row.classList.remove('is-menu-open');
         if (btn) btn.setAttribute('aria-expanded', 'false');
         if (pop) {
           pop.hidden = true;
@@ -622,6 +641,7 @@
 
     for (var mw = 0; mw < menuWraps.length; mw++) {
       (function (wrap) {
+        var row = wrap.closest('.cr-ledger-row');
         var trigger = wrap.querySelector('.cr-menu-trigger');
         var pop = wrap.querySelector('.cr-menu-popover');
         if (!trigger || !pop) return;
@@ -631,10 +651,12 @@
           var wasOpen = !pop.hidden;
           closeAllRowMenus(wrap);
           if (wasOpen) {
+            if (row) row.classList.remove('is-menu-open');
             trigger.setAttribute('aria-expanded', 'false');
             pop.hidden = true;
             pop.classList.remove('is-flip-up');
           } else {
+            if (row) row.classList.add('is-menu-open');
             pop.hidden = false;
             trigger.setAttribute('aria-expanded', 'true');
             var rect = trigger.getBoundingClientRect();
@@ -789,19 +811,15 @@
     });
 
     var reschedTriggers = document.querySelectorAll('[data-open-reschedule]');
-    var crModalityInput = document.getElementById('crReschedModality');
-    var crModalityBtns = document.querySelectorAll('#crReschedModalityGroup [data-resched-modality]');
+    var crModalityRadios = reschedForm ? reschedForm.querySelectorAll('#crReschedModalityGroup input[name="modality"]') : [];
     var crLocLabel = document.getElementById('crReschedLocLabel');
     var crSavedRoom = '';
     var crSavedLink = '';
 
     function setCrReschedModality(mod, forceResetVal) {
-      var nextMod = (mod === 'ONLINE') ? 'ONLINE' : 'IN_PERSON';
-      if (crModalityInput) crModalityInput.value = nextMod;
-      for (var m = 0; m < crModalityBtns.length; m++) {
-        var isMatch = crModalityBtns[m].getAttribute('data-resched-modality') === nextMod;
-        crModalityBtns[m].classList.toggle('is-active', isMatch);
-        crModalityBtns[m].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      var nextMod = /online/i.test((mod || '').trim()) ? 'ONLINE' : 'IN_PERSON';
+      for (var m = 0; m < crModalityRadios.length; m++) {
+        crModalityRadios[m].checked = (crModalityRadios[m].value === nextMod);
       }
       if (crLocLabel) {
         crLocLabel.textContent = nextMod === 'ONLINE' ? 'Meeting Link' : 'Location / Room';
@@ -821,9 +839,9 @@
       }
     }
 
-    for (var cm = 0; cm < crModalityBtns.length; cm++) {
-      crModalityBtns[cm].addEventListener('click', function () {
-        setCrReschedModality(this.getAttribute('data-resched-modality'), false);
+    for (var cm = 0; cm < crModalityRadios.length; cm++) {
+      crModalityRadios[cm].addEventListener('change', function () {
+        setCrReschedModality(this.value, false);
       });
     }
 

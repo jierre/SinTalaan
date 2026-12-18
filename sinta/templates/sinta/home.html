@@ -4,7 +4,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#120E0E" media="(prefers-color-scheme: dark)">
   <title>SINTALAAN by PUP — Academic Advising Portal</title>
+  <script>
+    (function () {
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+      }
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        applyTheme(saved === 'dark' || saved === 'light' ? saved : (mq && mq.matches ? 'dark' : 'light'));
+        if (mq) {
+          var onChange = function (e) {
+            try {
+              var cur = localStorage.getItem('sinta-theme');
+              if (cur !== 'dark' && cur !== 'light') applyTheme(e.matches ? 'dark' : 'light');
+            } catch (err) {}
+          };
+          if (mq.addEventListener) mq.addEventListener('change', onChange);
+          else if (mq.addListener) mq.addListener(onChange);
+        }
+      } catch (e) {
+        applyTheme('light');
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -267,6 +294,7 @@
       <span>&copy; 2026 Sintalaan &bull; Polytechnic University of the Philippines</span>
       <div class="landing-footer-bottom-links">
         <a href="{% url 'help_center' %}">Help Center</a>
+        <a href="{% url 'privacy_policy' %}">Privacy</a>
         <a href="{% url 'login' %}">Sign In</a>
         <span>AY 2026&ndash;2027</span>
       </div>

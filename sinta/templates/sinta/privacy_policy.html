@@ -1,0 +1,134 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#120E0E" media="(prefers-color-scheme: dark)">
+  <title>Privacy Policy - SINTALAAN by PUP</title>
+  <script>
+    (function () {
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+      }
+      try {
+        var saved = localStorage.getItem('sinta-theme');
+        applyTheme(saved === 'dark' || saved === 'light' ? saved : (mq && mq.matches ? 'dark' : 'light'));
+        if (mq) {
+          var onChange = function (e) {
+            try {
+              var cur = localStorage.getItem('sinta-theme');
+              if (cur !== 'dark' && cur !== 'light') applyTheme(e.matches ? 'dark' : 'light');
+            } catch (err) {}
+          };
+          if (mq.addEventListener) mq.addEventListener('change', onChange);
+          else if (mq.addListener) mq.addListener(onChange);
+        }
+      } catch (e) {
+        applyTheme('light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'sinta/css/style.css' %}">
+</head>
+<body class="landing-body privacy-body">
+
+  <header class="landing-navbar">
+    <div class="landing-navbar-inner">
+      <a href="{% url 'home' %}" class="landing-brand" aria-label="SINTALAAN by PUP Home">
+        <img src="{% static 'sinta/img/sintalaan-logo.png' %}" alt="PUP Official Seal" class="landing-brand-seal">
+        <span class="landing-brand-lockup">
+          <span class="landing-brand-name">SINTALAAN</span>
+          <span class="landing-brand-sub">by PUP</span>
+        </span>
+      </a>
+
+      <nav class="landing-nav-links" aria-label="Primary Navigation">
+        <a href="{% url 'home' %}" class="landing-nav-link">Home</a>
+        <a href="{% url 'home' %}#about" class="landing-nav-link">About</a>
+        <a href="{% url 'home' %}#campus-reach" class="landing-nav-link">Campus Reach</a>
+        <a href="{% url 'help_center' %}" class="landing-nav-link">Help Center</a>
+      </nav>
+
+      <div class="landing-nav-actions">
+        {% if user.is_authenticated %}
+          <a href="{% if portal_url == '/admin/' %}/admin/{% else %}{% url portal_url %}{% endif %}" class="landing-btn-primary">Go to Portal</a>
+          <a href="{% url 'logout' %}" class="landing-btn-outline">Sign Out</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="landing-btn-outline">Log in</a>
+          <a href="{% url 'register' %}" class="landing-btn-primary">Get started</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="privacy-main">
+    <article class="privacy-container">
+      <header class="privacy-header">
+        <p class="privacy-eyebrow">PRIVACY POLICY</p>
+        <h1 class="privacy-title">Sintalaan Privacy Policy</h1>
+        <p class="privacy-meta">Effective Date: December 2026 | Polytechnic University of the Philippines, Sta. Mesa</p>
+      </header>
+
+      <section class="privacy-section" aria-labelledby="privacy-collect">
+        <h2 id="privacy-collect" class="privacy-heading">1. Information We Collect</h2>
+        <p>Sintalaan collects account profile details needed to operate student-faculty advising, including your name, institutional ID or username, email address, portal role, and student section or faculty department.</p>
+        <p>The portal also stores advising records created during consultations, including consultation dates, times, topics, locations or meeting links, appointment chat messages, and uploaded clearance or endorsement documents.</p>
+        <p>For faculty members who optionally connect Google Calendar, Sintalaan stores the connected Google email address (via <code>https://www.googleapis.com/auth/userinfo.email</code>) and OAuth credentials authorized under <code>https://www.googleapis.com/auth/calendar.events</code>.</p>
+      </section>
+
+      <section class="privacy-section" aria-labelledby="privacy-use">
+        <h2 id="privacy-use" class="privacy-heading">2. How We Use Data and Google Calendar Access</h2>
+        <p>Account and advising records are used strictly to schedule, confirm, reschedule, and track academic consultations and document requests between students and faculty.</p>
+        <p>When a faculty member enables Google Calendar Sync, Sintalaan uses Google Calendar access strictly to create, update, and delete consultation events and generate Google Meet links on the professor's primary calendar when consultations are confirmed, rescheduled, or cancelled.</p>
+        <p>Sintalaan does not read unrelated personal calendar events for display or profiling, does not sell or rent user data, does not use Google user data for advertising, and does not share data with third parties except hosting and database infrastructure required to run the portal or as required by law.</p>
+      </section>
+
+      <section class="privacy-section" aria-labelledby="privacy-limited-use">
+        <h2 id="privacy-limited-use" class="privacy-heading">3. Google API Limited Use Compliance</h2>
+        <p>Sintalaan's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.</p>
+      </section>
+
+      <section class="privacy-section" aria-labelledby="privacy-security">
+        <h2 id="privacy-security" class="privacy-heading">4. Security, Storage, and Retention</h2>
+        <p>User passwords are stored hashed using Django password hashing. Google OAuth refresh tokens are encrypted at rest with Fernet symmetric encryption before database storage, production traffic is served over HTTPS, and role-based access controls keep student and faculty records separated.</p>
+        <p>Consultation records are retained while academic accounts remain active. Stored Google Calendar OAuth credentials and connected Google email metadata are deleted when a faculty member disconnects Google Calendar Sync.</p>
+      </section>
+
+      <section class="privacy-section" aria-labelledby="privacy-choices">
+        <h2 id="privacy-choices" class="privacy-heading">5. Revoking Access and Your Choices</h2>
+        <p>Faculty members may disconnect Google Calendar Sync at any time from Manage Availability, which attempts OAuth token revocation and removes stored Google Calendar credentials from Sintalaan.</p>
+        <p>Faculty members may also revoke Sintalaan's access at any time through Google Account permissions at <a href="https://myaccount.google.com/permissions" class="privacy-link" rel="noopener noreferrer" target="_blank">https://myaccount.google.com/permissions</a>. Users may request correction or deletion of account data through the portal administrator.</p>
+      </section>
+
+      <section class="privacy-section" aria-labelledby="privacy-contact">
+        <h2 id="privacy-contact" class="privacy-heading">6. Contact</h2>
+        {% if support_email %}
+          <p>For privacy questions or data requests, contact <a href="mailto:{{ support_email }}" class="privacy-link">{{ support_email }}</a> or visit the <a href="{% url 'help_center' %}" class="privacy-link">Help Center</a>.</p>
+        {% else %}
+          <p>For privacy questions or data requests, contact your Sintalaan portal administrator or visit the <a href="{% url 'help_center' %}" class="privacy-link">Help Center</a>.</p>
+        {% endif %}
+      </section>
+    </article>
+  </main>
+
+  <footer class="help-footer">
+    <div class="help-footer-inner">
+      <span>&copy; 2026 Sintalaan - Polytechnic University of the Philippines</span>
+      <div class="help-footer-links">
+        <a href="{% url 'home' %}">Home</a>
+        <a href="{% url 'help_center' %}">Help Center</a>
+        <a href="{% url 'privacy_policy' %}" aria-current="page">Privacy</a>
+        <a href="{% url 'login' %}">Log in</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

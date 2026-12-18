@@ -1,3 +1,6 @@
+from .notifications import get_portal_notifications
+
+
 def portal_roles(request):
     user = getattr(request, 'user', None)
     is_faculty_admin = bool(
@@ -8,4 +11,5 @@ def portal_roles(request):
     )
     return {
         'is_faculty_admin': is_faculty_admin,
+        'portal_notifications': get_portal_notifications(user),
     }
