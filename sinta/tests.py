@@ -1,4 +1,4 @@
-from datetime import date, time, timedelta, datetime
+from datetime import date, time, timedelta, datetime, timezone as dt_timezone
 import io
 import json
 from contextlib import redirect_stdout
@@ -1821,6 +1821,154 @@ class ChatDeduplicationAndRBACTests(TestCase):
         legacy_url = reverse('consultation_chat_messages', args=[self.appt.id])
         self.assertEqual(self.client.get(legacy_url).status_code, 404)
         self.assertEqual(self.client.post(legacy_url, {'body': 'Hack'}).status_code, 404)
+
+
+@override_settings(TIME_ZONE='UTC')
+class ChatPHTTimezoneTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.dept = Department.objects.get(name='Computer Science')
+        self.professor = User.objects.create_user(
+            username='prof_pht',
+            university_id='EMP-2026-0101',
+            email='prof_pht@pup.edu.ph',
+            password='password123',
+            role=User.Role.PROFESSOR,
+            department=self.dept,
+            first_name='Maria',
+            last_name='Santos',
+        )
+        self.student = User.objects.create_user(
+            username='stud_pht',
+            university_id='2023-00101-MN-0',
+            email='stud_pht@iskolarngbayan.pup.edu.ph',
+            password='password123',
+            role=User.Role.STUDENT,
+            department=self.dept,
+            section='BSCS 3-1',
+            first_name='Juan',
+            last_name='Dela Cruz',
+        )
+        self.appt = Appointment.objects.create(
+            student=self.student,
+            professor=self.professor,
+            date=date(2026, 12, 19),
+            start_time=time(14, 0),
+            end_time=time(14, 30),
+            modality=Appointment.Modality.ONLINE,
+            purpose='Thesis Review',
+            status=Appointment.Status.APPROVED,
+        )
+        self.ref_code = f"APT-{self.appt.id:05d}"
+        self.send_url = reverse('chat_send_message', args=[self.ref_code])
+        self.poll_url = reverse('chat_poll_messages', args=[self.ref_code])
+
+    def test_1_pht_formatting_across_ssr_send_and_poll_under_utc_setting(self):
+        target_utc = datetime(2026, 12, 19, 6, 5, 0, tzinfo=dt_timezone.utc)
+
+        self.client.login(username='stud_pht', password='password123')
+        with patch('django.utils.timezone.now', return_value=target_utc):
+            send_res = self.client.post(
+                self.send_url,
+                {'body': 'Hello at 2:05 PM PHT', 'client_message_id': 'pht-cid-1'},
+            )
+        self.assertEqual(send_res.status_code, 201)
+        sent_msg = json.loads(send_res.content)['message']
+        ConsultationMessage.objects.filter(id=sent_msg['id']).update(created_at=target_utc)
+
+        # Re-fetch via poll for both student and professor under TIME_ZONE='UTC'
+        stud_poll = self.client.get(f'{self.poll_url}?after_id=0')
+        self.assertEqual(stud_poll.status_code, 200)
+        stud_msg = json.loads(stud_poll.content)['messages'][0]
+        self.assertEqual(stud_msg['timestamp'], 'Dec 19, 2026, 2:05 PM')
+        self.assertEqual(stud_msg['timestamp_iso'], '2026-12-19T14:05:00+08:00')
+
+        # Student SSR
+        stud_ssr = self.client.get(reverse('consultation_chat_thread', args=[self.appt.id]))
+        self.assertEqual(stud_ssr.status_code, 200)
+        self.assertContains(stud_ssr, 'Dec 19, 2026, 2:05 PM')
+
+        # Professor poll + SSR
+        self.client.login(username='prof_pht', password='password123')
+        prof_poll = self.client.get(f'{self.poll_url}?after_id=0')
+        self.assertEqual(prof_poll.status_code, 200)
+        prof_msg = json.loads(prof_poll.content)['messages'][0]
+        self.assertEqual(prof_msg['timestamp'], 'Dec 19, 2026, 2:05 PM')
+        self.assertEqual(prof_msg['timestamp_iso'], '2026-12-19T14:05:00+08:00')
+
+        prof_ssr = self.client.get(reverse('professor_messages_thread', args=[self.appt.id]))
+        self.assertEqual(prof_ssr.status_code, 200)
+        self.assertContains(prof_ssr, 'Dec 19, 2026, 2:05 PM')
+
+    def test_2_day_rollover_1630_utc_is_dec_19_1230_am_pht(self):
+        rollover_utc = datetime(2026, 12, 18, 16, 30, 0, tzinfo=dt_timezone.utc)
+        msg = ConsultationMessage.objects.create(
+            appointment=self.appt,
+            sender=self.student,
+            body='Midnight rollover PHT',
+            client_message_id='pht-rollover-1',
+        )
+        ConsultationMessage.objects.filter(id=msg.id).update(created_at=rollover_utc)
+
+        self.client.login(username='stud_pht', password='password123')
+        poll_res = self.client.get(f'{self.poll_url}?after_id=0')
+        payload = json.loads(poll_res.content)['messages'][0]
+        self.assertEqual(payload['timestamp'], 'Dec 19, 2026, 12:30 AM')
+        self.assertEqual(payload['timestamp_iso'], '2026-12-19T00:30:00+08:00')
+
+        # Thread preview on a different PHT day (e.g., Dec 20 PHT) shows Dec 19, not Dec 18
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 20, 4, 0, 0, tzinfo=dt_timezone.utc)):
+            ssr_res = self.client.get(reverse('consultation_chat_thread', args=[self.appt.id]))
+        self.assertContains(ssr_res, 'data-thread-time>Dec 19</span>')
+
+    def test_3_thread_preview_matches_bubble_time_after_student_send_and_prof_reply(self):
+        t_stud = datetime(2026, 12, 19, 6, 5, 0, tzinfo=dt_timezone.utc)   # 2:05 PM PHT
+        t_prof = datetime(2026, 12, 19, 6, 12, 0, tzinfo=dt_timezone.utc)  # 2:12 PM PHT
+
+        self.client.login(username='stud_pht', password='password123')
+        s_res = self.client.post(self.send_url, {'body': 'Student msg', 'client_message_id': 'pht-tp-1'})
+        s_id = json.loads(s_res.content)['message']['id']
+        ConsultationMessage.objects.filter(id=s_id).update(created_at=t_stud)
+
+        with patch('django.utils.timezone.now', return_value=t_stud):
+            s_poll = json.loads(self.client.get(f'{self.poll_url}?after_id=0').content)['messages'][0]
+            self.assertEqual(s_poll['thread_time'], '2:05 PM')
+            s_ssr = self.client.get(reverse('consultation_chat_thread', args=[self.appt.id]))
+            self.assertContains(s_ssr, 'data-thread-time>2:05 PM</span>')
+
+        self.client.login(username='prof_pht', password='password123')
+        p_res = self.client.post(self.send_url, {'body': 'Prof reply', 'client_message_id': 'pht-tp-2'})
+        p_id = json.loads(p_res.content)['message']['id']
+        ConsultationMessage.objects.filter(id=p_id).update(created_at=t_prof)
+
+        with patch('django.utils.timezone.now', return_value=t_prof):
+            p_poll = json.loads(self.client.get(f'{self.poll_url}?after_id={s_id}').content)['messages'][0]
+            self.assertEqual(p_poll['thread_time'], '2:12 PM')
+            p_ssr = self.client.get(reverse('professor_messages_thread', args=[self.appt.id]))
+            self.assertContains(p_ssr, 'data-thread-time>2:12 PM</span>')
+
+    def test_4_duplicate_send_preserves_original_pht_timestamp(self):
+        t_orig = datetime(2026, 12, 19, 6, 5, 0, tzinfo=dt_timezone.utc)
+        self.client.login(username='stud_pht', password='password123')
+        r1 = self.client.post(self.send_url, {'body': 'Retry check', 'client_message_id': 'pht-dup-1'})
+        self.assertEqual(r1.status_code, 201)
+        orig_id = json.loads(r1.content)['message']['id']
+        ConsultationMessage.objects.filter(id=orig_id).update(created_at=t_orig)
+
+        r2 = self.client.post(self.send_url, {'body': 'Retry check', 'client_message_id': 'pht-dup-1'})
+        self.assertEqual(r2.status_code, 200)
+        d2 = json.loads(r2.content)
+        self.assertTrue(d2['duplicate'])
+        self.assertEqual(d2['message']['timestamp'], 'Dec 19, 2026, 2:05 PM')
+        self.assertEqual(d2['message']['timestamp_iso'], '2026-12-19T14:05:00+08:00')
+
+    @override_settings(TIME_ZONE='Asia/Manila')
+    def test_5_google_calendar_event_body_uses_pht_offset_no_8h_shift(self):
+        from sinta.google_calendar import _build_event_body
+        body, _ = _build_event_body(self.appt)
+        self.assertEqual(body['start']['dateTime'], '2026-12-19T14:00:00+08:00')
+        self.assertEqual(body['end']['dateTime'], '2026-12-19T14:30:00+08:00')
+
 
 
 

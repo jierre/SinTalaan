@@ -7,7 +7,8 @@ import urllib.error
 from urllib.parse import urlparse
 import uuid
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
@@ -869,7 +870,7 @@ def my_appointments(request):
                 messages.error(request, 'Requested start time must be before end time.')
                 return redirect('my_appointments')
 
-            today = timezone.localdate()
+            today = to_pht(timezone.now()).date()
             now = timezone.localtime()
             if req_date < today or (req_date == today and req_start <= now.time()):
                 messages.error(request, 'Please choose a future date and time window.')
@@ -1015,10 +1016,40 @@ def my_appointments(request):
 ALLOWED_CHAT_EXTENSIONS = {'.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg'}
 MAX_CHAT_ATTACHMENT_BYTES = 15 * 1024 * 1024
 
+try:
+    PHT_TZ = ZoneInfo('Asia/Manila')
+except ZoneInfoNotFoundError:
+    PHT_TZ = dt_timezone(timedelta(hours=8), name='PHT')
+
+
+def to_pht(dt):
+    """Convert an aware (or defensively naive UTC) datetime to Philippine Time (Asia/Manila)."""
+    if dt is None:
+        return None
+    if timezone.is_naive(dt):
+        dt = timezone.make_aware(dt, dt_timezone.utc)
+    return timezone.localtime(dt, PHT_TZ)
+
+
+def format_chat_timestamp(dt):
+    """Format a chat message timestamp consistently in PHT (e.g., 'Dec 19, 2026, 2:05 PM')."""
+    local_ts = to_pht(dt)
+    return local_ts.strftime('%b %d, %Y, %I:%M %p').replace(' 0', ' ')
+
+
+def format_chat_thread_time(dt, today_pht=None):
+    """Format a thread sidebar preview timestamp in PHT ('2:05 PM' if today PHT, else 'Dec 19')."""
+    local_dt = to_pht(dt)
+    if today_pht is None:
+        today_pht = to_pht(timezone.now()).date()
+    if local_dt.date() == today_pht:
+        return local_dt.strftime('%I:%M %p').lstrip('0')
+    return local_dt.strftime('%b %d')
+
 
 def _serialize_chat_message(msg, current_user):
     """Serialize a ConsultationMessage into a JSON-safe dictionary for chat rendering and polling."""
-    local_ts = timezone.localtime(msg.created_at)
+    local_ts = to_pht(msg.created_at)
     is_mine = (msg.sender_id == current_user.id)
     return {
         'id': msg.id,
@@ -1026,7 +1057,9 @@ def _serialize_chat_message(msg, current_user):
         'is_mine': is_mine,
         'is_outgoing': is_mine,
         'sender_name': msg.sender.display_identity,
-        'timestamp': local_ts.strftime('%b %d, %Y, %I:%M %p').replace(' 0', ' '),
+        'timestamp': format_chat_timestamp(local_ts),
+        'timestamp_iso': local_ts.isoformat(),
+        'thread_time': format_chat_thread_time(local_ts),
         'attachment_name': msg.attachment_name or '',
         'attachment_url': reverse('consultation_chat_attachment', args=[msg.id]) if msg.attachment else '',
     }
@@ -1158,7 +1191,7 @@ def _enrich_chat_threads(threads, viewer, is_student):
             if m.appointment_id not in latest_map:
                 latest_map[m.appointment_id] = m
 
-    today = timezone.localdate()
+    today = to_pht(timezone.now()).date()
     for t in threads:
         other = t.professor if is_student else t.student
         full_name = (other.get_full_name() or other.username or '').strip()
@@ -1177,11 +1210,7 @@ def _enrich_chat_threads(threads, viewer, is_student):
             prefix = "You: " if latest.sender_id == viewer.id else ""
             raw_text = (latest.body or '').strip() or (latest.attachment_name or 'Attachment')
             t.last_msg_preview = f"{prefix}{raw_text}"
-            local_dt = timezone.localtime(latest.created_at)
-            if local_dt.date() == today:
-                t.last_msg_time = local_dt.strftime('%I:%M %p').lstrip('0')
-            else:
-                t.last_msg_time = local_dt.strftime('%b %d')
+            t.last_msg_time = format_chat_thread_time(latest.created_at, today_pht=today)
         else:
             if is_student:
                 t.last_msg_preview = f"{t.topic} / {t.chat_status}"
@@ -1648,7 +1677,7 @@ def student_book(request):
             messages.error(request, 'Please complete all required fields.')
             return redirect(f"{redirect('student_book').url}?professor={professor_id}" if professor_id else 'student_book')
 
-        today = timezone.localdate()
+        today = to_pht(timezone.now()).date()
         now = timezone.localtime()
         validated_windows = []
 
@@ -2364,7 +2393,7 @@ def professor_availability(request):
     if request.user.role != User.Role.PROFESSOR:
         return HttpResponseForbidden("Access denied: Professors only.")
 
-    today = timezone.localdate()
+    today = to_pht(timezone.now()).date()
 
     if request.method == 'POST':
         date_str = request.POST.get('date', '').strip()
@@ -2914,7 +2943,7 @@ def professor_calendar(request):
     if request.user.role != User.Role.PROFESSOR:
         return HttpResponseForbidden("Access denied: Professors only.")
 
-    today = timezone.localdate()
+    today = to_pht(timezone.now()).date()
     view_mode = 'week' if request.GET.get('view') == 'week' else 'month'
 
     date_param = (request.GET.get('date') or '').strip()

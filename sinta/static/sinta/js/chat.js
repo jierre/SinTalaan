@@ -277,8 +277,9 @@
           var previewText = (msg.body || '').trim() || (msg.attachment_name || 'Attachment');
           previewEl.textContent = (isMine ? 'You: ' : '') + previewText;
         }
-        if (threadTimeEl && msg.timestamp) {
-          threadTimeEl.textContent = msg.timestamp;
+        var threadTimeText = msg.thread_time || msg.timestamp;
+        if (threadTimeEl && threadTimeText) {
+          threadTimeEl.textContent = threadTimeText;
         }
       }
 
